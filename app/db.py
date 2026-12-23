@@ -1,6 +1,8 @@
 """Database basics shared by every model."""
 
-from sqlalchemy import MetaData
+from enum import StrEnum
+
+from sqlalchemy import CheckConstraint, MetaData
 from sqlalchemy.orm import DeclarativeBase
 
 # Give every index and constraint a predictable name. Without this, Postgres
@@ -18,3 +20,14 @@ class Base(DeclarativeBase):
     """Every table inherits from this, which is how Alembic finds them all."""
 
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+def one_of(column: str, choices: type[StrEnum]) -> CheckConstraint:
+    """A CHECK constraint that only allows the values of a Python enum.
+
+    We use plain text columns with a CHECK instead of Postgres ENUM types,
+    because adding a value to a Postgres ENUM later is awkward to migrate.
+    The constraint is named after the column, e.g. ck_users_channel.
+    """
+    allowed = ", ".join(f"'{choice.value}'" for choice in choices)
+    return CheckConstraint(f"{column} IN ({allowed})", name=column)

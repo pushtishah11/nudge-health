@@ -5,6 +5,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import create_engine
 
+import app.models  # noqa: F401  (registers every table on Base.metadata)
 from app.config import settings
 from app.db import Base
 
@@ -12,7 +13,6 @@ if context.config.config_file_name is not None:
     fileConfig(context.config.config_file_name)
 
 # Alembic compares this against the real database to autogenerate migrations.
-# Once models exist, they must be imported (via app.models) before this line runs.
 target_metadata = Base.metadata
 
 
