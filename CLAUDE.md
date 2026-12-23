@@ -1,0 +1,133 @@
+# Nudge Health
+
+Nudge (working name) is a health tracker for people with gut issues and hormonal
+conditions (PCOS, thyroid), diagnosed or not. It texts you each night, you reply in
+plain words or Hinglish, and it logs what you said once you confirm it. A web
+dashboard shows trends, labs, possible patterns and a one-page doctor summary.
+
+Conditions are "packs": gut is core and everyone gets it, PCOS and thyroid add their
+own symptoms, questions and lab markers. Adding a pack never changes the core app.
+
+## Principles (non-negotiable)
+
+- **Notice, never advise.** Show patterns and suggest questions for a doctor. Never
+  say what to eat, take or do. Never diagnose.
+- **Never judge.** No good/bad colours, no "normal/abnormal". Lab values are only
+  below / within / above the range printed on that report.
+- **Show the counts.** Every insight says "8 of 11 days" and is a possible pattern,
+  never proof.
+- **The user confirms everything** the AI logs or extracts before it is saved.
+- **No calories, macros, weight targets, streaks or cycle predictions.**
+- **Health data is never sold. No ads.**
+
+## The one rule behind the architecture
+
+The LLM only turns messages and lab PDFs into drafts. Plain code does everything else.
+
+```
+message in (in-app / WhatsApp / iMessage)
+  -> save the raw message
+  -> safety check -> red flag? send the "see a doctor" reply and stop
+  -> LLM turns it into a draft (messages.parsed)
+  -> "Got it, anything to fix?"
+  -> user confirms or edits
+  -> write to the real tables
+  -> insights (SQL/Python counts, no LLM)
+  -> dashboard + doctor summary
+```
+
+Lab PDFs follow the same path: extract, draft, confirm, save.
+
+## Safety rules
+
+If a user mentions any of these, it is NOT a normal log:
+blood in stool, severe or worsening pain, unexplained weight loss, fever with gut
+symptoms, trouble swallowing, repeated vomiting.
+
+- Reply that this sounds worth getting checked by a doctor soon, then stop.
+- Record the red flag on the message. Do not create any log entries from it.
+- These rules live only in `app/safety/red_flags.py`, run before the LLM, and every
+  rule has tests, including Hinglish phrasings.
+- Never loosen a safety rule or delete its test without an explicit OK.
+
+## Working rules
+
+- Plan first: agree on the approach before writing code for a feature.
+- One step at a time, one feature per branch of work, each with its own plan.
+- Every file should be easy to explain out loud: what it does, why it's built that
+  way and how it connects to the rest. If it can't be explained, it isn't merged.
+- Ask before adding any dependency. If something is unclear, ask, don't guess.
+- Small commits with clear messages, one idea each.
+- Do not copy code from the old Thyma repo without an explicit OK.
+
+## Data model
+
+Postgres. Three kinds of data: once per day, at a moment, and lasts a while.
+
+| Group | Tables |
+|---|---|
+| People + setup | users, packs*, user_packs, symptoms* |
+| Once per day | daily_logs |
+| At a moment | symptom_entries, meals, bowel_entries, workouts, med_doses |
+| Lasts a while | medications, periods, lab_reports, lab_results |
+| Chat + output | messages, insights, doctor_questions, doctor_visits |
+
+\* Global tables, shared by everyone. Every other table except `users` has a
+`user_id`, and every query on those tables filters by it.
+
+Rules that are easy to get wrong:
+
+- **Drafts stay out of the real tables.** An unconfirmed reply lives only in
+  `messages.parsed` (jsonb). Entries are written after the user confirms.
+- **Times can be fuzzy.** Moment entries store how precise the time is: exact, part
+  of day, or day only. Never treat "after lunch" as an exact time.
+- **Missing is not the same as fine.** Insights only count days with a confirmed
+  check-in. A day with only watch data is not a check-in.
+- **Late replies count for the day we asked about,** not the day they arrived. A
+  12:30am reply belongs to the previous day.
+- **Severity is 1-3** (mild, moderate, severe). Energy, mood and stress are 1-5.
+- **Symptoms come from the catalog,** with free text for anything else. A symptom
+  with no pack is core.
+- **Lab ranges come from the report itself,** never from our own reference values.
+
+## Repo layout
+
+```
+app/
+  models/     tables, one file per group
+  api/        routes
+  channels/   one adapter per channel, all feeding the same chat brain
+  chat/       parse, confirm, reply
+  safety/     red flag rules
+  packs/      gut, pcos, thyroid definitions
+  labs/       extraction and below/within/above logic
+  insights/   one file per insight
+migrations/   Alembic
+tests/
+```
+
+Create a folder when its first real file arrives, not before.
+
+## Code conventions
+
+- FastAPI, SQLAlchemy 2 (sync, typed `Mapped[...]` models), Alembic, pytest.
+- UUID primary keys. Timestamps are timezone-aware and stored in UTC; a user's "day"
+  is worked out in their own timezone.
+- Every schema change is an Alembic migration. Never edit a migration that is on main.
+- Every endpoint that touches user data has a test proving user A can't see user B's.
+- Clear names and short functions over clever code. Comments say why, not what.
+- Secrets live in `.env`, never in git. `.env.example` lists the names only.
+- Never log message bodies or lab values.
+- Tests use made-up messages, never real people's replies or lab reports.
+
+## Commands
+
+These start working once the scaffold is in.
+
+```
+docker compose up -d                              # start Postgres
+alembic upgrade head                              # apply migrations
+alembic revision --autogenerate -m "message"      # new migration, then read it
+uvicorn app.main:app --reload                     # run the API
+pytest                                            # run the tests
+```
