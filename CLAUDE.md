@@ -48,6 +48,9 @@ symptoms, trouble swallowing, repeated vomiting.
 - Record the red flag on the message. Do not create any log entries from it.
 - These rules live only in `app/safety/red_flags.py`, run before the LLM, and every
   rule has tests, including Hinglish phrasings.
+- The LLM is a backup: while drafting, it can also raise a red flag for wording
+  the rules missed. It can only add a flag, never remove one, and a flagged
+  message still creates no log entries.
 - Never loosen a safety rule or delete its test without an explicit OK.
 
 ## Working rules
