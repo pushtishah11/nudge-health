@@ -1,0 +1,21 @@
+# Runs the tests on every push and pull request, so a broken change shows up red on GitHub.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      # Tests don't need a real database yet, but settings require this to be set.
+      DATABASE_URL: postgresql+psycopg://nudge:nudge@localhost:5432/nudge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: pytest
