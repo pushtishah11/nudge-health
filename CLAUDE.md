@@ -69,7 +69,7 @@ Postgres. Three kinds of data: once per day, at a moment, and lasts a while.
 
 | Group | Tables |
 |---|---|
-| People + setup | users, packs*, user_packs, symptoms* |
+| People + setup | users, packs*, user_packs, symptoms*, user_symptoms |
 | Once per day | daily_logs |
 | At a moment | symptom_entries, meals, bowel_entries, workouts, med_doses |
 | Lasts a while | medications, periods, lab_reports, lab_results |
@@ -82,10 +82,14 @@ Rules that are easy to get wrong:
 
 - **Drafts stay out of the real tables.** An unconfirmed reply lives only in
   `messages.parsed` (jsonb). Entries are written after the user confirms.
-- **Times can be fuzzy.** Moment entries store how precise the time is: exact, part
-  of day, or day only. Never treat "after lunch" as an exact time.
+- **Times can be fuzzy.** Moment entries store only what was said: `log_date`
+  always, then `part_of_day` ("after lunch" is afternoon) or an exact
+  `occurred_at`, never both. Never invent a clock time.
 - **Missing is not the same as fine.** Insights only count days with a confirmed
   check-in. A day with only watch data is not a check-in.
+- **A symptom's absence only counts on days it was tracked.** On a checked-in
+  day, not mentioning a tracked symptom means "not present". Before or after
+  tracking (`user_symptoms`), its absence means nothing and the day is left out.
 - **Late replies count for the day we asked about,** not the day they arrived. A
   12:30am reply belongs to the previous day.
 - **Severity is 1-3** (mild, moderate, severe). Energy, mood and stress are 1-5.
@@ -97,6 +101,7 @@ Rules that are easy to get wrong:
 
 ```
 app/
+  tracking.py which symptoms each user tracks, on which days
   models/     tables, one file per group
   api/        routes
   channels/   one adapter per channel, all feeding the same chat brain
