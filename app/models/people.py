@@ -1,11 +1,11 @@
 """People and setup: who the users are, which packs exist, which packs each
-user has, and the catalog of symptoms."""
+user has, the catalog of symptoms, and which symptoms each user tracks."""
 
 import uuid
-from datetime import datetime, time
+from datetime import date, datetime, time
 from enum import StrEnum
 
-from sqlalchemy import DateTime, ForeignKey, Time, func, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Time, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base, one_of
@@ -100,3 +100,43 @@ class Symptom(Base):
     pack_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("packs.id", ondelete="RESTRICT")
     )
+
+
+class UserSymptom(Base):
+    """One stretch of time during which a user tracked a symptom.
+
+    Tracking is what gives silence a meaning: on a day a symptom is tracked,
+    a check-in that doesn't mention it counts as "not present". On other days
+    its absence tells us nothing, so insights leave those days out.
+
+    A symptom is tracked on day d if started_on <= d < stopped_on (or from
+    started_on onwards while stopped_on is empty). Stopping and starting again
+    adds a new row, so the history is kept.
+    """
+
+    __tablename__ = "user_symptoms"
+    __table_args__ = (
+        CheckConstraint("stopped_on >= started_on", name="stopped_after_started"),
+        # At most one open stretch per user and symptom: a symptom can't be
+        # tracked twice at the same time.
+        Index(
+            "uq_user_symptoms_one_open",
+            "user_id",
+            "symptom_id",
+            unique=True,
+            postgresql_where=text("stopped_on IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    # A symptom someone tracks (or tracked) can't be deleted from the catalog.
+    symptom_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("symptoms.id", ondelete="RESTRICT")
+    )
+    # The user's own local day tracking started.
+    started_on: Mapped[date]
+    # The first day it was no longer tracked. Empty means still tracking.
+    stopped_on: Mapped[date | None]

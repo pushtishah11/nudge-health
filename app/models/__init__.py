@@ -5,7 +5,7 @@ from app.models.chat import DoctorQuestion, DoctorVisit, Insight, Message
 from app.models.daily import DailyLog
 from app.models.lasting import LabReport, LabResult, Medication, Period
 from app.models.moments import BowelEntry, Meal, MedDose, SymptomEntry, Workout
-from app.models.people import Pack, Symptom, User, UserPack
+from app.models.people import Pack, Symptom, User, UserPack, UserSymptom
 
 __all__ = [
     "BowelEntry",
@@ -25,5 +25,6 @@ __all__ = [
     "SymptomEntry",
     "User",
     "UserPack",
+    "UserSymptom",
     "Workout",
 ]
