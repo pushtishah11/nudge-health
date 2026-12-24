@@ -2,8 +2,18 @@
 
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, MetaData
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy import CheckConstraint, MetaData, create_engine
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
+
+from app.config import settings
+
+# One engine for the whole app. It holds a pool of connections and only
+# connects when something actually runs a query.
+engine = create_engine(settings.database_url)
+
+# Makes a Session: a unit of work against the database. Whoever opens a
+# session decides when to commit, so helpers that receive one never commit.
+SessionLocal = sessionmaker(engine)
 
 # Give every index and constraint a predictable name. Without this, Postgres
 # makes up names, and later migrations that drop or change them get messy.
