@@ -11,9 +11,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from app.api.auth import SESSION_COOKIE
 from app.api.deps import get_session
-from app.auth import create_sign_in_token, hash_token
+from app.auth import SESSION_COOKIE, create_sign_in_token, hash_token
 from app.config import settings
 from app.main import app
 from app.models import AuthSession, SignInToken, User
@@ -128,6 +127,25 @@ def test_outside_development_the_cookie_is_https_only(client, session, user, mon
     response = client.post("/auth/verify", json={"token": token})
 
     assert "Secure" in response.headers["set-cookie"]
+
+
+def test_signing_out_ends_the_session_even_if_the_cookie_is_kept(client, user, capsys):
+    client.post("/auth/sign-in", json={"email": EMAIL})
+    verified = client.post("/auth/verify", json={"token": _token_from(capsys.readouterr().out)})
+    session_token = verified.cookies[SESSION_COOKIE]
+    assert client.get("/auth/me").json()["id"] == str(user.id)
+
+    signed_out = client.post("/auth/sign-out")
+
+    assert signed_out.status_code == 204
+    assert client.get("/auth/me").status_code == 401  # the browser dropped the cookie
+    # And a copy of the old cookie no longer works either: the session is revoked.
+    kept = {"Cookie": f"{SESSION_COOKIE}={session_token}"}
+    assert client.get("/auth/me", headers=kept).status_code == 401
+
+
+def test_signing_out_when_not_signed_in_still_succeeds(client):
+    assert client.post("/auth/sign-out").status_code == 204
 
 
 def _token_from(printed: str) -> str:

@@ -13,10 +13,13 @@ import hashlib
 import secrets
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.models import AuthSession, SignInToken, User
+
+# The cookie that carries a session token.
+SESSION_COOKIE = "nudge_session"
 
 SIGN_IN_LINK_LIFETIME = timedelta(minutes=15)
 SESSION_LIFETIME = timedelta(days=30)
@@ -89,3 +92,30 @@ def start_session(session: Session, user: User, now: datetime) -> str:
         )
     )
     return token
+
+
+def user_for_session(session: Session, token: str, now: datetime) -> User | None:
+    """The user a session token belongs to, if the session is still live:
+    not signed out and not past its 30 days."""
+    auth_session = session.scalar(
+        select(AuthSession).where(
+            AuthSession.token_hash == hash_token(token),
+            AuthSession.revoked_at.is_(None),
+            AuthSession.expires_at > now,
+        )
+    )
+    if auth_session is None:
+        return None
+    return session.get(User, auth_session.user_id)
+
+
+def end_session(session: Session, token: str, now: datetime) -> None:
+    """Sign out: the session never works again, even if its cookie is kept."""
+    session.execute(
+        update(AuthSession)
+        .where(
+            AuthSession.token_hash == hash_token(token),
+            AuthSession.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+    )

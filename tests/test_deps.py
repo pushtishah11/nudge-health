@@ -1,14 +1,14 @@
-"""Who is making a request. Uses a tiny app with one route, so these tests
-check get_current_user on its own, before any real route depends on it."""
+"""Who is making a request, from the session cookie. Uses a tiny app with one
+route, so these tests check get_current_user on its own."""
 
-import uuid
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api.deps import CurrentUser, get_session
-from app.config import settings
+from app.auth import SESSION_COOKIE, end_session, start_session
 from app.models import User
 
 app = FastAPI()
@@ -34,34 +34,39 @@ def user(session):
     return user
 
 
-@pytest.fixture
-def dev_auth(monkeypatch):
-    monkeypatch.setattr(settings, "allow_dev_auth", True)
+def test_a_live_session_is_recognised(client, session, user):
+    token = start_session(session, user, datetime.now(UTC))
 
-
-def test_a_known_user_is_recognised(client, user, dev_auth):
-    response = client.get("/whoami", headers={"X-Dev-User-Id": str(user.id)})
+    response = client.get("/whoami", headers=_cookie(token))
 
     assert response.status_code == 200
     assert response.json() == {"id": str(user.id)}
 
 
-def test_the_header_is_ignored_when_dev_auth_is_off(client, user):
-    response = client.get("/whoami", headers={"X-Dev-User-Id": str(user.id)})
+def test_a_session_older_than_30_days_has_expired(client, session, user):
+    token = start_session(session, user, datetime.now(UTC) - timedelta(days=31))
 
-    assert response.status_code == 401
+    assert client.get("/whoami", headers=_cookie(token)).status_code == 401
+
+
+def test_a_signed_out_session_no_longer_works(client, session, user):
+    token = start_session(session, user, datetime.now(UTC))
+    end_session(session, token, datetime.now(UTC))
+
+    assert client.get("/whoami", headers=_cookie(token)).status_code == 401
 
 
 @pytest.mark.parametrize(
     "headers",
-    [
-        {},  # no header at all
-        {"X-Dev-User-Id": "not-a-uuid"},
-        {"X-Dev-User-Id": str(uuid.uuid4())},  # nobody has this id
-    ],
+    [{}, {"Cookie": f"{SESSION_COOKIE}=made-up-token"}],
+    ids=["no cookie", "made-up token"],
 )
-def test_anything_else_is_not_signed_in(client, dev_auth, headers):
+def test_anything_else_is_not_signed_in(client, headers):
     response = client.get("/whoami", headers=headers)
 
     assert response.status_code == 401
     assert response.json() == {"detail": "Not signed in"}
+
+
+def _cookie(token: str) -> dict[str, str]:
+    return {"Cookie": f"{SESSION_COOKIE}={token}"}
