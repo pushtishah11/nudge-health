@@ -101,9 +101,10 @@ Rules that are easy to get wrong:
 
 ```
 app/
+  dates.py    the user's local day (never use UTC's date for a "day")
   tracking.py which symptoms each user tracks, on which days
   models/     tables, one file per group
-  api/        routes
+  api/        routes, plus deps.py (database session, current user)
   channels/   one adapter per channel, all feeding the same chat brain
   chat/       parse, confirm, reply
   safety/     red flag rules
@@ -123,6 +124,13 @@ Create a folder when its first real file arrives, not before.
   is worked out in their own timezone.
 - Every schema change is an Alembic migration. Never edit a migration that is on main.
 - Every endpoint that touches user data has a test proving user A can't see user B's.
+  Another user's data is answered with 404, never 403, so its existence isn't revealed.
+- Routes get the user from `get_current_user` (`app/api/deps.py`). Until real sign-in
+  exists it trusts an `X-Dev-User-Id` header, and only when `ALLOW_DEV_AUTH=true`.
+  Never set that on a server.
+- Helpers that receive a session never commit; the caller (usually a route) does.
+- Tests run against `nudge_test`, rebuilt from the migrations on every run, inside a
+  transaction that is rolled back. They never touch the dev database.
 - Clear names and short functions over clever code. Comments say why, not what.
 - Secrets live in `.env`, never in git. `.env.example` lists the names only.
 - Never log message bodies or lab values.
@@ -135,6 +143,6 @@ docker compose up -d                              # start Postgres (port 5433)
 alembic upgrade head                              # apply migrations
 python -m app.packs.sync                          # copy pack definitions into the database
 alembic revision --autogenerate -m "message"      # new migration, then read it
-uvicorn app.main:app --reload                     # run the API
-pytest                                            # run the tests (needs Postgres, migrated)
+uvicorn app.main:app --reload                     # run the API (docs at /docs)
+pytest                                            # run the tests (needs Postgres running)
 ```
