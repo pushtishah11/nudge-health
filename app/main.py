@@ -2,9 +2,10 @@
 
 from fastapi import FastAPI
 
-from app.api import daily_logs
+from app.api import auth, daily_logs
 
 app = FastAPI(title="Nudge Health")
+app.include_router(auth.router)
 app.include_router(daily_logs.router)
 
 

@@ -30,5 +30,8 @@ class Settings(BaseSettings):
     # A real provider gets added here before launch.
     email_backend: Literal["console"] = "console"
 
+    # The dashboard's address. Sign-in links point at its sign-in page.
+    frontend_url: str = "http://localhost:3000"
+
 
 settings = Settings()
