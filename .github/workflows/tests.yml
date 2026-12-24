@@ -8,8 +8,24 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # A throwaway Postgres, the same version as docker-compose.yml, for the schema tests.
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_USER: nudge
+          POSTGRES_PASSWORD: nudge
+          POSTGRES_DB: nudge
+        ports:
+          - "5432:5432"
+        # Wait until Postgres accepts connections before the steps run.
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
-      # Tests don't need a real database yet, but settings require this to be set.
+      # 5432 here, not 5433: nothing else runs on GitHub's machine.
       DATABASE_URL: postgresql+psycopg://nudge:nudge@localhost:5432/nudge
     steps:
       - uses: actions/checkout@v4
@@ -18,4 +34,6 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install -r requirements-dev.txt
+      # Build the schema from the migrations, exactly as on a real server.
+      - run: alembic upgrade head
       - run: pytest
