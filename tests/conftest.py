@@ -27,8 +27,11 @@ TEST_URL = DEV_URL.set(database=f"{DEV_URL.database}_test")
 settings.database_url = TEST_URL.render_as_string(hide_password=False)
 
 # Tests must not depend on what's in your .env: dev auth starts off, and the
-# tests that need it turn it on themselves.
+# tests that need it turn it on themselves. Tests run as development (plain
+# http, console emails); tests about production switch it themselves.
 settings.allow_dev_auth = False
+settings.environment = "development"
+settings.email_backend = "console"
 
 from app.db import engine  # noqa: E402  (must come after the swap above)
 
