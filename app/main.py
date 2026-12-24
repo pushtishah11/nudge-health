@@ -2,7 +2,10 @@
 
 from fastapi import FastAPI
 
+from app.api import daily_logs
+
 app = FastAPI(title="Nudge Health")
+app.include_router(daily_logs.router)
 
 
 @app.get("/health")

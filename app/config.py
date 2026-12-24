@@ -13,5 +13,11 @@ class Settings(BaseSettings):
     # Where Postgres lives, e.g. postgresql+psycopg://user:password@localhost:5433/nudge
     database_url: str
 
+    # Lets a request say who it is with an X-Dev-User-Id header, until real
+    # sign-in exists. Off unless set, so a server that forgets this setting
+    # refuses every request instead of trusting the header. Never turn it on
+    # anywhere real people's data lives.
+    allow_dev_auth: bool = False
+
 
 settings = Settings()
