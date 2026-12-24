@@ -82,8 +82,9 @@ Rules that are easy to get wrong:
 
 - **Drafts stay out of the real tables.** An unconfirmed reply lives only in
   `messages.parsed` (jsonb). Entries are written after the user confirms.
-- **Times can be fuzzy.** Moment entries store how precise the time is: exact, part
-  of day, or day only. Never treat "after lunch" as an exact time.
+- **Times can be fuzzy.** Moment entries store only what was said: `log_date`
+  always, then `part_of_day` ("after lunch" is afternoon) or an exact
+  `occurred_at`, never both. Never invent a clock time.
 - **Missing is not the same as fine.** Insights only count days with a confirmed
   check-in. A day with only watch data is not a check-in.
 - **A symptom's absence only counts on days it was tracked.** On a checked-in
