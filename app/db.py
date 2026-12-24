@@ -32,3 +32,12 @@ def one_of(column: str, choices: type[StrEnum]) -> CheckConstraint:
     """
     allowed = ", ".join(f"'{choice.value}'" for choice in choices)
     return CheckConstraint(f"{column} IN ({allowed})", name=column)
+
+
+def between(column: str, low: int, high: int) -> CheckConstraint:
+    """A CHECK constraint that keeps a number inside a scale, e.g. mood 1-5.
+
+    An empty (NULL) value still passes, so "not reported" stays allowed.
+    The constraint is named after the column, e.g. ck_daily_logs_mood.
+    """
+    return CheckConstraint(f"{column} BETWEEN {low} AND {high}", name=column)
