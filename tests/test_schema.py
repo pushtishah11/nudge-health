@@ -1,9 +1,8 @@
 """Checks the real, migrated database: it has exactly the tables the models
 describe, and every table of user data is tied to a user.
 
-Needs Postgres running with migrations applied:
-    docker compose up -d
-    alembic upgrade head
+Needs Postgres running. conftest.py builds the test database from the
+migrations, so this checks the migrations themselves, not the dev database.
 """
 
 import pytest

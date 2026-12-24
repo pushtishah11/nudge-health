@@ -8,7 +8,8 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # A throwaway Postgres, the same version as docker-compose.yml, for the schema tests.
+    # A throwaway Postgres, the same version as docker-compose.yml. The tests
+    # create their own nudge_test database in it and build it from the migrations.
     services:
       db:
         image: postgres:16
@@ -34,6 +35,4 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install -r requirements-dev.txt
-      # Build the schema from the migrations, exactly as on a real server.
-      - run: alembic upgrade head
       - run: pytest
