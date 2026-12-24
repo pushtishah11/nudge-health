@@ -9,7 +9,8 @@ from sqlalchemy.orm import DeclarativeBase
 # makes up names, and later migrations that drop or change them get messy.
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
-    "uq": "uq_%(table_name)s_%(column_0_name)s",
+    # All columns, so a unique pair is uq_daily_logs_user_id_log_date, not just _user_id.
+    "uq": "uq_%(table_name)s_%(column_0_N_name)s",
     "ck": "ck_%(table_name)s_%(constraint_name)s",
     "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
     "pk": "pk_%(table_name)s",
