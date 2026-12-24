@@ -125,12 +125,11 @@ Create a folder when its first real file arrives, not before.
 
 ## Commands
 
-These start working once the scaffold is in.
-
 ```
-docker compose up -d                              # start Postgres
+docker compose up -d                              # start Postgres (port 5433)
 alembic upgrade head                              # apply migrations
+python -m app.packs.sync                          # copy pack definitions into the database
 alembic revision --autogenerate -m "message"      # new migration, then read it
 uvicorn app.main:app --reload                     # run the API
-pytest                                            # run the tests
+pytest                                            # run the tests (needs Postgres, migrated)
 ```
