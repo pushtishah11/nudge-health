@@ -15,6 +15,13 @@ Never loosen a rule or delete its test without an explicit OK.
 import re
 from dataclasses import dataclass
 
+from app.chat.draft import Draft
+
+# Catalog pain symptoms. Logged as severe (severity 3), each counts as the
+# severe_pain red flag, the same as writing "severe stomach pain".
+SEVERE_PAIN_SYMPTOMS = frozenset({"stomach_pain", "pelvic_pain", "period_cramps"})
+SEVERE_LEVEL = 3
+
 DOCTOR_REPLY = (
     "This sounds worth getting checked by a doctor soon. If it feels severe "
     "or is getting worse quickly, please get urgent care. I haven't logged "
@@ -130,4 +137,28 @@ def check(text: str) -> str | None:
     for rule in RULES:
         if any(pattern.search(clean) for pattern in rule.patterns):
             return rule.key
+    return None
+
+
+def check_draft(draft: Draft) -> str | None:
+    """The red flag in a draft, or None.
+
+    A draft can be edited before it is confirmed, so it may hold words that
+    never went through check(). Every piece of free text in it is checked
+    again, and a catalog pain symptom marked severe counts as severe pain.
+    """
+    texts = [
+        draft.day.notes,
+        *(s.other_text for s in draft.symptoms),
+        *(m.description for m in draft.meals),
+        *draft.unclear,
+    ]
+    for text in texts:
+        if text and (key := check(text)):
+            return key
+    if any(
+        s.symptom_key in SEVERE_PAIN_SYMPTOMS and s.severity == SEVERE_LEVEL
+        for s in draft.symptoms
+    ):
+        return "severe_pain"
     return None
