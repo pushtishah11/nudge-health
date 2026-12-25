@@ -108,7 +108,8 @@ class Meal(MomentEntry, Base):
 
     # In the user's own words, e.g. "rajma chawal".
     description: Mapped[str] = mapped_column(Text)
-    # e.g. {dairy, spicy}. The allowed tags will be defined with the gut pack.
+    # e.g. {dairy, spicy}. The allowed tags are MealTag in app/packs/gut.py,
+    # checked in code before saving.
     tags: Mapped[list[str]] = mapped_column(
         ARRAY(Text), server_default=text("'{}'")
     )
