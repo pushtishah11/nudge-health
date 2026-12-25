@@ -8,34 +8,10 @@ consent and their choices; this command skips all of that.
 
 import argparse
 import sys
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
-from app.auth import normalise_email
 from app.config import settings
 from app.db import SessionLocal
-from app.models import User
-from app.models.people import Channel
-
-
-def create_user(
-    session: Session, email: str, timezone: str, name: str | None = None
-) -> User:
-    """Add a user. Doesn't commit. Refuses a taken email or an unknown timezone."""
-    email = normalise_email(email)
-    try:
-        ZoneInfo(timezone)
-    except (ZoneInfoNotFoundError, ValueError):
-        raise ValueError(f"Unknown timezone: {timezone}") from None
-    if session.scalar(select(User).where(User.email == email)) is not None:
-        raise ValueError(f"A user with {email} already exists")
-
-    user = User(email=email, timezone=timezone, name=name, channel=Channel.IN_APP)
-    session.add(user)
-    session.flush()  # gives the user its id
-    return user
+from app.users.accounts import create_user
 
 
 def main(argv: list[str] | None = None) -> None:
