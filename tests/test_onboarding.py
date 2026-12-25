@@ -88,6 +88,22 @@ def test_setup_works_only_once(client, user, auth_headers):
     assert again.status_code == 409
 
 
+def test_before_setup_you_can_see_who_you_are_but_not_store_health_data(
+    client, user, auth_headers
+):
+    headers = auth_headers(user)
+
+    me = client.get("/auth/me", headers=headers)
+    assert (me.status_code, me.json()["set_up"]) == (200, False)
+    day = client.put("/daily-logs/2026-12-01", json={"mood": 3}, headers=headers)
+    assert day.status_code == 403
+
+    client.post("/onboarding", json=SETUP, headers=headers)
+
+    assert client.get("/auth/me", headers=headers).json()["set_up"] is True
+    assert client.put("/daily-logs/2026-12-01", json={"mood": 3}, headers=headers).status_code == 200
+
+
 def test_setup_needs_a_signed_in_user(client):
     assert client.post("/onboarding", json=SETUP).status_code == 401
 

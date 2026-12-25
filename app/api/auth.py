@@ -23,7 +23,7 @@ from typing import Annotated
 from fastapi import APIRouter, Cookie, HTTPException, Response, status
 from pydantic import BaseModel, Field
 
-from app.api.deps import CurrentUser, SessionDep
+from app.api.deps import SessionDep, SignedInUser
 from app.auth import (
     SESSION_COOKIE,
     SESSION_LIFETIME,
@@ -64,6 +64,8 @@ class UserOut(BaseModel):
     email: str | None
     name: str | None
     timezone: str
+    # False until onboarding is done; the dashboard shows setup until then.
+    set_up: bool
 
 
 @router.post("/sign-in", status_code=status.HTTP_202_ACCEPTED)
@@ -114,7 +116,7 @@ def verify_sign_in_link(
 
 
 @router.get("/me", response_model=UserOut)
-def who_am_i(user: CurrentUser) -> User:
+def who_am_i(user: SignedInUser) -> User:
     return user
 
 

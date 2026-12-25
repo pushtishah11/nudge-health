@@ -4,7 +4,7 @@ Each test runs in a rolled-back transaction (see conftest.py), so the routes'
 commits are undone afterwards.
 """
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -200,7 +200,7 @@ def test_every_endpoint_needs_a_signed_in_user(client):
 
 
 def _new_user(session) -> User:
-    user = User(channel="in_app", timezone=TIMEZONE)
+    user = User(channel="in_app", timezone=TIMEZONE, consent_at=datetime.now(UTC))
     session.add(user)
     session.flush()
     return user

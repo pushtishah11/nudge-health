@@ -44,7 +44,13 @@ SignedInUser = Annotated[User, Depends(get_signed_in_user)]
 
 
 def get_current_user(user: SignedInUser) -> User:
-    """The user for every route that reads or stores their data."""
+    """The user for every route that reads or stores their data.
+
+    Nothing about someone's health is stored or shown until they've
+    consented, which happens when they finish setting up.
+    """
+    if not user.set_up:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Finish setting up first")
     return user
 
 
