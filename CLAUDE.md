@@ -81,6 +81,8 @@ Postgres. Three kinds of data: once per day, at a moment, and lasts a while.
 
 Rules that are easy to get wrong:
 
+- **Nothing is stored before consent.** A new account has no `consent_at` until
+  onboarding, and until then no health data can be saved or shown.
 - **Drafts stay out of the real tables.** An unconfirmed reply lives only in
   `messages.parsed` (jsonb). Entries are written after the user confirms.
 - **Times can be fuzzy.** Moment entries store only what was said: `log_date`
@@ -106,7 +108,7 @@ app/
   email.py    sending emails; EMAIL_BACKEND decides how
   dates.py    the user's local day (never use UTC's date for a "day")
   tracking.py which symptoms each user tracks, on which days
-  users/      user commands (create a user locally)
+  users/      accounts, onboarding, and the local create-user command
   models/     tables, one file per group
   api/        routes, plus deps.py (database session, current user)
   channels/   one adapter per channel, all feeding the same chat brain
@@ -131,9 +133,13 @@ Create a folder when its first real file arrives, not before.
   existing table, so add those by hand (and `alembic check` won't catch them either).
 - Every endpoint that touches user data has a test proving user A can't see user B's.
   Another user's data is answered with 404, never 403, so its existence isn't revealed.
-- Sign-in is by emailed link. Routes get the user from `get_current_user`
-  (`app/api/deps.py`), which reads the session cookie. Tokens are stored only as
+- Sign-in is by emailed link. Routes get the user from `app/api/deps.py`, which
+  reads the session cookie. Tokens are stored only as
   SHA-256 hashes; links last 15 minutes and work once, sessions last 30 days.
+- Sign-up creates a bare account and sends a link; consent is recorded at onboarding,
+  after the link proves the person owns the email. Data routes use `CurrentUser`,
+  which also requires consent (403 until then). Only routes that must work before
+  setup (`/auth/me`, `/onboarding`) use `SignedInUser`.
 - Anything meant only for a developer's machine (printing sign-in links, the
   create-user command) refuses to run unless `ENVIRONMENT=development`, which is
   never the default.
@@ -156,3 +162,14 @@ python -m app.users.create --email EMAIL          # local user to sign in with
 uvicorn app.main:app --reload                     # run the API (docs at /docs)
 pytest                                            # run the tests (needs Postgres running)
 ```
+
+## Before launch
+
+Known gaps, deliberately left until there is somewhere real to launch:
+
+- A real privacy policy (health data has legal requirements in India and the US),
+  and a `consent_version` column recording which text each person agreed to.
+- A real email provider (new dependency), sending from a background job so
+  response times don't hint at which emails have accounts.
+- A per-IP limit on sign-up and sign-in requests.
+- A cleanup job for accounts that never verify (they hold no health data).

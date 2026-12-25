@@ -1,9 +1,10 @@
-"""The local create-user command."""
+"""Creating a user account, and the local create-user command."""
 
 import pytest
 
 from app.config import settings
-from app.users.create import create_user, main
+from app.users.accounts import create_user
+from app.users.create import main
 
 
 def test_a_user_is_created_with_a_tidied_email(session):

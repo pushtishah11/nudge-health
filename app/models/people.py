@@ -56,6 +56,11 @@ class User(Base):
         DateTime(timezone=True), server_default=func.now()
     )
 
+    @property
+    def set_up(self) -> bool:
+        """Finished setting up, which is when consent is given."""
+        return self.consent_at is not None
+
 
 class Pack(Base):
     """An optional condition pack, such as PCOS or thyroid. Shared by everyone.

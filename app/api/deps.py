@@ -26,7 +26,7 @@ def get_session() -> Iterator[Session]:
 SessionDep = Annotated[Session, Depends(get_session)]
 
 
-def get_current_user(
+def get_signed_in_user(
     session: SessionDep,
     session_token: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> User:
@@ -36,6 +36,21 @@ def get_current_user(
     user = user_for_session(session, session_token, datetime.now(UTC))
     if user is None:
         raise _not_signed_in()
+    return user
+
+
+# For the few routes that work before setup is finished (onboarding, "who am I").
+SignedInUser = Annotated[User, Depends(get_signed_in_user)]
+
+
+def get_current_user(user: SignedInUser) -> User:
+    """The user for every route that reads or stores their data.
+
+    Nothing about someone's health is stored or shown until they've
+    consented, which happens when they finish setting up.
+    """
+    if not user.set_up:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Finish setting up first")
     return user
 
 

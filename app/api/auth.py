@@ -8,6 +8,11 @@
    otherwise use it up first.
 3. Verify starts a session and puts its token in a cookie.
 
+POST /auth/sign-up {email, timezone} is step 1 for someone new: it creates a
+bare account (no consent yet) and sends the same kind of link. For an email
+that already has an account it just sends a link, with the same answer, so
+signing up can't be used to find out who has an account either.
+
 GET /auth/me says who is signed in; POST /auth/sign-out ends the session.
 """
 
@@ -17,29 +22,37 @@ from typing import Annotated
 
 from fastapi import APIRouter, Cookie, HTTPException, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 
-from app.api.deps import CurrentUser, SessionDep
+from app.api.deps import SessionDep, SignedInUser
 from app.auth import (
     SESSION_COOKIE,
     SESSION_LIFETIME,
     create_sign_in_token,
     end_session,
-    normalise_email,
     start_session,
     use_sign_in_token,
 )
 from app.config import settings
 from app.email import send_sign_in_link
 from app.models import User
+from app.users.accounts import create_user, find_user_by_email, is_known_timezone
 
 router = APIRouter(prefix="/auth", tags=["sign-in"])
 
 
+# A light check only (something@something). Whether the address really
+# works is proven by the user clicking the link.
+EMAIL_PATTERN = r"^\s*[^@\s]+@[^@\s]+\s*$"
+
+
 class SignInRequest(BaseModel):
-    # A light check only (something@something). Whether the address really
-    # works is proven by the user clicking the link.
-    email: str = Field(max_length=254, pattern=r"^\s*[^@\s]+@[^@\s]+\s*$")
+    email: str = Field(max_length=254, pattern=EMAIL_PATTERN)
+
+
+class SignUpRequest(BaseModel):
+    email: str = Field(max_length=254, pattern=EMAIL_PATTERN)
+    # Sent by the browser, so the user doesn't have to pick it.
+    timezone: str = Field(max_length=64)
 
 
 class VerifyRequest(BaseModel):
@@ -51,23 +64,30 @@ class UserOut(BaseModel):
     email: str | None
     name: str | None
     timezone: str
+    # False until onboarding is done; the dashboard shows setup until then.
+    set_up: bool
 
 
 @router.post("/sign-in", status_code=status.HTTP_202_ACCEPTED)
 def request_sign_in_link(body: SignInRequest, session: SessionDep) -> dict[str, str]:
-    email = normalise_email(body.email)
-    user = session.scalar(select(User).where(User.email == email))
-
+    user = find_user_by_email(session, body.email)
     if user is not None:
-        token = create_sign_in_token(session, user, datetime.now(UTC))
-        if token is not None:
-            # Saved before sending, so we never email a link that doesn't exist.
-            session.commit()
-            # In the fragment (#), not the query string: browsers never send
-            # the fragment to a server, so the token stays out of server logs.
-            send_sign_in_link(email, f"{settings.frontend_url}/sign-in#token={token}")
-
+        _send_link(session, user)
     return {"detail": "If that email has an account, a sign-in link is on its way."}
+
+
+@router.post("/sign-up", status_code=status.HTTP_202_ACCEPTED)
+def sign_up(body: SignUpRequest, session: SessionDep) -> dict[str, str]:
+    # Checked before looking anything up, so the answer can't depend on
+    # whether the email already has an account.
+    if not is_known_timezone(body.timezone):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown timezone")
+
+    user = find_user_by_email(session, body.email)
+    if user is None:
+        user = create_user(session, body.email, body.timezone)
+    _send_link(session, user)
+    return {"detail": "Check your email for a sign-in link."}
 
 
 @router.post("/verify", response_model=UserOut)
@@ -96,7 +116,7 @@ def verify_sign_in_link(
 
 
 @router.get("/me", response_model=UserOut)
-def who_am_i(user: CurrentUser) -> User:
+def who_am_i(user: SignedInUser) -> User:
     return user
 
 
@@ -117,3 +137,14 @@ def sign_out(
         samesite="lax",
     )
     return response
+
+
+def _send_link(session: SessionDep, user: User) -> None:
+    """Email this user a sign-in link, unless they've had too many this hour."""
+    token = create_sign_in_token(session, user, datetime.now(UTC))
+    # Committed either way: a new account is saved even when no link is sent.
+    session.commit()
+    if token is not None:
+        # In the fragment (#), not the query string: browsers never send the
+        # fragment to a server, so the token stays out of server logs.
+        send_sign_in_link(user.email, f"{settings.frontend_url}/sign-in#token={token}")

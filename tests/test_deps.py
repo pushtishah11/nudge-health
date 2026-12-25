@@ -1,5 +1,6 @@
-"""Who is making a request, from the session cookie. Uses a tiny app with one
-route, so these tests check get_current_user on its own."""
+"""Who is making a request, from the session cookie, and whether they have
+finished setting up. Uses a tiny app with one route, so these tests check
+get_current_user on its own."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -28,7 +29,7 @@ def client(session):
 
 @pytest.fixture
 def user(session):
-    user = User(channel="in_app", timezone="Asia/Kolkata")
+    user = User(channel="in_app", timezone="Asia/Kolkata", consent_at=datetime.now(UTC))
     session.add(user)
     session.flush()
     return user
@@ -66,6 +67,16 @@ def test_anything_else_is_not_signed_in(client, headers):
 
     assert response.status_code == 401
     assert response.json() == {"detail": "Not signed in"}
+
+
+def test_a_signed_in_user_who_hasnt_finished_setup_is_kept_out(client, session, user):
+    user.consent_at = None
+    token = start_session(session, user, datetime.now(UTC))
+
+    response = client.get("/whoami", headers=_cookie(token))
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Finish setting up first"}
 
 
 def _cookie(token: str) -> dict[str, str]:
