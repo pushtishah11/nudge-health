@@ -86,7 +86,9 @@ class Message(Base):
     # own log_date if the user says "that was Tuesday".
     log_date: Mapped[date]
     # The draft the LLM made from this reply. Empty if there's no draft.
-    parsed: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # none_as_null: Python's None must be an empty column, not the JSON value
+    # null, or the draft_has_status check would see a draft that isn't there.
+    parsed: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     status: Mapped[str | None]
     # Whether the user changed the draft before confirming it.
     edited: Mapped[bool] = mapped_column(server_default=false())
