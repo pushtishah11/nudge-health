@@ -1,0 +1,94 @@
+"""The draft schema: what a valid draft looks like, and what is refused.
+No database needed. Every value here is made up."""
+
+from datetime import time
+from decimal import Decimal
+
+import pytest
+from pydantic import ValidationError
+
+from app.chat.draft import Draft
+
+FULL = {
+    "day": {"energy": 3, "mood": 4, "stress": 2, "sleep_hours": 7.5, "notes": "made-up"},
+    "symptoms": [
+        {"symptom_key": "bloating", "severity": 2, "part_of_day": "afternoon"},
+        {"other_text": "itchy eyes"},
+    ],
+    "meals": [{"description": "rajma chawal", "tags": ["legumes"], "clock_time": "20:00"}],
+    "bowel": [{"stool_type": 4, "part_of_day": "morning"}],
+    "unclear": ["yesterday I had a headache"],
+}
+
+
+def test_a_full_draft_is_read_as_given():
+    draft = Draft.model_validate(FULL)
+
+    assert draft.day.sleep_hours == Decimal("7.5")
+    assert draft.symptoms[0].symptom_key == "bloating"
+    assert draft.symptoms[1].other_text == "itchy eyes"
+    assert draft.meals[0].clock_time == time(20, 0)
+    assert draft.bowel[0].part_of_day == "morning"
+
+
+def test_a_draft_survives_being_stored_and_read_back():
+    draft = Draft.model_validate(FULL)
+    stored = draft.model_dump(mode="json")
+
+    assert Draft.model_validate(stored) == draft
+    assert stored["day"]["sleep_hours"] == 7.5  # a number, not "7.5"
+
+
+def test_an_empty_draft_is_valid():
+    # "All fine today" is still a check-in with nothing to report.
+    draft = Draft.model_validate({})
+
+    assert draft.symptoms == [] and draft.day.no_bowel_movement is False
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        # Values out of range.
+        {"day": {"energy": 6}},
+        {"day": {"mood": 0}},
+        {"day": {"sleep_hours": 25}},
+        {"day": {"sleep_hours": 7.25}},
+        {"symptoms": [{"symptom_key": "bloating", "severity": 4}]},
+        {"bowel": [{"stool_type": 8}]},
+        # A symptom needs exactly one of a catalog key or free text.
+        {"symptoms": [{"severity": 2}]},
+        {"symptoms": [{"symptom_key": "bloating", "other_text": "bloating"}]},
+        {"symptoms": [{"symptom_key": "Bloating!"}]},
+        {"symptoms": [{"other_text": ""}]},
+        # One kind of time at most, and a clock time is the user's own.
+        {"bowel": [{"part_of_day": "morning", "clock_time": "08:00"}]},
+        {"bowel": [{"clock_time": "08:00+05:30"}]},
+        {"bowel": [{"part_of_day": "midnight"}]},
+        # Only the tags we know, and a meal needs a description.
+        {"meals": [{"description": "toast", "tags": ["healthy"]}]},
+        {"meals": [{"description": ""}]},
+        # "None" and a bowel entry contradict each other.
+        {"day": {"no_bowel_movement": True}, "bowel": [{"stool_type": 4}]},
+        # Unexpected fields are refused, including a red flag: those never
+        # belong in a draft.
+        {"red_flag": "blood_in_stool"},
+        {"day": {"moood": 3}},
+        {"unclear": [""]},
+    ],
+)
+def test_a_bad_draft_is_refused(change):
+    with pytest.raises(ValidationError):
+        Draft.model_validate({**FULL, **change})
+
+
+def test_a_repeated_meal_tag_is_kept_once():
+    draft = Draft.model_validate({"meals": [{"description": "chai", "tags": ["dairy", "caffeine", "dairy"]}]})
+
+    assert draft.meals[0].tags == ["dairy", "caffeine"]
+
+
+def test_no_bowel_movement_on_its_own_is_fine():
+    draft = Draft.model_validate({"day": {"no_bowel_movement": True}})
+
+    assert draft.day.no_bowel_movement is True
