@@ -13,6 +13,7 @@ from sqlalchemy import (
     SmallInteger,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -62,6 +63,10 @@ class DailyLog(Base):
     # Numeric, not float, so 7.5 is stored as exactly 7.5.
     sleep_hours: Mapped[Decimal | None] = mapped_column(Numeric(3, 1))
     notes: Mapped[str | None] = mapped_column(Text)
+    # True only when the user said there was no bowel movement that day. False
+    # with no bowel entries means we don't know, which is not the same as none.
+    # Code keeps it consistent: it can't be true on a day with bowel entries.
+    no_bowel_movement: Mapped[bool] = mapped_column(server_default=false())
     source: Mapped[str | None]
     # When the user confirmed this day's check-in. Empty means no check-in.
     checked_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

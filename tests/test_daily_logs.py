@@ -13,7 +13,7 @@ from sqlalchemy import select
 from app.api.deps import get_session
 from app.dates import local_today
 from app.main import app
-from app.models import DailyLog, Message, User
+from app.models import BowelEntry, DailyLog, Message, User
 
 TIMEZONE = "Asia/Kolkata"
 DEC_1 = "2026-12-01"
@@ -50,6 +50,7 @@ def test_saving_a_day_creates_a_dashboard_check_in(auth_headers, client, user):
     assert saved.json() | {"checked_in_at": None} == {
         "log_date": DEC_1,
         **body,
+        "no_bowel_movement": False,  # left out, so we don't know
         "source": "dashboard",
         "checked_in_at": None,
     }
@@ -94,6 +95,34 @@ def test_editing_a_chat_check_in_keeps_its_source_and_message(auth_headers, clie
     assert edited.json()["source"] == "chat"
     log = session.scalar(select(DailyLog).where(DailyLog.user_id == user.id))
     assert log.message_id == message.id
+
+
+def test_saying_there_was_no_bowel_movement_is_stored(auth_headers, client, user):
+    saved = client.put(f"/daily-logs/{DEC_1}", json={"no_bowel_movement": True}, headers=auth_headers(user))
+
+    assert saved.status_code == 200
+    assert saved.json()["no_bowel_movement"] is True
+
+
+def test_no_bowel_movement_is_refused_on_a_day_with_one_logged(auth_headers, client, session, user):
+    session.add(BowelEntry(user_id=user.id, log_date=date(2026, 12, 1), source="dashboard"))
+    session.flush()
+
+    response = client.put(f"/daily-logs/{DEC_1}", json={"no_bowel_movement": True}, headers=auth_headers(user))
+
+    assert response.status_code == 409
+    assert client.get(f"/daily-logs/{DEC_1}", headers=auth_headers(user)).status_code == 404
+    # Saving the day without the flag still works.
+    assert client.put(f"/daily-logs/{DEC_1}", json={"mood": 3}, headers=auth_headers(user)).status_code == 200
+
+
+def test_another_users_bowel_entry_does_not_block_yours(auth_headers, client, session, user, other_user):
+    session.add(BowelEntry(user_id=other_user.id, log_date=date(2026, 12, 1), source="dashboard"))
+    session.flush()
+
+    response = client.put(f"/daily-logs/{DEC_1}", json={"no_bowel_movement": True}, headers=auth_headers(user))
+
+    assert response.status_code == 200
 
 
 @pytest.mark.parametrize(
