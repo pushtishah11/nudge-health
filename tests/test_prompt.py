@@ -1,0 +1,88 @@
+"""The drafter's prompt and the shape it asks for. Nothing here calls the API."""
+
+import inspect
+from datetime import date
+from typing import get_args
+
+import anthropic
+import pytest
+from pydantic import ValidationError
+
+from app.chat.prompt import SYSTEM_PROMPT, LlmReply, RedFlagKey, user_turn
+from app.packs import CORE_SYMPTOMS, PACKS, MealTag
+from app.safety.red_flags import RULES
+
+
+def test_red_flag_keys_match_the_safety_rules():
+    # A rule added or renamed in red_flags.py must show up here too, or the
+    # model could never raise it.
+    assert set(get_args(RedFlagKey)) == {rule.key for rule in RULES}
+
+
+def test_system_prompt_names_every_catalog_symptom():
+    for symptom in (*CORE_SYMPTOMS, *(s for pack in PACKS for s in pack.symptoms)):
+        assert f"- {symptom.key}: {symptom.label}" in SYSTEM_PROMPT
+
+
+def test_system_prompt_names_every_meal_tag():
+    for tag in MealTag:
+        assert f"- {tag.value}\n" in SYSTEM_PROMPT
+
+
+def test_system_prompt_names_every_red_flag():
+    for key in get_args(RedFlagKey):
+        assert f"- {key}: " in SYSTEM_PROMPT
+
+
+def test_user_turn_gives_the_day_tracked_symptoms_and_the_reply():
+    tracked = {"gas", "nausea", "bloating", "acne", "fatigue"}
+    turn = user_turn("pet phool raha tha, chai pi", date(2026, 12, 8), tracked)
+    assert "Date being logged: Tuesday 2026-12-08" in turn
+    # Sorted, so the same person gets the same text every time.
+    assert "Symptoms this person tracks: acne, bloating, fatigue, gas, nausea" in turn
+    assert turn.endswith("<reply>\npet phool raha tha, chai pi\n</reply>")
+
+
+def test_user_turn_with_nothing_tracked():
+    turn = user_turn("all good", date(2026, 12, 8), set())
+    assert "Symptoms this person tracks: none" in turn
+
+
+def test_user_turn_takes_nothing_that_identifies_a_person():
+    # The only way anything reaches the model is through these arguments, so
+    # a new one (a user, an email) has to be a deliberate change to this test.
+    assert list(inspect.signature(user_turn).parameters) == ["text", "log_date", "tracked"]
+
+
+def test_reply_needs_a_red_flag_decision():
+    with pytest.raises(ValidationError):
+        LlmReply.model_validate({"draft": {}})
+
+
+def test_reply_accepts_a_flag_or_null():
+    assert LlmReply.model_validate({"red_flag": None, "draft": {}}).red_flag is None
+    flagged = LlmReply.model_validate({"red_flag": "blood_in_stool", "draft": {}})
+    assert flagged.red_flag == "blood_in_stool"
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        {"red_flag": "chest_pain", "draft": {}},  # not one of our rules
+        {"red_flag": None, "draft": {}, "advice": "drink water"},  # extra field
+        {"red_flag": None, "draft": {"day": {"energy": 9}}},  # draft checks still apply
+    ],
+)
+def test_reply_refuses_bad_shapes(reply):
+    with pytest.raises(ValidationError):
+        LlmReply.model_validate(reply)
+
+
+def test_sdk_can_turn_the_reply_into_an_api_schema():
+    # Structured outputs need every object closed to extra fields. This uses
+    # the SDK's own converter, so a schema it can't send fails here, not live.
+    schema = anthropic.transform_schema(LlmReply)
+    assert schema["additionalProperties"] is False
+    assert set(schema["required"]) == {"red_flag", "draft"}
+    objects = [d for d in schema["$defs"].values() if d.get("type") == "object"]
+    assert objects and all(d["additionalProperties"] is False for d in objects)
