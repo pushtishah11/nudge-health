@@ -1,0 +1,34 @@
+"""The public symptom catalog, after syncing the pack definitions."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.api.deps import get_session
+from app.main import app
+from app.packs import CORE_SYMPTOMS, PACKS
+from app.packs.sync import sync
+
+
+@pytest.fixture
+def client(session):
+    sync(session)
+    app.dependency_overrides[get_session] = lambda: session
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def test_the_catalog_lists_core_symptoms_and_each_pack(client):
+    response = client.get("/catalog")  # no sign-in needed
+
+    assert response.status_code == 200
+    catalog = response.json()
+    assert {s["key"] for s in catalog["core"]} == {s.key for s in CORE_SYMPTOMS}
+    assert {p["key"]: {s["key"] for s in p["symptoms"]} for p in catalog["packs"]} == {
+        pack.key: {s.key for s in pack.symptoms} for pack in PACKS
+    }
+
+
+def test_symptoms_are_in_alphabetical_order(client):
+    labels = [s["label"] for s in client.get("/catalog").json()["core"]]
+
+    assert labels == sorted(labels)
