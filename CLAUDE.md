@@ -74,6 +74,7 @@ Postgres. Three kinds of data: once per day, at a moment, and lasts a while.
 | At a moment | symptom_entries, meals, bowel_entries, workouts, med_doses |
 | Lasts a while | medications, periods, lab_reports, lab_results |
 | Chat + output | messages, insights, doctor_questions, doctor_visits |
+| Sign-in | sign_in_tokens, auth_sessions |
 
 \* Global tables, shared by everyone. Every other table except `users` has a
 `user_id`, and every query on those tables filters by it.
@@ -101,8 +102,11 @@ Rules that are easy to get wrong:
 
 ```
 app/
+  auth.py     sign-in link tokens and sessions (hashing, expiry, revoking)
+  email.py    sending emails; EMAIL_BACKEND decides how
   dates.py    the user's local day (never use UTC's date for a "day")
   tracking.py which symptoms each user tracks, on which days
+  users/      user commands (create a user locally)
   models/     tables, one file per group
   api/        routes, plus deps.py (database session, current user)
   channels/   one adapter per channel, all feeding the same chat brain
@@ -123,11 +127,16 @@ Create a folder when its first real file arrives, not before.
 - UUID primary keys. Timestamps are timezone-aware and stored in UTC; a user's "day"
   is worked out in their own timezone.
 - Every schema change is an Alembic migration. Never edit a migration that is on main.
+  Read every generated migration: autogenerate misses CHECK constraints added to an
+  existing table, so add those by hand (and `alembic check` won't catch them either).
 - Every endpoint that touches user data has a test proving user A can't see user B's.
   Another user's data is answered with 404, never 403, so its existence isn't revealed.
-- Routes get the user from `get_current_user` (`app/api/deps.py`). Until real sign-in
-  exists it trusts an `X-Dev-User-Id` header, and only when `ALLOW_DEV_AUTH=true`.
-  Never set that on a server.
+- Sign-in is by emailed link. Routes get the user from `get_current_user`
+  (`app/api/deps.py`), which reads the session cookie. Tokens are stored only as
+  SHA-256 hashes; links last 15 minutes and work once, sessions last 30 days.
+- Anything meant only for a developer's machine (printing sign-in links, the
+  create-user command) refuses to run unless `ENVIRONMENT=development`, which is
+  never the default.
 - Helpers that receive a session never commit; the caller (usually a route) does.
 - Tests run against `nudge_test`, rebuilt from the migrations on every run, inside a
   transaction that is rolled back. They never touch the dev database.
@@ -143,6 +152,7 @@ docker compose up -d                              # start Postgres (port 5433)
 alembic upgrade head                              # apply migrations
 python -m app.packs.sync                          # copy pack definitions into the database
 alembic revision --autogenerate -m "message"      # new migration, then read it
+python -m app.users.create --email EMAIL          # local user to sign in with
 uvicorn app.main:app --reload                     # run the API (docs at /docs)
 pytest                                            # run the tests (needs Postgres running)
 ```
