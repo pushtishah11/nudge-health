@@ -47,7 +47,12 @@ symptoms, trouble swallowing, repeated vomiting.
 - Reply that this sounds worth getting checked by a doctor soon, then stop.
 - Record the red flag on the message. Do not create any log entries from it.
 - These rules live only in `app/safety/red_flags.py`, run before the LLM, and every
-  rule has tests, including Hinglish phrasings.
+  rule has tests, including Hinglish phrasings. A rule with no messages that fire
+  it fails the tests. When a rule changes, add the phrasing that prompted it.
+- The rules lean towards flagging. They don't read negation ("no blood today"
+  still fires): an unneeded "see a doctor" reply is far cheaper than a missed one.
+- They cover English and Roman-script Hinglish. Devanagari isn't covered yet.
+- The flag stored on the message is the rule's key, e.g. `blood_in_stool`.
 - The LLM is a backup: while drafting, it can also raise a red flag for wording
   the rules missed. It can only add a flag, never remove one, and a flagged
   message still creates no log entries.
