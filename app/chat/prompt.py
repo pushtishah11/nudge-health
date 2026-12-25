@@ -17,7 +17,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from app.chat.draft import Draft
-from app.packs import CORE_SYMPTOMS, PACKS, MealTag
+from app.packs import ALL_SYMPTOMS, MealTag
 
 # The keys of the safety rules in app/safety/red_flags.py. Written out here so
 # the schema is plain to read; a test checks the two lists stay the same.
@@ -42,8 +42,7 @@ class LlmReply(BaseModel):
 
 
 def _catalog_lines() -> str:
-    symptoms = [*CORE_SYMPTOMS, *(s for pack in PACKS for s in pack.symptoms)]
-    return "\n".join(f"- {s.key}: {s.label}" for s in symptoms)
+    return "\n".join(f"- {s.key}: {s.label}" for s in ALL_SYMPTOMS)
 
 
 def _tag_lines() -> str:
