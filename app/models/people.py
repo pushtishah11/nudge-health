@@ -28,7 +28,12 @@ class PackStatus(StrEnum):
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (one_of("channel", Channel),)
+    __table_args__ = (
+        one_of("channel", Channel),
+        # Stored lowercase and trimmed, so "Pushti@X.com " and "pushti@x.com"
+        # can't become two accounts.
+        CheckConstraint("email = lower(trim(email))", name="email_normalised"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     # Nullable: we may learn someone's phone number before their name.
@@ -36,6 +41,9 @@ class User(Base):
     # Stored in international form, e.g. +919812345678. Nullable because
     # in-app users may never give one.
     phone: Mapped[str | None] = mapped_column(unique=True)
+    # How the user signs in to the dashboard. Nullable: someone who only uses
+    # chat may never give one.
+    email: Mapped[str | None] = mapped_column(unique=True)
     channel: Mapped[str]
     # An IANA name such as "Asia/Kolkata". This decides where the user's
     # day starts and ends, which is what the late-reply rule depends on.

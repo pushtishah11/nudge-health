@@ -1,14 +1,14 @@
 """What routes ask FastAPI for: a database session, and the user making the
 request. Routes declare these as parameters and FastAPI fills them in."""
 
-import uuid
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Cookie, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.config import settings
+from app.auth import SESSION_COOKIE, user_for_session
 from app.db import SessionLocal
 from app.models import User
 
@@ -28,22 +28,12 @@ SessionDep = Annotated[Session, Depends(get_session)]
 
 def get_current_user(
     session: SessionDep,
-    x_dev_user_id: Annotated[str | None, Header()] = None,
+    session_token: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None,
 ) -> User:
-    """The user making this request.
-
-    For now this trusts an X-Dev-User-Id header, and only when the
-    ALLOW_DEV_AUTH setting is on. Real sign-in replaces this one function;
-    routes and their tests don't change.
-    """
-    if not settings.allow_dev_auth or x_dev_user_id is None:
+    """The signed-in user, from the session cookie set at sign-in."""
+    if session_token is None:
         raise _not_signed_in()
-    try:
-        user_id = uuid.UUID(x_dev_user_id)
-    except ValueError:
-        raise _not_signed_in() from None
-
-    user = session.get(User, user_id)
+    user = user_for_session(session, session_token, datetime.now(UTC))
     if user is None:
         raise _not_signed_in()
     return user
@@ -53,6 +43,6 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 def _not_signed_in() -> HTTPException:
-    # The same answer for every failure, so it doesn't reveal whether a user
-    # id exists.
+    # The same answer for every failure (no cookie, made-up, expired or
+    # signed-out session), so it reveals nothing about which sessions exist.
     return HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed in")

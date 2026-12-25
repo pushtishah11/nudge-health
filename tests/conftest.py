@@ -6,6 +6,7 @@ start of every run, so tests always see a fresh schema and never touch the
 data in your dev database.
 """
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -26,11 +27,14 @@ TEST_URL = DEV_URL.set(database=f"{DEV_URL.database}_test")
 # test database.
 settings.database_url = TEST_URL.render_as_string(hide_password=False)
 
-# Tests must not depend on what's in your .env: dev auth starts off, and the
-# tests that need it turn it on themselves.
-settings.allow_dev_auth = False
+# Tests must not depend on what's in your .env. They run as development
+# (plain http, console emails); tests about production switch it themselves.
+settings.environment = "development"
+settings.email_backend = "console"
 
-from app.db import engine  # noqa: E402  (must come after the swap above)
+# These imports must come after the swap above (importing app.auth imports app.db).
+from app.auth import SESSION_COOKIE, start_session  # noqa: E402
+from app.db import engine  # noqa: E402
 
 MIGRATIONS = Path(__file__).parent.parent / "migrations"
 
@@ -76,3 +80,20 @@ def session():
     session.close()
     transaction.rollback()
     connection.close()
+
+
+@pytest.fixture
+def auth_headers(session):
+    """Makes a request come from a user, through a real sign-in session.
+
+    auth_headers(user) starts a session for that user (without going through
+    the emailed link, which tests/test_sign_in.py covers) and returns the
+    Cookie header a signed-in browser would send.
+    """
+
+    def headers_for(user) -> dict[str, str]:
+        token = start_session(session, user, datetime.now(UTC))
+        session.flush()
+        return {"Cookie": f"{SESSION_COOKIE}={token}"}
+
+    return headers_for
