@@ -15,3 +15,10 @@ export function clockTime(moment: string, timezone: string): string {
     .format(new Date(moment))
     .toLowerCase();
 }
+
+// Today's date ("2026-12-21") in the person's own time zone, e.g. the latest
+// day a draft can be moved to.
+export function todayIn(timezone: string, now: Date = new Date()): string {
+  // en-CA writes dates as YYYY-MM-DD.
+  return new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(now);
+}

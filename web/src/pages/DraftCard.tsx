@@ -6,17 +6,21 @@
 // nothing changes in someone's data without them seeing it.
 import { useState } from "react";
 
-import type { Names } from "../api/catalog";
+import type { Catalog, Names } from "../api/catalog";
 import { ApiError } from "../api/client";
 import { confirmDraft, discardDraft, type Confirmed, type Draft, type Message } from "../api/messages";
-import { dayName } from "../dates";
+import { dayName, todayIn } from "../dates";
 import { bowelLines, dayLines, isEmpty, mealLines, symptomLines } from "../draftText";
 import { errorText } from "../errors";
+import { useSignedIn } from "../SignedIn";
+import { DraftEditor } from "./DraftEditor";
 
-export const CANT_SAVE = "This draft can't be saved as it is. Discard it, or send a new message.";
+export const CANT_SAVE = "This draft can't be saved as it is. Edit it, or discard it.";
+export const CANT_SAVE_EDITED = "Some of this couldn't be saved. Check it and try again.";
 
 type Props = {
   message: Message & { draft: Draft };
+  catalog: Catalog;
   names: Names;
   onConfirmed: (confirmed: Confirmed) => void;
   onDiscarded: (id: string) => void;
@@ -24,9 +28,11 @@ type Props = {
   onStale: () => void;
 };
 
-export function DraftCard({ message, names, onConfirmed, onDiscarded, onStale }: Props) {
+export function DraftCard({ message, catalog, names, onConfirmed, onDiscarded, onStale }: Props) {
   const { draft } = message;
+  const { user } = useSignedIn();
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function act(action: () => Promise<void>) {
@@ -39,7 +45,7 @@ export function DraftCard({ message, names, onConfirmed, onDiscarded, onStale }:
       if (failure instanceof ApiError && (failure.status === 404 || failure.status === 409)) {
         onStale();
       } else if (failure instanceof ApiError && failure.status === 422) {
-        setError(CANT_SAVE);
+        setError(editing ? CANT_SAVE_EDITED : CANT_SAVE);
       } else {
         setError(errorText(failure));
       }
@@ -54,6 +60,28 @@ export function DraftCard({ message, names, onConfirmed, onDiscarded, onStale }:
   ];
   const notMentioned = message.not_mentioned ?? [];
   const unclear = draft.unclear ?? [];
+
+  if (editing) {
+    return (
+      <section className="draft" aria-label={`Draft for ${dayName(message.log_date)}`}>
+        <h2>Fix anything that's wrong, then save</h2>
+        <DraftEditor
+          draft={draft}
+          logDate={message.log_date}
+          latestDay={todayIn(user.timezone)}
+          catalog={catalog}
+          names={names}
+          busy={busy}
+          onSave={(edited, logDate) => act(async () => onConfirmed(await confirmDraft(message.id, { draft: edited, log_date: logDate })))}
+          onCancel={() => {
+            setEditing(false);
+            setError(null);
+          }}
+        />
+        {error && <p role="alert">{error}</p>}
+      </section>
+    );
+  }
 
   return (
     <section className="draft" aria-label={`Draft for ${dayName(message.log_date)}`}>
@@ -90,6 +118,9 @@ export function DraftCard({ message, names, onConfirmed, onDiscarded, onStale }:
       <div className="actions">
         <button type="button" disabled={busy} onClick={() => act(async () => onConfirmed(await confirmDraft(message.id)))}>
           Save
+        </button>
+        <button type="button" disabled={busy} onClick={() => setEditing(true)}>
+          Edit
         </button>
         <button
           type="button"

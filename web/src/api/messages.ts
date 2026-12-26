@@ -22,11 +22,13 @@ export function sendMessage(text: string): Promise<Sent> {
   return request("POST", "/messages", { text });
 }
 
-// Saves a pending draft as it was shown. The answer holds the message, now
-// saved, and Nudge's reply ("Saved", or the doctor reply if the safety
-// rules see a red flag).
-export function confirmDraft(id: string): Promise<Confirmed> {
-  return request("POST", `/messages/${id}/confirm`, {});
+export type EditedDraft = Schemas["Draft-Input"];
+
+// Saves a pending draft: as it was shown, or with the person's edits and on
+// another day. The answer holds the message, now saved, and Nudge's reply
+// ("Saved", or the doctor reply if the safety rules see a red flag).
+export function confirmDraft(id: string, edits: { draft?: EditedDraft; log_date?: string } = {}): Promise<Confirmed> {
+  return request("POST", `/messages/${id}/confirm`, edits);
 }
 
 // Throws a pending draft away. Nothing is saved from it.

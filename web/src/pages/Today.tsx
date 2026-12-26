@@ -5,7 +5,7 @@
 // answer comes. Every outcome a send can have is handled here.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
-import { getCatalog, namesFrom, type Names } from "../api/catalog";
+import { getCatalog, namesFrom, type Catalog, type Names } from "../api/catalog";
 import { ApiError } from "../api/client";
 import { listMessages, PAGE_SIZE, sendMessage, type Confirmed, type Draft, type Message } from "../api/messages";
 import { clockTime, dayName } from "../dates";
@@ -19,7 +19,7 @@ export const CANT_READ =
   "Your message is saved, but Nudge can't read messages right now, so there's nothing to check yet.";
 export const CHECK_FIRST = "Check the conversation above before sending again, in case it was saved.";
 
-type Loaded = { messages: Message[]; hasEarlier: boolean; names: Names };
+type Loaded = { messages: Message[]; hasEarlier: boolean; catalog: Catalog; names: Names };
 
 export function Today() {
   const { user } = useSignedIn();
@@ -39,6 +39,7 @@ export function Today() {
       setLoaded({
         messages: newestFirst.reverse(),
         hasEarlier: newestFirst.length === PAGE_SIZE,
+        catalog,
         names: namesFrom(catalog),
       });
     } catch (failure) {
@@ -143,6 +144,7 @@ export function Today() {
               {message.status === "pending" && message.draft && (
                 <DraftCard
                   message={message as Message & { draft: Draft }}
+                  catalog={loaded.catalog}
                   names={loaded.names}
                   onConfirmed={confirmed}
                   onDiscarded={discarded}
