@@ -18,7 +18,7 @@ from fractions import Fraction
 
 from app.insights.days import Day
 from app.insights.finding import Finding
-from app.packs import ALL_SYMPTOMS, MealTag
+from app.packs import SYMPTOM_LABELS, MealTag
 
 TYPE = "symptom_with_meal_tag"
 
@@ -40,8 +40,6 @@ TAG_NAMES = {
     MealTag.LEGUMES: "legumes (like rajma, chana or dal)",
     MealTag.ONION_GARLIC: "onion or garlic",
 }
-
-LABELS = {s.key: s.label for s in ALL_SYMPTOMS}
 
 
 def find(days: list[Day], window_days: int) -> list[Finding]:
@@ -86,7 +84,7 @@ def _passes(counts: dict[str, int]) -> bool:
 
 
 def _finding(key: str, tag: MealTag, counts: dict[str, int], window_days: int) -> Finding:
-    label = LABELS.get(key, key.replace("_", " ").capitalize())
+    label = SYMPTOM_LABELS.get(key, key.replace("_", " ").capitalize())
     text = (
         f"In the last {window_days} days: {label} on {counts['symptom_with']} of the "
         f"{counts['days_with']} days you logged {TAG_NAMES[tag]}, and on "

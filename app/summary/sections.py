@@ -1,0 +1,163 @@
+"""The sections of the doctor summary, one function each.
+
+Everything here is plain counting over the user's checked-in days, with the
+same missing-data rules as insights (app/insights/days.py): a day without a
+confirmed check-in isn't counted, and a symptom's absence only counts on
+days it was tracked. Numbers are reported as counts of days, never as
+averages or labels like "high" or "poor", so nothing reads as a judgement.
+"""
+
+import statistics
+import uuid
+from collections import Counter, defaultdict
+from datetime import date
+from decimal import Decimal
+
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.insights.days import Day
+from app.models import BowelEntry, DailyLog, Symptom, SymptomEntry
+from app.packs import SYMPTOM_LABELS
+
+SEVERITY_NAMES = {1: "mild", 2: "moderate", 3: "severe", None: "not said"}
+RATINGS = ("energy", "mood", "stress")
+# Marks free text apart from catalog keys, so typing "bloating" doesn't merge
+# into the catalog symptom.
+FREE_TEXT = "text:"
+
+
+class SymptomLine(BaseModel):
+    label: str
+    # Days it was present.
+    days: int
+    # Days it could have been: tracked and checked in. None when there is
+    # nothing to count against (free text, or a symptom that wasn't tracked).
+    out_of: int | None
+    # How bad it was at its worst on each of those days: {"mild": 12, ...}.
+    severity: dict[str, int]
+
+
+class RatingLine(BaseModel):
+    name: str
+    days_reported: int
+    # How many days got each score, 1 to 5. Every score is listed, even at 0.
+    days_by_score: dict[int, int]
+
+
+class SleepLine(BaseModel):
+    days_reported: int
+    # The middle night: half were this long or shorter. A night actually
+    # reported, never an average of two.
+    middle: Decimal | None
+    shortest: Decimal | None
+    longest: Decimal | None
+
+
+class BowelSection(BaseModel):
+    entries: int
+    # How many entries had each Bristol type, 1 to 7, plus those without one.
+    entries_by_type: dict[int, int]
+    type_not_said: int
+    # Days the user said there was no bowel movement.
+    no_movement_days: int
+
+
+def symptoms(session: Session, user_id: uuid.UUID, days: list[Day]) -> list[SymptomLine]:
+    """Every symptom logged or tracked on these days, most days first."""
+    worst = _worst_severity(session, user_id, days)
+    lines = []
+
+    tracked = sorted({key for day in days for key in day.tracked})
+    for key in tracked:
+        present = [d.log_date for d in days if d.had_symptom(key)]
+        out_of = sum(d.had_symptom(key) is not None for d in days)
+        lines.append(_line(SYMPTOM_LABELS.get(key, key), present, out_of, worst, key))
+
+    # Never tracked in this range (or free text), so there's nothing to count
+    # against: only the days it was logged. A tracked symptom logged outside
+    # its tracking is left out, as in insights.
+    untracked: dict[str, list[date]] = defaultdict(list)
+    for (name, log_date) in worst:
+        if name not in tracked:
+            untracked[name].append(log_date)
+    for name, logged in untracked.items():
+        label = name.removeprefix(FREE_TEXT) if name.startswith(FREE_TEXT) else SYMPTOM_LABELS.get(name, name)
+        lines.append(_line(label, sorted(logged), None, worst, name))
+
+    return sorted(lines, key=lambda line: (-line.days, line.label))
+
+
+def ratings(session: Session, user_id: uuid.UUID, days: list[Day]) -> tuple[list[RatingLine], SleepLine]:
+    """Energy, mood and stress as days per score, and sleep as its spread."""
+    logs = _check_in_logs(session, user_id, days)
+    lines = []
+    for name in RATINGS:
+        scores = Counter(getattr(log, name) for log in logs if getattr(log, name) is not None)
+        lines.append(RatingLine(
+            name=name,
+            days_reported=sum(scores.values()),
+            days_by_score={score: scores[score] for score in range(1, 6)},
+        ))
+    nights = sorted(log.sleep_hours for log in logs if log.sleep_hours is not None)
+    sleep = SleepLine(
+        days_reported=len(nights),
+        middle=statistics.median_low(nights) if nights else None,
+        shortest=nights[0] if nights else None,
+        longest=nights[-1] if nights else None,
+    )
+    return lines, sleep
+
+
+def bowel(session: Session, user_id: uuid.UUID, days: list[Day]) -> BowelSection:
+    """Bowel entries by Bristol type, and the days with none reported."""
+    dates = [d.log_date for d in days]
+    types = Counter(session.scalars(
+        select(BowelEntry.stool_type).where(
+            BowelEntry.user_id == user_id, BowelEntry.log_date.in_(dates)
+        )
+    ))
+    logs = _check_in_logs(session, user_id, days)
+    return BowelSection(
+        entries=sum(types.values()),
+        entries_by_type={stool_type: types[stool_type] for stool_type in range(1, 8)},
+        type_not_said=types[None],
+        no_movement_days=sum(log.no_bowel_movement for log in logs),
+    )
+
+
+def _worst_severity(
+    session: Session, user_id: uuid.UUID, days: list[Day]
+) -> dict[tuple[str, date], int | None]:
+    """For each symptom and checked-in day it was logged, its worst severity
+    (None if none was given). Free text is grouped by its words, lowercased."""
+    dates = [d.log_date for d in days]
+    worst: dict[tuple[str, date], int | None] = {}
+    rows = session.execute(
+        select(SymptomEntry.log_date, Symptom.key, SymptomEntry.other_text, SymptomEntry.severity)
+        .outerjoin(Symptom, Symptom.id == SymptomEntry.symptom_id)
+        .where(SymptomEntry.user_id == user_id, SymptomEntry.log_date.in_(dates))
+    )
+    for log_date, key, other_text, severity in rows:
+        name = key or FREE_TEXT + other_text.strip().lower()
+        known = worst.get((name, log_date))
+        worst[(name, log_date)] = max((s for s in (known, severity) if s is not None), default=None)
+    return worst
+
+
+def _line(label: str, present: list[date], out_of: int | None, worst: dict, name: str) -> SymptomLine:
+    severities = Counter(worst.get((name, day)) for day in present)
+    return SymptomLine(
+        label=label,
+        days=len(present),
+        out_of=out_of,
+        severity={SEVERITY_NAMES[level]: severities[level] for level in SEVERITY_NAMES},
+    )
+
+
+def _check_in_logs(session: Session, user_id: uuid.UUID, days: list[Day]) -> list[DailyLog]:
+    dates = [d.log_date for d in days]
+    return list(session.scalars(
+        select(DailyLog).where(DailyLog.user_id == user_id, DailyLog.log_date.in_(dates))
+    ))
