@@ -45,7 +45,7 @@ async function type(text: string) {
 
 test("with no messages, it says what to write about", async () => {
   fakeApi({ ...ME, "GET /messages": { status: 200, body: [] } });
-  renderAt("/today");
+  renderAt("/");
 
   expect(await screen.findByText(/No messages yet/)).toBeDefined();
 });
@@ -56,7 +56,7 @@ test("the conversation reads oldest first, with who, when and which day", async 
   const answer = reply("Got it. Anything to fix before I save it?", { created_at: "2026-12-21T19:00:05+00:00" });
   const saved = message({ body: "All fine today", created_at: "2026-12-20T15:00:00+00:00", log_date: "2026-12-20", status: "confirmed" });
   fakeApi({ ...ME, "GET /messages": { status: 200, body: [answer, late, saved] } });
-  renderAt("/today");
+  renderAt("/");
 
   await screen.findByText("All fine today");
   expect(items()).toEqual([
@@ -76,7 +76,7 @@ test("earlier messages load before the first one shown", async () => {
     "GET /messages": { status: 200, body: page },
     "GET /messages?before=2026-12-21T10%3A10%3A00%2B00%3A00": { status: 200, body: [older] },
   });
-  renderAt("/today");
+  renderAt("/");
 
   await userEvent.click(await screen.findByRole("button", { name: "Show earlier messages" }));
 
@@ -90,7 +90,7 @@ test("earlier messages load before the first one shown", async () => {
 
 test("with less than a page, there's nothing earlier to show", async () => {
   fakeApi({ ...ME, "GET /messages": { status: 200, body: [message()] } });
-  renderAt("/today");
+  renderAt("/");
 
   await screen.findByRole("list", { name: "Conversation" });
   expect(screen.queryByRole("button", { name: "Show earlier messages" })).toBeNull();
@@ -99,7 +99,7 @@ test("with less than a page, there's nothing earlier to show", async () => {
 test("a sent message shows while it's read, then the answer replaces it", async () => {
   fakeApi({ ...ME, "GET /messages": { status: 200, body: [] } });
   let answer: (response: Response) => void = () => {};
-  renderAt("/today");
+  renderAt("/");
   await screen.findByText(/No messages yet/);
   const sentBack = message({ body: "Rajma chawal for lunch, bloated after", status: "pending" });
   vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => { answer = resolve; })));
@@ -125,7 +125,7 @@ test("what's sent is exactly what was typed", async () => {
     "GET /messages": { status: 200, body: [] },
     "POST /messages": { status: 201, body: { message: message(), reply: reply("Got it.") } },
   });
-  renderAt("/today");
+  renderAt("/");
   await screen.findByText(/No messages yet/);
 
   await type("  thoda bloating, energy 3  ");
@@ -137,7 +137,7 @@ test("what's sent is exactly what was typed", async () => {
 
 test("an empty box can't be sent, and the box holds at most what the API takes", async () => {
   fakeApi({ ...ME, "GET /messages": { status: 200, body: [] } });
-  renderAt("/today");
+  renderAt("/");
   await screen.findByText(/No messages yet/);
 
   expect(sendButton()).toHaveProperty("disabled", true);
@@ -152,7 +152,7 @@ test("over the daily limit, nothing is saved and the words stay in the box", asy
     "GET /messages": { status: 200, body: [] },
     "POST /messages": { status: 429, body: { detail: "That's a lot of messages for one day. Please try again tomorrow." } },
   });
-  renderAt("/today");
+  renderAt("/");
   await screen.findByText(/No messages yet/);
 
   await type("One more thing");
@@ -169,7 +169,7 @@ test("over the daily limit, nothing is saved and the words stay in the box", asy
 test("when messages can't be read, the saved message shows and the box is free", async () => {
   const saved = message({ body: "Headache since morning" });
   fakeApi({ ...ME, "GET /messages": { status: 200, body: [] } });
-  renderAt("/today");
+  renderAt("/");
   await screen.findByText(/No messages yet/);
   await type("Headache since morning");
   fakeApi({
@@ -187,7 +187,7 @@ test("when messages can't be read, the saved message shows and the box is free",
 
 test("if sending fails some other way, it says to check before sending again", async () => {
   fakeApi({ ...ME, "GET /messages": { status: 200, body: [] } });
-  renderAt("/today");
+  renderAt("/");
   await screen.findByText(/No messages yet/);
   await type("Gas after chai");
   // The connection dropped after the message was saved: the reload shows it.
@@ -208,7 +208,7 @@ test("if sending fails some other way, it says to check before sending again", a
 
 test("if the conversation can't load, it can be tried again", async () => {
   fakeApi({ ...ME, "GET /messages": "offline" });
-  renderAt("/today");
+  renderAt("/");
 
   expect(await screen.findByRole("alert")).toHaveProperty(
     "textContent",

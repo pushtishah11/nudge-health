@@ -1,8 +1,8 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { fakeApi, renderAt } from "./test/helpers";
+import { EMPTY_TODAY, fakeApi, renderAt } from "./test/helpers";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -34,22 +34,15 @@ test("someone not set up is sent to setup, with no menu", async () => {
   expect(screen.getByRole("button", { name: "Sign out" })).toBeDefined();
 });
 
-test("someone set up sees home and the menu, and can't go back to setup", async () => {
-  fakeApi({ "GET /auth/me": { status: 200, body: SET_UP } });
+test("someone set up goes to Today, with the menu, and can't go back to setup", async () => {
+  fakeApi({ "GET /auth/me": { status: 200, body: SET_UP }, ...EMPTY_TODAY });
 
   renderAt("/setup");
 
-  expect(await screen.findByRole("heading", { name: "Hi, Asha" })).toBeDefined();
+  expect(await screen.findByRole("heading", { name: "Today" })).toBeDefined();
   expect(address()).toBe("REPLACE /");
-  expect(screen.getByRole("navigation", { name: "Main" })).toBeDefined();
-});
-
-test("without a name, home just says hi", async () => {
-  fakeApi({ "GET /auth/me": { status: 200, body: { ...SET_UP, name: null } } });
-
-  renderAt("/");
-
-  expect(await screen.findByRole("heading", { name: "Hi" })).toBeDefined();
+  const menu = within(screen.getByRole("navigation", { name: "Main" }));
+  expect(menu.getByRole("link", { name: "Today" }).getAttribute("href")).toBe("/");
 });
 
 test.each([
@@ -60,16 +53,16 @@ test.each([
   renderAt("/");
 
   expect(await screen.findByRole("alert")).toHaveProperty("textContent", message);
-  fakeApi({ "GET /auth/me": { status: 200, body: SET_UP } });
+  fakeApi({ "GET /auth/me": { status: 200, body: SET_UP }, ...EMPTY_TODAY });
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
-  expect(await screen.findByRole("heading", { name: "Hi, Asha" })).toBeDefined();
+  expect(await screen.findByRole("heading", { name: "Today" })).toBeDefined();
 });
 
 test("signing out ends the session and goes to sign in", async () => {
-  const calls = fakeApi({ "GET /auth/me": { status: 200, body: SET_UP }, "POST /auth/sign-out": { status: 204 } });
+  const calls = fakeApi({ "GET /auth/me": { status: 200, body: SET_UP }, ...EMPTY_TODAY, "POST /auth/sign-out": { status: 204 } });
   renderAt("/");
-  await screen.findByRole("heading", { name: "Hi, Asha" });
+  await screen.findByRole("heading", { name: "Today" });
 
   await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
@@ -79,9 +72,9 @@ test("signing out ends the session and goes to sign in", async () => {
 });
 
 test("if signing out fails, it says so and stays", async () => {
-  fakeApi({ "GET /auth/me": { status: 200, body: SET_UP }, "POST /auth/sign-out": "offline" });
+  fakeApi({ "GET /auth/me": { status: 200, body: SET_UP }, ...EMPTY_TODAY, "POST /auth/sign-out": "offline" });
   renderAt("/");
-  await screen.findByRole("heading", { name: "Hi, Asha" });
+  await screen.findByRole("heading", { name: "Today" });
 
   await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
@@ -89,7 +82,7 @@ test("if signing out fails, it says so and stays", async () => {
     "textContent",
     "Couldn't reach Nudge. Check your connection and try again.",
   );
-  expect(screen.getByRole("heading", { name: "Hi, Asha" })).toBeDefined();
+  expect(screen.getByRole("heading", { name: "Today" })).toBeDefined();
 });
 
 test("an unknown address says so, without asking who's signed in", async () => {

@@ -47,7 +47,7 @@ const reply = (body: string): Message => ({
 
 function showDraft(message: Message = pending, answers: Parameters<typeof fakeApi>[0] = {}) {
   const calls = fakeApi({ ...BASE, "GET /messages": { status: 200, body: [message] }, ...answers });
-  renderAt("/today");
+  renderAt("/");
   return calls;
 }
 const card = () => within(screen.getByRole("region", { name: "Draft for Mon 21 Dec" }));

@@ -54,7 +54,7 @@ async function editDraft(
     "GET /messages": { status: 200, body: [message] },
     "POST /messages/m1/confirm": confirm,
   });
-  renderAt("/today");
+  renderAt("/");
   await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
   return calls;
 }
