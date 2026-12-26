@@ -28,7 +28,8 @@ The LLM only turns messages and lab PDFs into drafts. Plain code does everything
 message in (in-app / WhatsApp / iMessage)
   -> save the raw message
   -> safety check -> red flag? send the "see a doctor" reply and stop
-  -> LLM turns it into a draft (messages.parsed)
+  -> LLM turns it into a draft (messages.parsed), or raises a flag the rules missed
+  -> the draft goes through the rules again (a severe pain symptom is a red flag)
   -> "Got it, anything to fix?"
   -> user confirms or edits
   -> write to the real tables
@@ -89,6 +90,25 @@ symptoms, trouble swallowing, repeated vomiting.
   values they reject, so only their count is logged.
 - After changing the prompt, try it on made-up messages with `app.chat.try_draft`.
 
+## Chat
+
+- Every channel's messages take the same path, in `app/chat/inbox.py`.
+  `save_inbound` stores the message and the caller commits straight away, so it
+  is kept even if drafting crashes and no transaction stays open during the AI
+  call. `draft_message` then runs the rules, the drafter and `check_draft`, and
+  the caller commits again. A channel is only an adapter around these two.
+- Every reply we send is fixed text in `app/chat/reply.py` (the doctor reply
+  lives with the safety rules). Replies are saved as outbound messages on the
+  same channel and day as the message they answer.
+- In-app chat is `/messages`: send, list, confirm, discard. A pending draft
+  comes with `not_mentioned`, the tracked symptoms confirming will count as not
+  present, so the person sees that before agreeing to it.
+- Several drafts can be pending at once; each is confirmed on its own and merged
+  into its day. Fixing a draft by chatting isn't built: the draft is edited.
+- Each message is a paid AI call, so a user can send 20 in 24 hours. After that
+  the answer is 429 and nothing is saved. If the drafter isn't set up, the
+  answer is 503 and the message is kept.
+
 ## Working rules
 
 - Plan first: agree on the approach before writing code for a feature.
@@ -138,7 +158,9 @@ Rules that are easy to get wrong:
   day, not mentioning a tracked symptom means "not present". Before or after
   tracking (`user_symptoms`), its absence means nothing and the day is left out.
 - **Late replies count for the day we asked about,** not the day they arrived. A
-  12:30am reply belongs to the previous day.
+  12:30am reply belongs to the previous day. In-app chat has no nudge to answer,
+  so a message sent before 4am local time counts for the day before
+  (`check_in_day` in `app/dates.py`).
 - **Severity is 1-3** (mild, moderate, severe). Energy, mood and stress are 1-5.
 - **Symptoms come from the catalog,** with free text for anything else. A symptom
   with no pack is core.
@@ -158,7 +180,7 @@ app/
   models/     tables, one file per group
   api/        routes, plus deps.py (database session, current user)
   channels/   one adapter per channel, all feeding the same chat brain
-  chat/       draft shape, confirm, the drafter (prompt, parse); reply to come
+  chat/       receiving (inbox), the drafter (prompt, parse), draft shape, confirm, replies
   safety/     red flag rules
   packs/      gut, pcos, thyroid definitions
   labs/       extraction and below/within/above logic
