@@ -166,7 +166,7 @@ symptoms, trouble swallowing, repeated vomiting.
 - React + TypeScript, built with Vite, in `web/`. Plain CSS, no chart or data
   libraries: charts are drawn as SVG so every mark can be explained.
 - Locally it runs on port 3000 (where sign-in links point) and Vite forwards
-  `/api/...` to the API on 8000, so the browser sees one site: the session
+  `/api/...` to the API on 8001, so the browser sees one site: the session
   cookie works as is and the API needs no CORS.
 - Types come from the API: `python -m app.export_openapi` writes
   `web/openapi.json`, `npm run types` turns it into `src/api/schema.d.ts`. Both
@@ -308,13 +308,13 @@ python -m app.packs.sync                          # copy pack definitions into t
 alembic revision --autogenerate -m "message"      # new migration, then read it
 python -m app.users.create --email EMAIL          # local user to sign in with
 python -m app.chat.try_draft "TEXT"               # draft a made-up reply (real, billed call)
-uvicorn app.main:app --reload                     # run the API (docs at /docs)
+uvicorn app.main:app --reload --port 8001         # run the API (docs at /docs)
 pytest                                            # run the tests (needs Postgres running)
 python -m app.export_openapi                      # after an API change: refresh web/openapi.json
 
 cd web
 npm install                                       # once
-npm run dev                                       # the dashboard at localhost:3000 (API on 8000)
+npm run dev                                       # the dashboard at localhost:3000 (API on 8001)
 npm test                                          # its tests
 npm run types                                     # regenerate src/api/schema.d.ts from openapi.json
 ```
