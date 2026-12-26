@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import type { Question } from "../api/questions";
 import { OFFLINE } from "../errors";
-import { fakeApi, renderAt } from "../test/helpers";
+import { emptySummary, fakeApi, renderAt } from "../test/helpers";
 import { CANT_SAVE } from "./Questions";
 
 afterEach(() => {
@@ -12,6 +12,7 @@ afterEach(() => {
 });
 
 const USER = { id: "u1", email: "made-up@example.com", name: "Asha", timezone: "Asia/Kolkata", set_up: true };
+const SUMMARY = emptySummary(USER.timezone);
 
 function question(id: string, text: string, changes: Partial<Question> = {}): Question {
   return { id, text, insight_id: null, created_at: `2026-12-0${id.slice(1)}T10:00:00Z`, done_at: null, ...changes };
@@ -23,6 +24,7 @@ const asked = question("q3", "Should I keep a food diary?", { done_at: "2026-12-
 
 function showQuestions(list: Question[] = [first, second, asked], answers: Parameters<typeof fakeApi>[0] = {}) {
   const calls = fakeApi({
+    ...SUMMARY,
     "GET /auth/me": { status: 200, body: USER },
     "GET /doctor-questions": { status: 200, body: list },
     ...answers,
@@ -233,11 +235,11 @@ test("the buttons can't be pressed again while one is working", async () => {
 });
 
 test("if the questions can't be loaded, they can be asked for again", async () => {
-  fakeApi({ "GET /auth/me": { status: 200, body: USER }, "GET /doctor-questions": "offline" });
+  fakeApi({ ...SUMMARY, "GET /auth/me": { status: 200, body: USER }, "GET /doctor-questions": "offline" });
   renderAt("/doctor");
 
   expect(await screen.findByRole("alert")).toHaveProperty("textContent", OFFLINE);
-  fakeApi({ "GET /auth/me": { status: 200, body: USER }, "GET /doctor-questions": { status: 200, body: [first] } });
+  fakeApi({ ...SUMMARY, "GET /auth/me": { status: 200, body: USER }, "GET /doctor-questions": { status: 200, body: [first] } });
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
   expect(await screen.findByText(first.text)).toBeDefined();

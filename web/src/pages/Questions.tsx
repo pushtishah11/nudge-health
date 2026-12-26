@@ -28,7 +28,9 @@ function inOrder(questions: Question[]): Question[] {
   return [...open, ...asked];
 }
 
-export function Questions() {
+// `onChanged` is told after every change, since the open questions are on
+// the summary.
+export function Questions({ onChanged }: { onChanged: () => void }) {
   const { user } = useSignedIn();
   const [questions, setQuestions] = useState<Question[] | null>(null);
   const [loadFailed, setLoadFailed] = useState<string | null>(null);
@@ -60,6 +62,7 @@ export function Questions() {
       setQuestions(inOrder(next));
       setEditing(null);
       setDeleting(null);
+      onChanged();
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 404) {
         await load();

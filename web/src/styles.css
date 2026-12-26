@@ -181,3 +181,21 @@ ul.patterns {
   list-style: none;
   padding: 0;
 }
+
+/* The dates side by side, with the button on their line. */
+form.range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-end;
+}
+
+form.range label {
+  margin: 0;
+}
+
+iframe.summary {
+  width: 100%;
+  height: 70vh;
+  border: 1px solid #999;
+}

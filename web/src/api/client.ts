@@ -23,6 +23,10 @@ export class ApiError extends Error {
   }
 }
 
+// Where the API is, from the browser's side. Also for the few links that
+// open an API page directly, like the printable summary.
+export const API_BASE = "/api";
+
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
@@ -38,7 +42,7 @@ export async function requestWithStatus<T>(
 ): Promise<{ status: number; body: T }> {
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(`${API_BASE}${path}`, {
       method,
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),

@@ -9,6 +9,17 @@ export function dayName(day: string): string {
     .replace(",", "");
 }
 
+// The day n days after (or, with n below 0, before) a day like "2026-12-21".
+export function addDays(day: string, n: number): string {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(Date.UTC(year!, month! - 1, date! + n)).toISOString().slice(0, 10);
+}
+
+// How many days from one day to another, both included: 1 for the same day.
+export function daysFrom(start: string, end: string): number {
+  return (Date.parse(end) - Date.parse(start)) / 86_400_000 + 1;
+}
+
 // "12:30 am" for a moment, in the person's own time zone.
 export function clockTime(moment: string, timezone: string): string {
   return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: timezone })
