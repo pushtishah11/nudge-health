@@ -109,6 +109,27 @@ symptoms, trouble swallowing, repeated vomiting.
   the answer is 429 and nothing is saved. If the drafter isn't set up, the
   answer is 503 and the message is kept.
 
+## Insights
+
+- Plain counting over the last 90 days of check-ins, never an LLM. Each sentence
+  gives both sides ("8 of the 11 days you logged dairy, and 3 of the 14 days you
+  logged meals without it") and ends "A possible pattern, not proof."
+- `app/insights/days.py` is where the missing-data rules live: only confirmed
+  check-ins exist, a symptom is True/False only on days it was tracked, a meal tag
+  only on days with meals logged. Otherwise the answer is None and insights leave
+  the day out. A new insight builds on `Day` and never re-reads the tables.
+- One file per insight type, each a pure function from days to `Finding`s, listed
+  in `INSIGHTS` in `app/insights/refresh.py`. The first is symptom x meal tag.
+- An insight is shown only past fixed thresholds, kept as named constants: at
+  least 5 days on each side, the symptom on at least 3 days with the tag, and at
+  least 25 points more often with it. About 100 pairs are compared, so some
+  patterns will be chance; the thresholds reduce that but can't remove it.
+- Only "more often" is shown. "Less often with dairy" reads like a reason to eat
+  dairy, which is advice. Sentences never say cause or trigger.
+- Insights are recounted when read (`GET /insights`), so every place that changes
+  a check-in doesn't need to remember to. A row is kept per type and subject; one
+  that stops passing is deleted unless dismissed, so a dismissal sticks.
+
 ## Working rules
 
 - Plan first: agree on the approach before writing code for a feature.
@@ -153,7 +174,8 @@ Rules that are easy to get wrong:
   always, then `part_of_day` ("after lunch" is afternoon) or an exact
   `occurred_at`, never both. Never invent a clock time.
 - **Missing is not the same as fine.** Insights only count days with a confirmed
-  check-in. A day with only watch data is not a check-in.
+  check-in. A day with only watch data is not a check-in. A check-in with no
+  meals logged says nothing about what was eaten.
 - **A symptom's absence only counts on days it was tracked.** On a checked-in
   day, not mentioning a tracked symptom means "not present". Before or after
   tracking (`user_symptoms`), its absence means nothing and the day is left out.
@@ -184,7 +206,7 @@ app/
   safety/     red flag rules
   packs/      gut, pcos, thyroid definitions
   labs/       extraction and below/within/above logic
-  insights/   one file per insight
+  insights/   check-in days as facts, one file per insight, recounting
 migrations/   Alembic
 tests/
 ```
