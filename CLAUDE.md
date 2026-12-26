@@ -61,6 +61,34 @@ symptoms, trouble swallowing, repeated vomiting.
   message still creates no log entries.
 - Never loosen a safety rule or delete its test without an explicit OK.
 
+## The drafter
+
+- `make_draft()` in `app/chat/parse.py` sends one reply to Claude and gets back an
+  `LlmReply`: a Draft, plus a red flag if the model saw one. The prompt and that
+  reply shape live in `app/chat/prompt.py`.
+- The model only fills in drafts. Every message a user reads is fixed text in our
+  code, so the model has no way to give advice.
+- It is sent the reply, the day being logged and the tracked symptom keys, never a
+  name, email or id. `user_turn` takes only those three; a test fails if that
+  changes.
+- The model is a setting (`DRAFTER_MODEL`, default `claude-opus-5-5`). Effort is
+  set explicitly, and where the model offers it, a declined request is re-run on
+  another model by the API (`fallbacks: "default"`).
+- Only a finished reply counts. A refusal, a reply cut off at the token limit, or
+  one that fails the Draft checks raises `DraftingFailed`: nothing is logged and
+  the person is asked to say it another way. No key or sign-in at all raises
+  `DrafterNotConfigured`, a setup problem rather than the person's.
+- A symptom key that isn't in the catalog becomes free text, so the person sees
+  it on the confirm screen instead of the confirm being refused.
+- In the prompt's severity table, 3 uses only the words the safety rules already
+  treat as severe, so "bahut dard" doesn't become a doctor reply the rules
+  deliberately let through.
+- Tests never call the API. They use a fake client that returns the SDK's real
+  response types, so CI needs no key.
+- Errors and logs never hold message text or drafts. Pydantic errors quote the
+  values they reject, so only their count is logged.
+- After changing the prompt, try it on made-up messages with `app.chat.try_draft`.
+
 ## Working rules
 
 - Plan first: agree on the approach before writing code for a feature.
@@ -130,7 +158,7 @@ app/
   models/     tables, one file per group
   api/        routes, plus deps.py (database session, current user)
   channels/   one adapter per channel, all feeding the same chat brain
-  chat/       draft shape, confirm; parse and reply to come
+  chat/       draft shape, confirm, the drafter (prompt, parse); reply to come
   safety/     red flag rules
   packs/      gut, pcos, thyroid definitions
   labs/       extraction and below/within/above logic
@@ -159,8 +187,8 @@ Create a folder when its first real file arrives, not before.
   which also requires consent (403 until then). Only routes that must work before
   setup (`/auth/me`, `/onboarding`) use `SignedInUser`.
 - Anything meant only for a developer's machine (printing sign-in links, the
-  create-user command) refuses to run unless `ENVIRONMENT=development`, which is
-  never the default.
+  create-user and try-the-drafter commands) refuses to run unless
+  `ENVIRONMENT=development`, which is never the default.
 - Helpers that receive a session never commit; the caller (usually a route) does.
 - A jsonb column that can be empty uses `JSONB(none_as_null=True)`, or Python's
   `None` is stored as the JSON value `null` and CHECKs see a value.
@@ -179,6 +207,7 @@ alembic upgrade head                              # apply migrations
 python -m app.packs.sync                          # copy pack definitions into the database
 alembic revision --autogenerate -m "message"      # new migration, then read it
 python -m app.users.create --email EMAIL          # local user to sign in with
+python -m app.chat.try_draft "TEXT"               # draft a made-up reply (real, billed call)
 uvicorn app.main:app --reload                     # run the API (docs at /docs)
 pytest                                            # run the tests (needs Postgres running)
 ```
@@ -189,6 +218,10 @@ Known gaps, deliberately left until there is somewhere real to launch:
 
 - A real privacy policy (health data has legal requirements in India and the US),
   and a `consent_version` column recording which text each person agreed to.
+  It must say that message text is sent to an AI provider (Anthropic) to be
+  drafted. Check the data retention terms of the API account first, including
+  whether zero data retention is needed, before any real person's message is sent.
+- An API key for the server. The `ant auth login` sign-in is for developer machines.
 - A real email provider (new dependency), sending from a background job so
   response times don't hint at which emails have accounts.
 - A per-IP limit on sign-up and sign-in requests.
