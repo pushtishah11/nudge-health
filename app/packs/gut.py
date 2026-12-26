@@ -5,7 +5,11 @@ which fits both PCOS and thyroid).
 
 Red-flag symptoms (blood in stool, severe pain, ...) are deliberately not in
 any catalog: they are never logged, they get a "see a doctor" reply.
+
+Meal tags live here too, because gut is core and every user's meals get them.
 """
+
+from enum import StrEnum
 
 from app.packs.base import SymptomDef
 
@@ -24,3 +28,19 @@ CORE_SYMPTOMS = (
     SymptomDef("brain_fog", "Brain fog"),
     SymptomDef("hair_fall", "Hair fall"),
 )
+
+
+class MealTag(StrEnum):
+    """Labels for what was in a meal, so insights can count things like
+    "bloating on 8 of 11 days with dairy". They describe a meal and never
+    judge it: no tag means healthy or unhealthy. Stored in meals.tags, so a
+    value must never change once released; add new tags instead."""
+
+    DAIRY = "dairy"
+    WHEAT = "wheat"
+    SPICY = "spicy"
+    FRIED = "fried"
+    CAFFEINE = "caffeine"
+    ALCOHOL = "alcohol"
+    LEGUMES = "legumes"  # rajma, chana, dal
+    ONION_GARLIC = "onion_garlic"

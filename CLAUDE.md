@@ -53,6 +53,9 @@ symptoms, trouble swallowing, repeated vomiting.
   still fires): an unneeded "see a doctor" reply is far cheaper than a missed one.
 - They cover English and Roman-script Hinglish. Devanagari isn't covered yet.
 - The flag stored on the message is the rule's key, e.g. `blood_in_stool`.
+- A draft can be edited before it is confirmed, so confirming checks it again
+  (`check_draft`): all its free text, and a catalog pain symptom (stomach pain,
+  pelvic pain, period cramps) at severity 3 counts as severe pain.
 - The LLM is a backup: while drafting, it can also raise a red flag for wording
   the rules missed. It can only add a flag, never remove one, and a flagged
   message still creates no log entries.
@@ -89,7 +92,15 @@ Rules that are easy to get wrong:
 - **Nothing is stored before consent.** A new account has no `consent_at` until
   onboarding, and until then no health data can be saved or shown.
 - **Drafts stay out of the real tables.** An unconfirmed reply lives only in
-  `messages.parsed` (jsonb). Entries are written after the user confirms.
+  `messages.parsed` (jsonb). Entries are written after the user confirms
+  (`app/chat/confirm.py`, the only place chat writes to them). A draft belongs
+  to one day, which the user can change before confirming.
+- **Any confirmed draft is a check-in,** even an empty "all fine today". It is
+  merged into the day: values it gives replace the old ones, values it leaves
+  out are kept, and notes are added to the end.
+- **"No bowel movement" is a real answer.** `daily_logs.no_bowel_movement` is
+  true only when the user said so. False with no bowel entries means we don't
+  know. It can't be true on a day with bowel entries; code keeps that true.
 - **Times can be fuzzy.** Moment entries store only what was said: `log_date`
   always, then `part_of_day` ("after lunch" is afternoon) or an exact
   `occurred_at`, never both. Never invent a clock time.
@@ -103,6 +114,8 @@ Rules that are easy to get wrong:
 - **Severity is 1-3** (mild, moderate, severe). Energy, mood and stress are 1-5.
 - **Symptoms come from the catalog,** with free text for anything else. A symptom
   with no pack is core.
+- **Meal tags are neutral labels** (`MealTag` in `app/packs/gut.py`): what was in
+  a meal, never whether it was good. A released tag's value never changes.
 - **Lab ranges come from the report itself,** never from our own reference values.
 
 ## Repo layout
@@ -117,7 +130,7 @@ app/
   models/     tables, one file per group
   api/        routes, plus deps.py (database session, current user)
   channels/   one adapter per channel, all feeding the same chat brain
-  chat/       parse, confirm, reply
+  chat/       draft shape, confirm; parse and reply to come
   safety/     red flag rules
   packs/      gut, pcos, thyroid definitions
   labs/       extraction and below/within/above logic
@@ -149,6 +162,8 @@ Create a folder when its first real file arrives, not before.
   create-user command) refuses to run unless `ENVIRONMENT=development`, which is
   never the default.
 - Helpers that receive a session never commit; the caller (usually a route) does.
+- A jsonb column that can be empty uses `JSONB(none_as_null=True)`, or Python's
+  `None` is stored as the JSON value `null` and CHECKs see a value.
 - Tests run against `nudge_test`, rebuilt from the migrations on every run, inside a
   transaction that is rolled back. They never touch the dev database.
 - Clear names and short functions over clever code. Comments say why, not what.

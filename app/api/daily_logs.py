@@ -15,7 +15,7 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentUser, SessionDep
 from app.dates import local_today
-from app.models import DailyLog, User
+from app.models import BowelEntry, DailyLog, User
 from app.models.daily import CheckInSource
 
 router = APIRouter(prefix="/daily-logs", tags=["daily logs"])
@@ -34,6 +34,8 @@ class DailyLogIn(BaseModel):
     stress: int | None = Field(default=None, ge=1, le=5)
     sleep_hours: Decimal | None = Field(default=None, ge=0, le=24, decimal_places=1)
     notes: str | None = Field(default=None, max_length=2000)
+    # Only true when the user says there was none. Left out means we don't know.
+    no_bowel_movement: bool = False
 
 
 class DailyLogOut(BaseModel):
@@ -46,6 +48,7 @@ class DailyLogOut(BaseModel):
     # A float so it goes out as 7.5, not as the string "7.5".
     sleep_hours: float | None
     notes: str | None
+    no_bowel_movement: bool
     source: str | None
     checked_in_at: datetime | None
 
@@ -58,6 +61,12 @@ def save_day(
     if log_date > local_today(user.timezone):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "That day hasn't happened yet"
+        )
+
+    if body.no_bowel_movement and _has_bowel_entries(session, user, log_date):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "That day already has a bowel movement logged",
         )
 
     log = _find_day(session, user, log_date)
@@ -132,6 +141,17 @@ def _find_day(session: SessionDep, user: User, log_date: date) -> DailyLog | Non
         select(DailyLog).where(
             DailyLog.user_id == user.id, DailyLog.log_date == log_date
         )
+    )
+
+
+def _has_bowel_entries(session: SessionDep, user: User, log_date: date) -> bool:
+    return (
+        session.scalar(
+            select(BowelEntry.id)
+            .where(BowelEntry.user_id == user.id, BowelEntry.log_date == log_date)
+            .limit(1)
+        )
+        is not None
     )
 
 

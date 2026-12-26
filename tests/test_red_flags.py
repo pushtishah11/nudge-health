@@ -7,7 +7,9 @@ phrasing that made you change it.
 
 import pytest
 
-from app.safety.red_flags import RULES, check, normalise
+from app.chat.draft import Draft
+from app.packs import CORE_SYMPTOMS, PACKS
+from app.safety.red_flags import RULES, SEVERE_PAIN_SYMPTOMS, check, check_draft, normalise
 
 MUST_FIRE = {
     "blood_in_stool": [
@@ -123,3 +125,50 @@ def test_rule_keys_are_unique():
 def test_normalise_lowercases_and_strips_punctuation():
     assert normalise("  Can't   SWALLOW!!  ") == "cant swallow"
     assert normalise("can\u2019t") == "cant"
+
+
+# ---------------------------------------------------------------- drafts
+
+
+@pytest.mark.parametrize(
+    ("draft", "key"),
+    [
+        ({"day": {"notes": "there was blood in my stool"}}, "blood_in_stool"),
+        ({"symptoms": [{"other_text": "potty mein khoon"}]}, "blood_in_stool"),
+        ({"symptoms": [{"other_text": "severe cramps"}]}, "severe_pain"),
+        ({"meals": [{"description": "dal, then vomited 3 times"}]}, "repeated_vomiting"),
+        ({"unclear": ["nigalne mein dikkat"]}, "trouble_swallowing"),
+        ({"symptoms": [{"symptom_key": "stomach_pain", "severity": 3}]}, "severe_pain"),
+        ({"symptoms": [{"symptom_key": "pelvic_pain", "severity": 3}]}, "severe_pain"),
+        ({"symptoms": [{"symptom_key": "period_cramps", "severity": 3}]}, "severe_pain"),
+    ],
+)
+def test_an_edited_draft_with_a_red_flag_is_caught(draft, key):
+    assert check_draft(Draft.model_validate(draft)) == key
+
+
+@pytest.mark.parametrize(
+    "draft",
+    [
+        {},
+        {
+            "day": {"mood": 3, "notes": "a calm day"},
+            "symptoms": [{"symptom_key": "bloating", "severity": 2}],
+            "meals": [{"description": "rajma chawal", "tags": ["legumes"]}],
+            "bowel": [{"stool_type": 4}],
+        },
+        # Severe, but not a pain symptom.
+        {"symptoms": [{"symptom_key": "bloating", "severity": 3}]},
+        # A pain symptom, but not severe.
+        {"symptoms": [{"symptom_key": "stomach_pain", "severity": 2}]},
+        {"symptoms": [{"symptom_key": "stomach_pain"}]},
+    ],
+)
+def test_an_ordinary_draft_has_no_red_flag(draft):
+    assert check_draft(Draft.model_validate(draft)) is None
+
+
+def test_the_severe_pain_symptoms_are_in_the_catalog():
+    # If a key were renamed, the rule would silently stop firing.
+    catalog = {s.key for s in CORE_SYMPTOMS} | {s.key for p in PACKS for s in p.symptoms}
+    assert SEVERE_PAIN_SYMPTOMS <= catalog

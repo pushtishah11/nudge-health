@@ -6,7 +6,7 @@ import re
 from sqlalchemy import select, update
 
 from app.models import Pack, Symptom
-from app.packs import CORE_SYMPTOMS, PACKS
+from app.packs import CORE_SYMPTOMS, PACKS, MealTag
 from app.packs.sync import sync
 
 ALL_SYMPTOMS = CORE_SYMPTOMS + tuple(s for pack in PACKS for s in pack.symptoms)
@@ -20,6 +20,13 @@ def test_keys_are_unique_and_snake_case():
     assert len(symptom_keys) == len(set(symptom_keys))
     assert len(pack_keys) == len(set(pack_keys))
     assert [k for k in symptom_keys + pack_keys if not SNAKE_CASE.fullmatch(k)] == []
+
+
+def test_meal_tags_are_unique_and_snake_case():
+    # An Enum with a repeated value silently makes an alias, which would
+    # hide a tag, so compare the declared names with the distinct members.
+    assert len(MealTag.__members__) == len(MealTag)
+    assert [t for t in MealTag if not SNAKE_CASE.fullmatch(t)] == []
 
 
 def test_syncing_twice_changes_nothing(session):
