@@ -189,6 +189,21 @@ symptoms, trouble swallowing, repeated vomiting.
   Save, Edit or Discard. Edit can change anything, add what was missed and
   move the draft to another day, up to the person's own today; the API checks
   the edited draft again, safety rules included.
+- Patterns (`/patterns`) shows each insight's sentence word for word, so its
+  counts and "not proof" are written in one place. A pattern can be added to
+  the doctor questions (201 added, 200 already there, told apart with
+  `requestWithStatus`) or hidden for good, which asks first since nothing
+  undoes it. The empty state names no thresholds, so it can't drift from the
+  Python constants.
+- For my doctor (`/doctor`) holds the questions and the summary. The summary
+  is the printable page itself in a frame, so it is worded only in
+  `app/summary/page.py`. `GET /summary` is asked for first, to check the range
+  and give "Check-ins on X of Y days", and the frame loads only once that
+  works, so the API's own error text is never shown. The range is checked in
+  the page's own words, with the browser's checks off. A question change
+  reloads the frame.
+- A failure that means the page is out of date (a question or pattern that's
+  gone, a draft dealt with elsewhere) reloads it rather than showing an error.
 - The same principles as the API: black on white, no colour that reads as
   good or bad, missing shown as missing, counts always shown, no streaks.
 - Tests render the real routes at an address inside StrictMode, against a
