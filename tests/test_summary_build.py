@@ -1,0 +1,88 @@
+"""Putting the doctor summary together for a date range, with made-up
+check-ins in a rolled-back transaction."""
+
+from datetime import UTC, date, datetime, timedelta
+
+import pytest
+from sqlalchemy import select
+
+from app.models import DailyLog, DoctorQuestion, Insight, Meal, Message, Symptom, SymptomEntry, User
+from app.packs.sync import sync
+from app.summary.build import NOT_A_DIAGNOSIS, build_summary
+from app.tracking import start_tracking
+
+TODAY = date(2026, 12, 10)
+START, END = date(2026, 12, 3), date(2026, 12, 9)
+
+
+@pytest.fixture
+def user(session):
+    sync(session)
+    user = User(channel="in_app", timezone="Asia/Kolkata", consent_at=datetime.now(UTC))
+    session.add(user)
+    session.flush()
+    start_tracking(session, user.id, ["bloating"], on=date(2026, 1, 1))
+    # Nov 30 to Dec 10 checked in, except Dec 4. Bloating on all 5 days with
+    # dairy (Dec 6-10) and none of the 5 without: enough for an insight.
+    for n in range(11):
+        day = TODAY - timedelta(days=n)
+        if day == date(2026, 12, 4):
+            continue
+        dairy = n < 5
+        session.add(DailyLog(user_id=user.id, log_date=day, checked_in_at=datetime.now(UTC), source="dashboard"))
+        session.add(Meal(user_id=user.id, log_date=day, description="made-up meal",
+                         tags=["dairy"] if dairy else [], source="dashboard"))
+        if dairy:
+            bloating = session.scalar(select(Symptom.id).where(Symptom.key == "bloating"))
+            session.add(SymptomEntry(user_id=user.id, log_date=day, symptom_id=bloating, source="dashboard"))
+    for day in (date(2026, 12, 4), TODAY):
+        session.add(Message(user_id=user.id, direction="inbound", channel="in_app", body="made-up reply",
+                            log_date=day, red_flag="blood_in_stool", red_flag_by="rules"))
+    session.add(DoctorQuestion(user_id=user.id, text="Should I get a stool test?"))
+    session.flush()
+    return user
+
+
+def test_the_summary_covers_its_range(session, user):
+    summary = build_summary(session, user, START, END, today=TODAY)
+
+    assert (summary.start, summary.end) == (START, END)
+    # Dec 3-9 is 7 days; Dec 4 has no check-in.
+    assert (summary.days_in_range, summary.check_in_days) == (7, 6)
+    assert summary.note == NOT_A_DIAGNOSIS
+    # Dec 6-9 have bloating; Dec 10 is after the range.
+    [bloating] = summary.symptoms
+    assert (bloating.label, bloating.days, bloating.out_of) == ("Bloating", 4, 6)
+    # Dec 4's red flag counts though it isn't a check-in; Dec 10's is outside.
+    assert [(f.log_date, f.kind) for f in summary.red_flags] == [(date(2026, 12, 4), "blood_in_stool")]
+    assert [q.text for q in summary.questions] == ["Should I get a stool test?"]
+    assert [r.name for r in summary.ratings] == ["energy", "mood", "stress"]
+    assert (summary.sleep.days_reported, summary.bowel.entries) == (0, 0)
+
+
+def test_insights_are_recounted_and_shown_word_for_word(session, user):
+    summary = build_summary(session, user, START, END, today=TODAY)
+
+    [row] = session.scalars(select(Insight).where(Insight.user_id == user.id))
+    assert [(i.id, i.text) for i in summary.insights] == [(row.id, row.text)]
+    # Counted over its own 90-day window, which its sentence names: Dec 10 is
+    # in it, though it's after the summary's range.
+    assert row.text.startswith("In the last 90 days: Bloating on 5 of the 5 days you logged dairy")
+
+
+def test_a_dismissed_insight_is_left_out(session, user):
+    build_summary(session, user, START, END, today=TODAY)
+    session.execute(Insight.__table__.update().where(Insight.user_id == user.id)
+                    .values(dismissed_at=datetime.now(UTC)))
+
+    assert build_summary(session, user, START, END, today=TODAY).insights == []
+
+
+def test_a_one_day_range(session, user):
+    summary = build_summary(session, user, END, END, today=TODAY)
+    assert (summary.days_in_range, summary.check_in_days) == (1, 1)
+
+
+def test_start_after_end_is_refused(session, user):
+    with pytest.raises(ValueError):
+        build_summary(session, user, END, START, today=TODAY)

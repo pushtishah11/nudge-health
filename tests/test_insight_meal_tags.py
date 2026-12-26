@@ -6,7 +6,8 @@ from fractions import Fraction
 import pytest
 
 from app.insights.days import Day
-from app.insights.meal_tags import TAG_NAMES, TYPE, find
+from app.insights.meal_tags import TAG_NAMES, TYPE, find, question
+from app.insights.refresh import QUESTIONS
 from app.packs import MealTag
 
 
@@ -93,3 +94,13 @@ def test_every_tag_has_a_name_for_sentences():
 
 def test_no_days_no_findings():
     assert find([], window_days=90) == []
+
+
+def test_a_finding_becomes_a_question():
+    counts = {"days_with": 11, "symptom_with": 8, "days_without": 14, "symptom_without": 3, "window_days": 90}
+
+    assert question("stomach_pain+legumes", counts) == (
+        "Stomach pain or cramps on 8 of the 11 days I logged legumes (like rajma, chana or dal), "
+        "and on 3 of the 14 days without it. Could they be related?"
+    )
+    assert QUESTIONS[TYPE] is question

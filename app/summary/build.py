@@ -1,0 +1,79 @@
+"""The whole doctor summary for a date range, put together from its sections.
+
+The routes (JSON for the dashboard, and the printable page) both build it
+here, so they can't show different numbers.
+"""
+
+import uuid
+from datetime import date
+
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.insights.days import check_in_days
+from app.insights.refresh import refresh
+from app.models import User
+from app.summary import sections
+from app.summary.sections import (
+    BowelSection,
+    QuestionLine,
+    RatingLine,
+    RedFlagLine,
+    SleepLine,
+    SymptomLine,
+)
+
+# Ends the header, so nobody mistakes the page for a medical record.
+NOT_A_DIAGNOSIS = "Made from what I logged in Nudge. Not a diagnosis."
+
+
+class InsightLine(BaseModel):
+    id: uuid.UUID
+    text: str
+
+
+class Summary(BaseModel):
+    start: date
+    end: date
+    # "Check-ins on 52 of 90 days": missing days are shown as missing, so the
+    # doctor knows how complete the picture is.
+    days_in_range: int
+    check_in_days: int
+    note: str
+    symptoms: list[SymptomLine]
+    ratings: list[RatingLine]
+    sleep: SleepLine
+    bowel: BowelSection
+    red_flags: list[RedFlagLine]
+    insights: list[InsightLine]
+    questions: list[QuestionLine]
+
+
+def build_summary(
+    session: Session, user: User, start: date, end: date, *, today: date | None = None
+) -> Summary:
+    """The summary from start to end, both included. Insights are recounted
+    first, as when they are read, so nothing commits here; the caller does.
+    `today` is for tests."""
+    if start > end:
+        raise ValueError("start is after end")
+
+    days = check_in_days(session, user.id, start, end)
+    ratings, sleep = sections.ratings(session, user.id, days)
+    # Insights keep their own 90-day window. Each sentence says so ("In the
+    # last 90 days: ..."), so it reads right whatever range the summary has.
+    insights = refresh(session, user, today=today)
+    return Summary(
+        start=start,
+        end=end,
+        days_in_range=(end - start).days + 1,
+        check_in_days=len(days),
+        note=NOT_A_DIAGNOSIS,
+        symptoms=sections.symptoms(session, user.id, days),
+        ratings=ratings,
+        sleep=sleep,
+        bowel=sections.bowel(session, user.id, days),
+        red_flags=sections.red_flags(session, user.id, start, end),
+        insights=[InsightLine(id=row.id, text=row.text) for row in insights],
+        questions=sections.open_questions(session, user.id),
+    )

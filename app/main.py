@@ -2,15 +2,26 @@
 
 from fastapi import FastAPI
 
-from app.api import auth, catalog, daily_logs, insights, messages, onboarding
+from app.api import (
+    auth,
+    catalog,
+    daily_logs,
+    doctor_questions,
+    insights,
+    messages,
+    onboarding,
+    summary,
+)
 
 app = FastAPI(title="Nudge Health")
 app.include_router(auth.router)
 app.include_router(catalog.router)
 app.include_router(daily_logs.router)
+app.include_router(doctor_questions.router)
 app.include_router(insights.router)
 app.include_router(messages.router)
 app.include_router(onboarding.router)
+app.include_router(summary.router)
 
 
 @app.get("/health")

@@ -13,4 +13,7 @@ PACKS = (PCOS, THYROID)
 # Every symptom in the catalog: core first, then each pack's.
 ALL_SYMPTOMS = CORE_SYMPTOMS + tuple(s for pack in PACKS for s in pack.symptoms)
 
-__all__ = ["ALL_SYMPTOMS", "CORE_SYMPTOMS", "PACKS", "MealTag"]
+# Each symptom's label by its key, e.g. "bloating" -> "Bloating".
+SYMPTOM_LABELS = {s.key: s.label for s in ALL_SYMPTOMS}
+
+__all__ = ["ALL_SYMPTOMS", "CORE_SYMPTOMS", "PACKS", "SYMPTOM_LABELS", "MealTag"]

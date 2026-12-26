@@ -129,6 +129,37 @@ symptoms, trouble swallowing, repeated vomiting.
 - Insights are recounted when read (`GET /insights`), so every place that changes
   a check-in doesn't need to remember to. A row is kept per type and subject; one
   that stops passing is deleted unless dismissed, so a dismissal sticks.
+- An insight can become a question for the doctor (`POST /insights/{id}/question`).
+  Each type has a question template beside its sentence, listed in `QUESTIONS`
+  in `refresh.py`. It asks, never concludes: "Bloating on 8 of the 11 days I
+  logged dairy, and on 3 of the 14 days without it. Could they be related?"
+
+## Doctor summary
+
+- One page the person brings to an appointment, for a date range (default the
+  last 90 days, at most 366, never past today). `GET /summary` is JSON for the
+  dashboard; `GET /summary/print` is a plain HTML page to print or save as a PDF.
+  Both build it with `build_summary` in `app/summary/build.py`, so they can't
+  disagree.
+- Plain counting with the same missing-data rules as insights (`Day`): symptoms
+  as days present out of days tracked and checked in, with the worst severity
+  of each day; energy, mood and stress as days per score, never averages; sleep
+  as the middle night and the range. Free text and untracked symptoms show only
+  the days they were logged, with nothing to count against.
+- The header says "Check-ins on X of Y days", so missing days show as missing,
+  and "Made from what I logged in Nudge. Not a diagnosis."
+- Red flags are shown as day and kind only, never the message text. Every
+  safety rule needs a name in `RED_FLAG_NAMES` (`app/summary/sections.py`);
+  a test fails if one is missing.
+- Insights appear word for word with their own 90-day window, which their
+  sentence names. Open doctor questions appear whatever their date.
+- The page is in the person's voice and has no colours or judging words. Every
+  piece of text is escaped, and it is sent with `Cache-Control: no-store` and a
+  Content-Security-Policy that allows no scripts. Standard library only.
+- Building it recounts insights, so the route commits.
+- Questions live at `/doctor-questions`: list, add, edit, mark as asked, delete.
+  Making one from an insight whose question is still open returns that one
+  instead of a second copy.
 
 ## Working rules
 
@@ -207,6 +238,7 @@ app/
   packs/      gut, pcos, thyroid definitions
   labs/       extraction and below/within/above logic
   insights/   check-in days as facts, one file per insight, recounting
+  summary/    the doctor summary: sections, putting them together, the printable page
 migrations/   Alembic
 tests/
 ```
