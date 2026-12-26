@@ -92,3 +92,45 @@ header nav {
 a {
   color: inherit;
 }
+
+textarea {
+  display: block;
+  font: inherit;
+  margin-top: 0.25rem;
+  padding: 0.4rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Who wrote it is said in words ("You", "Nudge"), never by colour. */
+ol.conversation {
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+}
+
+ol.conversation li {
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #999;
+}
+
+ol.conversation li.from-you {
+  margin-left: 2rem;
+}
+
+ol.conversation li.from-nudge {
+  margin-right: 2rem;
+}
+
+ol.conversation p {
+  margin: 0.25rem 0;
+}
+
+ol.conversation .who {
+  font-size: 0.875rem;
+}
+
+ol.conversation .body {
+  white-space: pre-wrap;
+}

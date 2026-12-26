@@ -6,6 +6,7 @@ import { NotFound } from "./pages/NotFound";
 import { Setup } from "./pages/Setup";
 import { SignIn } from "./pages/SignIn";
 import { SignUp } from "./pages/SignUp";
+import { Today } from "./pages/Today";
 import { SignedIn } from "./SignedIn";
 
 export function App() {
@@ -26,6 +27,7 @@ export function AppRoutes() {
       <Route element={<SignedIn />}>
         <Route path="/setup" element={<Setup />} />
         <Route path="/" element={<Home />} />
+        <Route path="/today" element={<Today />} />
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>

@@ -1,0 +1,17 @@
+// Dates and times as a person reads them, in their own time zone.
+
+// "Mon 21 Dec" for a day like "2026-12-21". A day has no time zone: it's
+// built and read in UTC, as a calendar date, not as a moment.
+export function dayName(day: string): string {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })
+    .format(new Date(Date.UTC(year!, month! - 1, date!)))
+    .replace(",", "");
+}
+
+// "12:30 am" for a moment, in the person's own time zone.
+export function clockTime(moment: string, timezone: string): string {
+  return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: timezone })
+    .format(new Date(moment))
+    .toLowerCase();
+}

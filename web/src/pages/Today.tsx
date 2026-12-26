@@ -1,0 +1,171 @@
+// Today: the conversation with Nudge, and the box to write in.
+//
+// A message is read by the AI, which takes a few seconds, so it shows right
+// away with "Reading your message…" and is swapped for the real one when the
+// answer comes. Every outcome a send can have is handled here.
+import { useEffect, useRef, useState, type FormEvent } from "react";
+
+import { ApiError } from "../api/client";
+import { listMessages, PAGE_SIZE, sendMessage, type Message } from "../api/messages";
+import { clockTime, dayName } from "../dates";
+import { errorText } from "../errors";
+import { useSignedIn } from "../SignedIn";
+
+export const MAX_LENGTH = 2000; // as the API
+export const TOO_MANY = "That's a lot of messages for one day. Please try again tomorrow.";
+export const CANT_READ =
+  "Your message is saved, but Nudge can't read messages right now, so there's nothing to check yet.";
+export const CHECK_FIRST = "Check the conversation above before sending again, in case it was saved.";
+
+type Loaded = { messages: Message[]; hasEarlier: boolean };
+
+export function Today() {
+  const { user } = useSignedIn();
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [loadFailed, setLoadFailed] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  // The message being read, shown until the answer replaces it.
+  const [reading, setReading] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const end = useRef<HTMLDivElement>(null);
+
+  async function loadLatest() {
+    setLoadFailed(null);
+    try {
+      const newestFirst = await listMessages();
+      setLoaded({ messages: newestFirst.reverse(), hasEarlier: newestFirst.length === PAGE_SIZE });
+    } catch (failure) {
+      setLoadFailed(errorText(failure));
+    }
+  }
+  useEffect(() => {
+    void loadLatest();
+  }, []);
+
+  async function showEarlier() {
+    if (!loaded) return;
+    try {
+      const older = await listMessages(loaded.messages[0]?.created_at);
+      setLoaded({ messages: [...older.reverse(), ...loaded.messages], hasEarlier: older.length === PAGE_SIZE });
+    } catch (failure) {
+      setNotice(errorText(failure));
+    }
+  }
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    const sending = text;
+    setReading(sending);
+    setNotice(null);
+    try {
+      const sent = await sendMessage(sending);
+      setText("");
+      setLoaded((now) => now && { ...now, messages: [...now.messages, sent.message, sent.reply] });
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 429) {
+        // Nothing was saved: the words stay in the box for later.
+        setNotice(TOO_MANY);
+      } else if (failure instanceof ApiError && failure.status === 503) {
+        // Saved without a draft: show it, and the box is free again.
+        setText("");
+        setNotice(CANT_READ);
+        await loadLatest();
+      } else {
+        // It may or may not have been saved before things went wrong.
+        setNotice(`${errorText(failure)} ${CHECK_FIRST}`);
+        await loadLatest();
+      }
+    } finally {
+      setReading(null);
+    }
+  }
+
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: "end" });
+  }, [loaded, reading]);
+
+  if (loadFailed) {
+    return (
+      <main>
+        <h1>Today</h1>
+        <p role="alert">{loadFailed}</p>
+        <button type="button" onClick={loadLatest}>
+          Try again
+        </button>
+      </main>
+    );
+  }
+  if (!loaded) {
+    return (
+      <main>
+        <h1>Today</h1>
+        <p role="status">Loading…</p>
+      </main>
+    );
+  }
+
+  return (
+    <main>
+      <h1>Today</h1>
+      {loaded.hasEarlier && (
+        <button type="button" onClick={showEarlier}>
+          Show earlier messages
+        </button>
+      )}
+      {loaded.messages.length === 0 && !reading ? (
+        <p>No messages yet. Tell Nudge how today went: what you ate, how you felt, anything else.</p>
+      ) : (
+        <ol className="conversation" aria-label="Conversation">
+          {loaded.messages.map((message) => (
+            <MessageItem key={message.id} message={message} timezone={user.timezone} />
+          ))}
+          {reading !== null && (
+            <li className="from-you">
+              <p className="who">You</p>
+              <p className="body">{reading}</p>
+              <p role="status">Reading your message…</p>
+            </li>
+          )}
+        </ol>
+      )}
+      <div ref={end} />
+
+      <form onSubmit={send} className="send">
+        <label>
+          Your message
+          <textarea
+            value={text}
+            maxLength={MAX_LENGTH}
+            rows={3}
+            onChange={(event) => setText(event.target.value)}
+          />
+        </label>
+        <button type="submit" disabled={reading !== null || text.trim() === ""}>
+          Send
+        </button>
+      </form>
+      {notice && <p role="alert">{notice}</p>}
+    </main>
+  );
+}
+
+function MessageItem({ message, timezone }: { message: Message; timezone: string }) {
+  const fromYou = message.direction === "inbound";
+  return (
+    <li className={fromYou ? "from-you" : "from-nudge"}>
+      <p className="who">
+        {fromYou ? "You" : "Nudge"} · {clockTime(message.created_at, timezone)}
+        {/* Which day it counts for: a 12:30am message counts for the day before. */}
+        {fromYou && <> · for {dayName(message.log_date)}</>}
+      </p>
+      <p className="body">{message.body}</p>
+      {fromYou && message.status && <p className="draft-status">{DRAFT_STATUS[message.status]}</p>}
+    </li>
+  );
+}
+
+const DRAFT_STATUS: Record<string, string> = {
+  pending: "A draft is waiting for you to check.",
+  confirmed: "Saved.",
+  discarded: "Not saved.",
+};
