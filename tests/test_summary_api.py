@@ -135,13 +135,45 @@ def test_another_users_data_is_never_in_it(client, auth_headers, session, user):
         assert summary[section] == []
 
 
-def test_the_summary_needs_a_signed_in_set_up_user(client, auth_headers, session):
-    assert client.get("/summary").status_code == 401
+def test_the_printable_page(client, auth_headers, session, user, today, monkeypatch):
+    commits = []
+    real_commit = session.commit
+    monkeypatch.setattr(session, "commit", lambda: (commits.append(1), real_commit()))
+    start = today - timedelta(days=6)
+
+    response = client.get("/summary/print", params={"from": str(start)}, headers=auth_headers(user))
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["content-security-policy"] == "default-src 'none'; style-src 'unsafe-inline'"
+    page = response.text
+    assert "Check-ins on 7 of 7 days." in page
+    assert "<li>Bloating: 5 of 7 days (not said 5)</li>" in page
+    assert "Should I get a stool test?" in page
+    assert commits == [1]
+
+
+def test_the_printable_page_has_the_same_range_rules(client, auth_headers, user, today):
+    future = str(today + timedelta(days=1))
+    assert client.get("/summary/print", params={"to": future}, headers=auth_headers(user)).status_code == 422
+
+
+def test_another_users_data_is_never_on_the_page(client, auth_headers, session, user):
+    page = client.get("/summary/print", headers=auth_headers(_new_user(session, "Asia/Kolkata"))).text
+
+    assert "Check-ins on 0 of 90 days." in page
+    assert "Bloating" not in page and "stool test" not in page
+
+
+@pytest.mark.parametrize("path", ["/summary", "/summary/print"])
+def test_the_summary_needs_a_signed_in_set_up_user(client, auth_headers, session, path):
+    assert client.get(path).status_code == 401
 
     not_set_up = User(channel="in_app", timezone="Asia/Kolkata")
     session.add(not_set_up)
     session.flush()
-    assert client.get("/summary", headers=auth_headers(not_set_up)).status_code == 403
+    assert client.get(path, headers=auth_headers(not_set_up)).status_code == 403
 
 
 def _get(client, headers, params=None) -> dict:
