@@ -161,6 +161,29 @@ symptoms, trouble swallowing, repeated vomiting.
   Making one from an insight whose question is still open returns that one
   instead of a second copy.
 
+## Dashboard
+
+- React + TypeScript, built with Vite, in `web/`. Plain CSS, no chart or data
+  libraries: charts are drawn as SVG so every mark can be explained.
+- Locally it runs on port 3000 (where sign-in links point) and Vite forwards
+  `/api/...` to the API on 8000, so the browser sees one site: the session
+  cookie works as is and the API needs no CORS.
+- Types come from the API: `python -m app.export_openapi` writes
+  `web/openapi.json`, `npm run types` turns it into `src/api/schema.d.ts`. Both
+  are committed; a Python test and the web CI job fail if either is stale.
+- All requests go through `request()` in `web/src/api/client.ts`, and every
+  failure is an `ApiError`. A person only ever reads fixed text from the
+  dashboard's code (`errors.ts`), never a raw error.
+- `SignedIn.tsx` is the one gate for pages that need a person: signed out goes
+  to sign-in, not set up goes to setup (and only setup), set up goes anywhere
+  else. Pages read the person with `useSignedIn()` and never redirect on
+  their own; setup hands the gate the updated person instead.
+- The same principles as the API: black on white, no colour that reads as
+  good or bad, missing shown as missing, counts always shown, no streaks.
+- Tests render the real routes at an address inside StrictMode, against a
+  fake API that records each call (`web/src/test/helpers.tsx`). They find
+  things the way a person does: by role, label and text.
+
 ## Working rules
 
 - Plan first: agree on the approach before writing code for a feature.
@@ -240,6 +263,7 @@ app/
   insights/   check-in days as facts, one file per insight, recounting
   summary/    the doctor summary: sections, putting them together, the printable page
 migrations/   Alembic
+web/          the dashboard (React + TypeScript); its API types in src/api/
 tests/
 ```
 
@@ -286,6 +310,13 @@ python -m app.users.create --email EMAIL          # local user to sign in with
 python -m app.chat.try_draft "TEXT"               # draft a made-up reply (real, billed call)
 uvicorn app.main:app --reload                     # run the API (docs at /docs)
 pytest                                            # run the tests (needs Postgres running)
+python -m app.export_openapi                      # after an API change: refresh web/openapi.json
+
+cd web
+npm install                                       # once
+npm run dev                                       # the dashboard at localhost:3000 (API on 8000)
+npm test                                          # its tests
+npm run types                                     # regenerate src/api/schema.d.ts from openapi.json
 ```
 
 ## Before launch
