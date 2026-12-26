@@ -20,10 +20,15 @@ const CATALOG = {
     { key: "thyroid", name: "Thyroid", symptoms: [{ key: "dry_skin", label: "Dry skin" }] },
   ],
 };
-const USER = { id: "u1", email: "made-up@example.com", name: null, timezone: "Asia/Kolkata", set_up: true };
+const NEW_USER = { id: "u1", email: "made-up@example.com", name: null, timezone: "Asia/Kolkata", set_up: false };
+const USER = { ...NEW_USER, name: "Asha", set_up: true };
 
 function setUp(onboarding: Parameters<typeof fakeApi>[0][string] = { status: 200, body: USER }) {
-  const calls = fakeApi({ "GET /catalog": { status: 200, body: CATALOG }, "POST /onboarding": onboarding });
+  const calls = fakeApi({
+    "GET /auth/me": { status: 200, body: NEW_USER },
+    "GET /catalog": { status: 200, body: CATALOG },
+    "POST /onboarding": onboarding,
+  });
   renderAt("/setup");
   return calls;
 }
@@ -87,7 +92,8 @@ test("finishing sends exactly what was chosen, then goes home", async () => {
   await userEvent.click(screen.getByLabelText("Bloating"));
   await userEvent.click(finish());
 
-  expect(await screen.findByText("You're signed in.")).toBeDefined();
+  // The gate sees the person is set up now and takes them home.
+  expect(await screen.findByRole("heading", { name: "Hi, Asha" })).toBeDefined();
   expect(screen.getByTestId("address").textContent).toBe("REPLACE /");
   expect(sent(calls)).toEqual({
     consent: true,
@@ -117,7 +123,7 @@ test("no name is sent as none, and the browser's zone as it is", async () => {
   await agree();
   await userEvent.click(finish());
 
-  await screen.findByText("You're signed in.");
+  await screen.findByRole("heading", { name: "Hi, Asha" });
   expect(sent(calls)).toMatchObject({
     name: null,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -128,9 +134,9 @@ test("no name is sent as none, and the browser's zone as it is", async () => {
 test("it can't be sent twice while saving", async () => {
   let answer: (response: Response) => void = () => {};
   vi.stubGlobal("fetch", vi.fn((url: string) =>
-    url === "/api/catalog"
-      ? Promise.resolve(new Response(JSON.stringify(CATALOG)))
-      : new Promise<Response>((resolve) => { answer = resolve; }),
+    url === "/api/onboarding"
+      ? new Promise<Response>((resolve) => { answer = resolve; })
+      : Promise.resolve(new Response(JSON.stringify(url === "/api/catalog" ? CATALOG : NEW_USER))),
   ));
   renderAt("/setup");
   await screen.findByText("Bloating");
@@ -140,17 +146,23 @@ test("it can't be sent twice while saving", async () => {
 
   expect(finish()).toHaveProperty("disabled", true);
   answer(new Response(JSON.stringify(USER)));
-  expect(await screen.findByText("You're signed in.")).toBeDefined();
+  expect(await screen.findByRole("heading", { name: "Hi, Asha" })).toBeDefined();
 });
 
-test("if setup was already done, it just goes home", async () => {
-  setUp({ status: 409, body: { detail: "Setup is already done" } });
+test("if setup was already done, it asks again and goes home", async () => {
+  setUp();
   await screen.findByText("Bloating");
+  // Done meanwhile, e.g. in another tab.
+  const calls = fakeApi({
+    "POST /onboarding": { status: 409, body: { detail: "Setup is already done" } },
+    "GET /auth/me": { status: 200, body: USER },
+  });
 
   await agree();
   await userEvent.click(finish());
 
-  expect(await screen.findByText("You're signed in.")).toBeDefined();
+  expect(await screen.findByRole("heading", { name: "Hi, Asha" })).toBeDefined();
+  expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(["POST /onboarding", "GET /auth/me"]);
 });
 
 test.each([
@@ -169,11 +181,11 @@ test.each([
 });
 
 test("if the list can't load, it can be tried again", async () => {
-  fakeApi({ "GET /catalog": "offline" });
+  fakeApi({ "GET /auth/me": { status: 200, body: NEW_USER }, "GET /catalog": "offline" });
   renderAt("/setup");
 
   expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Couldn't load the list of symptoms.");
-  fakeApi({ "GET /catalog": { status: 200, body: CATALOG } });
+  fakeApi({ "GET /auth/me": { status: 200, body: NEW_USER }, "GET /catalog": { status: 200, body: CATALOG } });
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
   expect(await screen.findByText("Bloating")).toBeDefined();

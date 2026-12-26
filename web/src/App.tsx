@@ -1,9 +1,12 @@
 // The dashboard's pages, by address. Sign-in links open /sign-in#token=...
 import { BrowserRouter, Route, Routes } from "react-router";
 
+import { Home } from "./pages/Home";
+import { NotFound } from "./pages/NotFound";
 import { Setup } from "./pages/Setup";
 import { SignIn } from "./pages/SignIn";
 import { SignUp } from "./pages/SignUp";
+import { SignedIn } from "./SignedIn";
 
 export function App() {
   return (
@@ -19,18 +22,12 @@ export function AppRoutes() {
     <Routes>
       <Route path="/sign-up" element={<SignUp />} />
       <Route path="/sign-in" element={<SignIn />} />
-      <Route path="/setup" element={<Setup />} />
-      <Route path="/" element={<Home />} />
+      {/* Everything here needs a signed-in person; SignedIn sends them where they belong. */}
+      <Route element={<SignedIn />}>
+        <Route path="/setup" element={<Setup />} />
+        <Route path="/" element={<Home />} />
+      </Route>
+      <Route path="*" element={<NotFound />} />
     </Routes>
-  );
-}
-
-// A placeholder until setup and the signed-in layout arrive.
-function Home() {
-  return (
-    <main>
-      <h1>Nudge</h1>
-      <p>You're signed in.</p>
-    </main>
   );
 }

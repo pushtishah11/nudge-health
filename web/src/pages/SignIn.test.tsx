@@ -8,7 +8,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const USER = { id: "u1", email: "made-up@example.com", name: null, timezone: "Asia/Kolkata", set_up: false };
+const USER = { id: "u1", email: "made-up@example.com", name: null, timezone: "Asia/Kolkata", set_up: true };
 
 test("asking for a link says the same thing whether or not there's an account", async () => {
   const calls = fakeApi({ "POST /auth/sign-in": { status: 202, body: { detail: "ignored" } } });
@@ -25,14 +25,19 @@ test("asking for a link says the same thing whether or not there's an account", 
 });
 
 test("a link's token is sent once and the address leaves the history", async () => {
-  const calls = fakeApi({ "POST /auth/verify": { status: 200, body: USER } });
+  const calls = fakeApi({
+    "POST /auth/verify": { status: 200, body: USER },
+    "GET /auth/me": { status: 200, body: USER },
+  });
 
   renderAt("/sign-in#token=made-up-token");
 
-  expect(await screen.findByText("You're signed in.")).toBeDefined();
+  expect(await screen.findByRole("heading", { name: "Hi" })).toBeDefined();
   expect(screen.getByTestId("address").textContent).toBe("REPLACE /");
   // Once, though StrictMode runs the effect twice.
-  expect(calls).toEqual([{ method: "POST", path: "/auth/verify", body: { token: "made-up-token" } }]);
+  expect(calls.filter((c) => c.path === "/auth/verify")).toEqual([
+    { method: "POST", path: "/auth/verify", body: { token: "made-up-token" } },
+  ]);
 });
 
 test("a used or expired link says so and offers a new one", async () => {

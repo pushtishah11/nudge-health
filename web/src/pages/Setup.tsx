@@ -2,11 +2,11 @@
 // and symptoms to track. Nothing about the person's health is saved before
 // they agree here (the API refuses health data until consent is recorded).
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
 
 import { ApiError } from "../api/client";
 import { finishSetup, getCatalog, type Catalog, type PackStatus } from "../api/setup";
 import { errorText } from "../errors";
+import { useSignedIn } from "../SignedIn";
 
 // Shown in full above the checkbox, so agreeing means having seen it.
 export const CONSENT_TEXT = [
@@ -20,7 +20,7 @@ export const CONSENT_TEXT = [
 type PackChoice = PackStatus | "no";
 
 export function Setup() {
-  const navigate = useNavigate();
+  const { setUser, refreshUser } = useSignedIn();
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [consent, setConsent] = useState(false);
@@ -70,7 +70,7 @@ export function Setup() {
     setSaving(true);
     setError(null);
     try {
-      await finishSetup({
+      const user = await finishSetup({
         consent: true,
         name: name.trim() || null,
         timezone,
@@ -79,11 +79,13 @@ export function Setup() {
           .map(([key, status]) => ({ key, status })),
         symptoms: [...symptoms].sort(),
       });
-      navigate("/", { replace: true });
+      // The person is set up now: the gate (SignedIn) takes them home.
+      setUser(user);
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 409) {
-        // Already set up, e.g. in another tab: nothing to do here.
-        navigate("/", { replace: true });
+        // Already set up, e.g. in another tab: ask again, and the gate
+        // takes them home.
+        refreshUser();
         return;
       }
       setSaving(false);

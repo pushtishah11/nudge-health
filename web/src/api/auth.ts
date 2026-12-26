@@ -18,3 +18,13 @@ export function requestSignInLink(email: string): Promise<unknown> {
 export function verify(token: string): Promise<User> {
   return request("POST", "/auth/verify", { token });
 }
+
+// Who is signed in. A 401 means nobody is.
+export function getMe(): Promise<User> {
+  return request("GET", "/auth/me");
+}
+
+// Ends this browser's session. Always succeeds, even if already signed out.
+export function signOut(): Promise<void> {
+  return request("POST", "/auth/sign-out");
+}
