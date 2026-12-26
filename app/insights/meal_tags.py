@@ -18,7 +18,7 @@ from fractions import Fraction
 
 from app.insights.days import Day
 from app.insights.finding import Finding
-from app.packs import SYMPTOM_LABELS, MealTag
+from app.packs import MEAL_TAG_NAMES, SYMPTOM_LABELS, MealTag
 
 TYPE = "symptom_with_meal_tag"
 
@@ -28,18 +28,6 @@ MIN_DAYS_EACH_SIDE = 5
 MIN_SYMPTOM_DAYS = 3
 # How much more often, e.g. 73% of days with it against 21% without.
 MIN_DIFFERENCE = Fraction(25, 100)
-
-# How each tag reads in a sentence. Plain descriptions, never judgements.
-TAG_NAMES = {
-    MealTag.DAIRY: "dairy",
-    MealTag.WHEAT: "wheat",
-    MealTag.SPICY: "spicy food",
-    MealTag.FRIED: "fried food",
-    MealTag.CAFFEINE: "caffeine",
-    MealTag.ALCOHOL: "alcohol",
-    MealTag.LEGUMES: "legumes (like rajma, chana or dal)",
-    MealTag.ONION_GARLIC: "onion or garlic",
-}
 
 
 def find(days: list[Day], window_days: int) -> list[Finding]:
@@ -87,7 +75,7 @@ def _finding(key: str, tag: MealTag, counts: dict[str, int], window_days: int) -
     label = SYMPTOM_LABELS.get(key, key.replace("_", " ").capitalize())
     text = (
         f"In the last {window_days} days: {label} on {counts['symptom_with']} of the "
-        f"{counts['days_with']} days you logged {TAG_NAMES[tag]}, and on "
+        f"{counts['days_with']} days you logged {MEAL_TAG_NAMES[tag]}, and on "
         f"{counts['symptom_without']} of the {counts['days_without']} days you logged "
         f"meals without it. A possible pattern, not proof."
     )
@@ -106,7 +94,7 @@ def question(subject: str, counts: dict[str, int]) -> str:
     key, tag = subject.split("+")
     return (
         f"{SYMPTOM_LABELS.get(key, key)} on {counts['symptom_with']} of the "
-        f"{counts['days_with']} days I logged {TAG_NAMES[MealTag(tag)]}, and on "
+        f"{counts['days_with']} days I logged {MEAL_TAG_NAMES[MealTag(tag)]}, and on "
         f"{counts['symptom_without']} of the {counts['days_without']} days without it. "
         f"Could they be related?"
     )

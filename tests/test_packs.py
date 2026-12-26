@@ -6,7 +6,7 @@ import re
 from sqlalchemy import select, update
 
 from app.models import Pack, Symptom
-from app.packs import CORE_SYMPTOMS, PACKS, MealTag
+from app.packs import CORE_SYMPTOMS, MEAL_TAG_NAMES, PACKS, MealTag
 from app.packs.sync import sync
 
 ALL_SYMPTOMS = CORE_SYMPTOMS + tuple(s for pack in PACKS for s in pack.symptoms)
@@ -27,6 +27,11 @@ def test_meal_tags_are_unique_and_snake_case():
     # hide a tag, so compare the declared names with the distinct members.
     assert len(MealTag.__members__) == len(MealTag)
     assert [t for t in MealTag if not SNAKE_CASE.fullmatch(t)] == []
+
+
+def test_every_meal_tag_has_a_name():
+    assert list(MEAL_TAG_NAMES) == list(MealTag)
+    assert all(name and name == name.strip() for name in MEAL_TAG_NAMES.values())
 
 
 def test_syncing_twice_changes_nothing(session):

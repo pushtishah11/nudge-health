@@ -6,9 +6,8 @@ from fractions import Fraction
 import pytest
 
 from app.insights.days import Day
-from app.insights.meal_tags import TAG_NAMES, TYPE, find, question
+from app.insights.meal_tags import TYPE, find, question
 from app.insights.refresh import QUESTIONS
-from app.packs import MealTag
 
 
 def _days(with_tag, symptom_with, without_tag, symptom_without, *, key="bloating", tag="dairy"):
@@ -86,10 +85,6 @@ def test_only_passing_pairs_biggest_difference_first():
     found = find(days, window_days=90)
 
     assert [f.subject for f in found] == ["bloating+dairy", "acidity+spicy"]
-
-
-def test_every_tag_has_a_name_for_sentences():
-    assert set(TAG_NAMES) == set(MealTag)
 
 
 def test_no_days_no_findings():

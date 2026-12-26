@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.api.deps import get_session
 from app.main import app
-from app.packs import CORE_SYMPTOMS, PACKS
+from app.packs import CORE_SYMPTOMS, PACKS, MealTag
 from app.packs.sync import sync
 
 
@@ -32,3 +32,10 @@ def test_symptoms_are_in_alphabetical_order(client):
     labels = [s["label"] for s in client.get("/catalog").json()["core"]]
 
     assert labels == sorted(labels)
+
+
+def test_meal_tags_come_with_their_names(client):
+    tags = client.get("/catalog").json()["meal_tags"]
+
+    assert [t["value"] for t in tags] == [tag.value for tag in MealTag]
+    assert {"value": "legumes", "name": "legumes (like rajma, chana or dal)"} in tags
