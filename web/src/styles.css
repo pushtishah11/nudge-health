@@ -167,11 +167,17 @@ ul.questions {
 }
 
 ol.questions li,
-ul.questions li {
+ul.questions li,
+ul.patterns li {
   margin: 0 0 1rem;
 }
 
 p.question {
   white-space: pre-wrap;
   margin: 0 0 0.25rem;
+}
+
+ul.patterns {
+  list-style: none;
+  padding: 0;
 }
