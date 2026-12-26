@@ -10,4 +10,7 @@ from app.packs.thyroid import THYROID
 
 PACKS = (PCOS, THYROID)
 
-__all__ = ["CORE_SYMPTOMS", "PACKS", "MealTag"]
+# Every symptom in the catalog: core first, then each pack's.
+ALL_SYMPTOMS = CORE_SYMPTOMS + tuple(s for pack in PACKS for s in pack.symptoms)
+
+__all__ = ["ALL_SYMPTOMS", "CORE_SYMPTOMS", "PACKS", "MealTag"]

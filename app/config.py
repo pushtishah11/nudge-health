@@ -6,6 +6,7 @@ instead of failing later with a confusing error.
 
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,6 +27,15 @@ class Settings(BaseSettings):
 
     # The dashboard's address. Sign-in links point at its sign-in page.
     frontend_url: str = "http://localhost:3000"
+
+    # The key for the Claude API, which turns replies into drafts. Optional: on a
+    # developer's machine the SDK can use an `ant auth login` sign-in instead.
+    # SecretStr keeps it out of logs and error messages.
+    anthropic_api_key: SecretStr | None = None
+
+    # Which Claude model drafts replies. A setting, so switching models is a
+    # one-line change with no code edits.
+    drafter_model: str = "claude-opus-5-5"
 
 
 settings = Settings()
