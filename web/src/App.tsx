@@ -1,6 +1,7 @@
 // The dashboard's pages, by address. Sign-in links open /sign-in#token=...
 import { BrowserRouter, Route, Routes } from "react-router";
 
+import { Setup } from "./pages/Setup";
 import { SignIn } from "./pages/SignIn";
 import { SignUp } from "./pages/SignUp";
 
@@ -18,6 +19,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/sign-up" element={<SignUp />} />
       <Route path="/sign-in" element={<SignIn />} />
+      <Route path="/setup" element={<Setup />} />
       <Route path="/" element={<Home />} />
     </Routes>
   );
