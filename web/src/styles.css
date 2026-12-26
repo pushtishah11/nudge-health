@@ -1,0 +1,16 @@
+/* Black on white, no colours that could read as good or bad. */
+:root {
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #111;
+  background: #fff;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 40rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}

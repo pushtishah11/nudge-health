@@ -9,8 +9,9 @@ venv/
 .pytest_cache/
 *.egg-info/
 
-# Node (for the dashboard later)
+# Node (the dashboard, in web/)
 node_modules/
+web/dist/
 
 # Editors and OS
 .vscode/
