@@ -42,19 +42,21 @@ def confirm_draft(
     session: Session,
     user: User,
     message_id: uuid.UUID,
-    draft: Draft,
+    draft: Draft | None = None,
     *,
     log_date: date | None = None,
     now: datetime | None = None,
 ) -> str | None:
     """Save a draft to the real tables.
 
-    `draft` is what the user confirmed: the stored draft, or their edit of it.
-    `log_date` moves the whole draft to another day. Returns the red flag
-    that stopped it, or None once everything is saved.
+    `draft` is the user's edit of the draft; left out, the stored draft is
+    saved as it was shown. `log_date` moves the whole draft to another day.
+    Returns the red flag that stopped it, or None once everything is saved.
     """
     now = now or datetime.now(UTC)
     message = _pending_message(session, user, message_id)
+    stored = Draft.model_validate(message.parsed)
+    draft = draft or stored
 
     flag = check_draft(draft)
     if flag:
@@ -73,7 +75,7 @@ def confirm_draft(
     if draft.day.no_bowel_movement and _has_bowel_entries(session, user.id, day):
         raise BadDraft("That day already has a bowel movement logged")
 
-    edited = day != message.log_date or draft != Draft.model_validate(message.parsed)
+    edited = day != message.log_date or draft != stored
     _save_day(session, user, message, day, draft, now)
     _save_entries(session, user, message, day, draft, symptom_ids)
     message.log_date = day

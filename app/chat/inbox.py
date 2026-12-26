@@ -64,7 +64,7 @@ def draft_message(session: Session, user: User, message: Message, drafter: Draft
     try:
         result = drafter(message.body, message.log_date, tracked)
     except DraftingFailed:
-        return _send(session, message, reply.REPHRASE)
+        return send_reply(session, message, reply.REPHRASE)
 
     if result.red_flag:
         return _red_flag(session, message, result.red_flag, RedFlagBy.LLM)
@@ -75,17 +75,17 @@ def draft_message(session: Session, user: User, message: Message, drafter: Draft
 
     message.parsed = result.draft.model_dump(mode="json")
     message.status = DraftStatus.PENDING
-    return _send(session, message, reply.GOT_IT)
+    return send_reply(session, message, reply.GOT_IT)
 
 
 def _red_flag(session: Session, message: Message, flag: str, by: RedFlagBy) -> Message:
     # A red flag is never a normal log, so the message keeps no draft.
     message.red_flag = flag
     message.red_flag_by = by
-    return _send(session, message, DOCTOR_REPLY)
+    return send_reply(session, message, DOCTOR_REPLY)
 
 
-def _send(session: Session, answering: Message, text: str) -> Message:
+def send_reply(session: Session, answering: Message, text: str) -> Message:
     """Save our reply, on the same channel and for the same day as the
     message it answers. Sending it out (WhatsApp, ...) comes later."""
     outbound = Message(
