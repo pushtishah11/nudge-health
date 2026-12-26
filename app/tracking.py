@@ -9,7 +9,7 @@ timezone and pass it in. Nothing here commits; the caller decides.
 """
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
@@ -68,6 +68,29 @@ def tracked_on(session: Session, user_id: uuid.UUID, day: date) -> set[str]:
         )
     )
     return set(keys)
+
+
+def tracked_between(
+    session: Session, user_id: uuid.UUID, start: date, end: date
+) -> dict[date, set[str]]:
+    """For each day from start to end (both included), the keys of the
+    symptoms tracked that day. The same rule as tracked_on, for many days at
+    once, with one query instead of one per day."""
+    stretches = session.execute(
+        select(Symptom.key, UserSymptom.started_on, UserSymptom.stopped_on)
+        .join(UserSymptom, UserSymptom.symptom_id == Symptom.id)
+        .where(
+            UserSymptom.user_id == user_id,
+            UserSymptom.started_on <= end,
+            or_(UserSymptom.stopped_on.is_(None), UserSymptom.stopped_on > start),
+        )
+    ).all()
+    days = {start + timedelta(days=n): set() for n in range((end - start).days + 1)}
+    for day, keys in days.items():
+        for key, started_on, stopped_on in stretches:
+            if started_on <= day and (stopped_on is None or day < stopped_on):
+                keys.add(key)
+    return days
 
 
 def _symptom_ids(session: Session, symptom_keys: list[str]) -> list[uuid.UUID]:

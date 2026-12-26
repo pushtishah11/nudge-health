@@ -1,0 +1,145 @@
+"""Recounting and saving insights, with made-up check-ins in a rolled-back
+transaction."""
+
+from datetime import UTC, date, datetime, timedelta
+
+import pytest
+from sqlalchemy import select
+
+from app.insights.refresh import WINDOW_DAYS, refresh
+from app.models import DailyLog, Insight, Meal, Symptom, SymptomEntry, User
+from app.packs.sync import sync
+from app.tracking import start_tracking
+
+TODAY = date(2026, 12, 10)
+
+
+@pytest.fixture
+def user(session):
+    sync(session)
+    user = _new_user(session)
+    start_tracking(session, user.id, ["bloating", "acidity"], on=date(2026, 1, 1))
+    return user
+
+
+@pytest.fixture
+def dairy_pattern(session, user):
+    """Bloating on all 5 recent days with dairy, and none of 5 days without."""
+    for n in range(10):
+        dairy = n < 5
+        _check_in(session, user, TODAY - timedelta(days=n), bloating=dairy, tags=["dairy"] if dairy else [])
+    session.flush()
+
+
+def test_a_new_pattern_is_saved_and_shown(session, user, dairy_pattern):
+    [shown] = refresh(session, user, today=TODAY)
+
+    assert (shown.user_id, shown.type, shown.subject) == (user.id, "symptom_with_meal_tag", "bloating+dairy")
+    assert shown.text.startswith("In the last 90 days: Bloating on 5 of the 5 days you logged dairy")
+    assert shown.counts == {
+        "days_with": 5, "symptom_with": 5, "days_without": 5, "symptom_without": 0, "window_days": 90,
+    }
+    assert _rows(session, user) == [shown]
+
+
+def test_recounting_updates_the_same_row(session, user, dairy_pattern):
+    [first] = refresh(session, user, today=TODAY)
+    # Another dairy day, this time without bloating.
+    _check_in(session, user, TODAY - timedelta(days=20), bloating=False, tags=["dairy"])
+    session.flush()
+
+    [again] = refresh(session, user, today=TODAY)
+
+    assert again.id == first.id
+    assert (again.counts["days_with"], again.counts["symptom_with"]) == (6, 5)
+    assert "5 of the 6 days" in again.text
+    assert len(_rows(session, user)) == 1
+
+
+def test_only_the_last_90_days_count(session, user, dairy_pattern):
+    # The oldest day of the pattern (9 days before TODAY) is one of the 5
+    # days without dairy, so the pattern needs it inside the window.
+    oldest_inside = TODAY + timedelta(days=WINDOW_DAYS - 10)  # the window starts on it
+    assert [i.subject for i in refresh(session, user, today=oldest_inside)] == ["bloating+dairy"]
+    # A day later it falls out: 4 days without dairy is too few.
+    assert refresh(session, user, today=oldest_inside + timedelta(days=1)) == []
+
+
+def test_a_pattern_that_no_longer_passes_is_removed(session, user, dairy_pattern):
+    refresh(session, user, today=TODAY)
+    # Bloating on the days without dairy too: 5 of 5 against 5 of 5.
+    for n in range(5, 10):
+        _symptom(session, user, TODAY - timedelta(days=n), "bloating")
+    session.flush()
+
+    assert refresh(session, user, today=TODAY) == []
+    assert _rows(session, user) == []
+
+
+def test_a_dismissed_insight_stays_dismissed(session, user, dairy_pattern):
+    [insight] = refresh(session, user, today=TODAY)
+    insight.dismissed_at = datetime.now(UTC)
+    session.flush()
+
+    assert refresh(session, user, today=TODAY) == []
+    # Even after the pattern goes away and comes back, it's the same dismissed row.
+    assert refresh(session, user, today=TODAY + timedelta(days=WINDOW_DAYS)) == []
+    assert refresh(session, user, today=TODAY) == []
+    assert _rows(session, user) == [insight]
+    assert insight.dismissed_at is not None
+
+
+def test_biggest_difference_first(session, user, dairy_pattern):
+    # Acidity on 3 of the 5 dairy days, and none without: 60 points against
+    # bloating's 100, so it comes second.
+    for n in range(3):
+        _symptom(session, user, TODAY - timedelta(days=n), "acidity")
+    session.flush()
+
+    shown = refresh(session, user, today=TODAY)
+
+    assert [i.subject for i in shown] == ["bloating+dairy", "acidity+dairy"]
+
+
+def test_another_users_insights_are_left_alone(session, user, dairy_pattern):
+    other = _new_user(session)
+    theirs = Insight(user_id=other.id, type="symptom_with_meal_tag", subject="gas+wheat", text="made-up", counts={})
+    session.add(theirs)
+    session.flush()
+
+    refresh(session, user, today=TODAY)
+
+    # Our refresh neither removes their row nor counts it as ours.
+    assert _rows(session, other) == [theirs]
+    assert [i.subject for i in _rows(session, user)] == ["bloating+dairy"]
+
+
+def test_someone_elses_check_ins_dont_count(session, user, dairy_pattern):
+    other = _new_user(session)
+    start_tracking(session, other.id, ["bloating"], on=date(2026, 1, 1))
+    session.flush()
+
+    assert refresh(session, other, today=TODAY) == []
+
+
+def _new_user(session) -> User:
+    user = User(channel="in_app", timezone="Asia/Kolkata", consent_at=datetime.now(UTC))
+    session.add(user)
+    session.flush()
+    return user
+
+
+def _check_in(session, user, day, *, bloating, tags):
+    session.add(DailyLog(user_id=user.id, log_date=day, checked_in_at=datetime.now(UTC), source="dashboard"))
+    session.add(Meal(user_id=user.id, log_date=day, description="made-up meal", tags=tags, source="dashboard"))
+    if bloating:
+        _symptom(session, user, day, "bloating")
+
+
+def _symptom(session, user, day, key):
+    symptom_id = session.scalar(select(Symptom.id).where(Symptom.key == key))
+    session.add(SymptomEntry(user_id=user.id, log_date=day, symptom_id=symptom_id, source="dashboard"))
+
+
+def _rows(session, user) -> list[Insight]:
+    return list(session.scalars(select(Insight).where(Insight.user_id == user.id)))
