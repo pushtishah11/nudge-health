@@ -4,7 +4,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import { ApiError } from "../api/client";
-import { finishSetup, getCatalog, type Catalog, type PackStatus } from "../api/setup";
+import { getCatalog, type Catalog } from "../api/catalog";
+import { finishSetup, type PackStatus } from "../api/setup";
 import { errorText } from "../errors";
 import { useSignedIn } from "../SignedIn";
 

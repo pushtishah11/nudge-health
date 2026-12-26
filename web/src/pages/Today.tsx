@@ -3,13 +3,15 @@
 // A message is read by the AI, which takes a few seconds, so it shows right
 // away with "Reading your message…" and is swapped for the real one when the
 // answer comes. Every outcome a send can have is handled here.
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
+import { getCatalog, namesFrom, type Names } from "../api/catalog";
 import { ApiError } from "../api/client";
-import { listMessages, PAGE_SIZE, sendMessage, type Message } from "../api/messages";
+import { listMessages, PAGE_SIZE, sendMessage, type Confirmed, type Draft, type Message } from "../api/messages";
 import { clockTime, dayName } from "../dates";
 import { errorText } from "../errors";
 import { useSignedIn } from "../SignedIn";
+import { DraftCard } from "./DraftCard";
 
 export const MAX_LENGTH = 2000; // as the API
 export const TOO_MANY = "That's a lot of messages for one day. Please try again tomorrow.";
@@ -17,7 +19,7 @@ export const CANT_READ =
   "Your message is saved, but Nudge can't read messages right now, so there's nothing to check yet.";
 export const CHECK_FIRST = "Check the conversation above before sending again, in case it was saved.";
 
-type Loaded = { messages: Message[]; hasEarlier: boolean };
+type Loaded = { messages: Message[]; hasEarlier: boolean; names: Names };
 
 export function Today() {
   const { user } = useSignedIn();
@@ -32,8 +34,13 @@ export function Today() {
   async function loadLatest() {
     setLoadFailed(null);
     try {
-      const newestFirst = await listMessages();
-      setLoaded({ messages: newestFirst.reverse(), hasEarlier: newestFirst.length === PAGE_SIZE });
+      // The catalog gives symptoms and meal tags their names on the cards.
+      const [newestFirst, catalog] = await Promise.all([listMessages(), getCatalog()]);
+      setLoaded({
+        messages: newestFirst.reverse(),
+        hasEarlier: newestFirst.length === PAGE_SIZE,
+        names: namesFrom(catalog),
+      });
     } catch (failure) {
       setLoadFailed(errorText(failure));
     }
@@ -46,7 +53,7 @@ export function Today() {
     if (!loaded) return;
     try {
       const older = await listMessages(loaded.messages[0]?.created_at);
-      setLoaded({ messages: [...older.reverse(), ...loaded.messages], hasEarlier: older.length === PAGE_SIZE });
+      setLoaded({ ...loaded, messages: [...older.reverse(), ...loaded.messages], hasEarlier: older.length === PAGE_SIZE });
     } catch (failure) {
       setNotice(errorText(failure));
     }
@@ -78,6 +85,21 @@ export function Today() {
     } finally {
       setReading(null);
     }
+  }
+
+  // Saved: the message as the API has it now, and Nudge's reply after it.
+  function confirmed({ message, reply }: Confirmed) {
+    setLoaded((now) => now && { ...now, messages: [...now.messages.map((m) => (m.id === message.id ? message : m)), reply] });
+  }
+
+  function discarded(id: string) {
+    setLoaded(
+      (now) =>
+        now && {
+          ...now,
+          messages: now.messages.map((m) => (m.id === id ? { ...m, status: "discarded", not_mentioned: null } : m)),
+        },
+    );
   }
 
   useEffect(() => {
@@ -117,7 +139,17 @@ export function Today() {
       ) : (
         <ol className="conversation" aria-label="Conversation">
           {loaded.messages.map((message) => (
-            <MessageItem key={message.id} message={message} timezone={user.timezone} />
+            <MessageItem key={message.id} message={message} timezone={user.timezone}>
+              {message.status === "pending" && message.draft && (
+                <DraftCard
+                  message={message as Message & { draft: Draft }}
+                  names={loaded.names}
+                  onConfirmed={confirmed}
+                  onDiscarded={discarded}
+                  onStale={loadLatest}
+                />
+              )}
+            </MessageItem>
           ))}
           {reading !== null && (
             <li className="from-you">
@@ -149,7 +181,7 @@ export function Today() {
   );
 }
 
-function MessageItem({ message, timezone }: { message: Message; timezone: string }) {
+function MessageItem({ message, timezone, children }: { message: Message; timezone: string; children?: ReactNode }) {
   const fromYou = message.direction === "inbound";
   return (
     <li className={fromYou ? "from-you" : "from-nudge"}>
@@ -159,13 +191,15 @@ function MessageItem({ message, timezone }: { message: Message; timezone: string
         {fromYou && <> · for {dayName(message.log_date)}</>}
       </p>
       <p className="body">{message.body}</p>
-      {fromYou && message.status && <p className="draft-status">{DRAFT_STATUS[message.status]}</p>}
+      {fromYou && message.status && message.status !== "pending" && (
+        <p className="draft-status">{DRAFT_STATUS[message.status]}</p>
+      )}
+      {children}
     </li>
   );
 }
 
 const DRAFT_STATUS: Record<string, string> = {
-  pending: "A draft is waiting for you to check.",
   confirmed: "Saved.",
   discarded: "Not saved.",
 };

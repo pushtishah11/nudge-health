@@ -3,6 +3,8 @@ import { request, type Schemas } from "./client";
 
 export type Message = Schemas["MessageOut"];
 export type Sent = Schemas["SentOut"];
+export type Draft = Schemas["Draft-Output"];
+export type Confirmed = Schemas["ConfirmedOut"];
 
 // How many come back at a time (the API's default).
 export const PAGE_SIZE = 50;
@@ -18,4 +20,16 @@ export function listMessages(before?: string): Promise<Message[]> {
 // (with its draft, if one was made) and Nudge's reply.
 export function sendMessage(text: string): Promise<Sent> {
   return request("POST", "/messages", { text });
+}
+
+// Saves a pending draft as it was shown. The answer holds the message, now
+// saved, and Nudge's reply ("Saved", or the doctor reply if the safety
+// rules see a red flag).
+export function confirmDraft(id: string): Promise<Confirmed> {
+  return request("POST", `/messages/${id}/confirm`, {});
+}
+
+// Throws a pending draft away. Nothing is saved from it.
+export function discardDraft(id: string): Promise<void> {
+  return request("POST", `/messages/${id}/discard`);
 }

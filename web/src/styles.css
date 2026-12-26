@@ -134,3 +134,24 @@ ol.conversation .who {
 ol.conversation .body {
   white-space: pre-wrap;
 }
+
+section.draft {
+  margin-top: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed #666;
+}
+
+section.draft h2 {
+  margin-top: 0;
+}
+
+h3 {
+  font-size: 0.875rem;
+  margin: 0.75rem 0 0.25rem;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}

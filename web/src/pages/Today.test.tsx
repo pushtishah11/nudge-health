@@ -11,7 +11,9 @@ afterEach(() => {
 });
 
 const USER = { id: "u1", email: "made-up@example.com", name: "Asha", timezone: "Asia/Kolkata", set_up: true };
-const ME = { "GET /auth/me": { status: 200, body: USER } };
+const CATALOG = { core: [{ key: "bloating", label: "Bloating" }], packs: [], meal_tags: [] };
+// Every page load asks who is signed in, then for the catalog and the messages.
+const ME = { "GET /auth/me": { status: 200, body: USER }, "GET /catalog": { status: 200, body: CATALOG } };
 
 let next = 0;
 function message(changes: Partial<Message> = {}): Message {
@@ -50,7 +52,7 @@ test("with no messages, it says what to write about", async () => {
 
 test("the conversation reads oldest first, with who, when and which day", async () => {
   // Newest first from the API. 19:00 UTC is 12:30am in India: it counts for the day before.
-  const late = message({ body: "Bloated after dinner", created_at: "2026-12-21T19:00:00+00:00", log_date: "2026-12-21", status: "pending" });
+  const late = message({ body: "Bloated after dinner", created_at: "2026-12-21T19:00:00+00:00", log_date: "2026-12-21", status: "discarded" });
   const answer = reply("Got it. Anything to fix before I save it?", { created_at: "2026-12-21T19:00:05+00:00" });
   const saved = message({ body: "All fine today", created_at: "2026-12-20T15:00:00+00:00", log_date: "2026-12-20", status: "confirmed" });
   fakeApi({ ...ME, "GET /messages": { status: 200, body: [answer, late, saved] } });
@@ -59,7 +61,7 @@ test("the conversation reads oldest first, with who, when and which day", async 
   await screen.findByText("All fine today");
   expect(items()).toEqual([
     "You · 8:30 pm · for Sun 20 DecAll fine todaySaved.",
-    "You · 12:30 am · for Mon 21 DecBloated after dinnerA draft is waiting for you to check.",
+    "You · 12:30 am · for Mon 21 DecBloated after dinnerNot saved.",
     "Nudge · 12:30 amGot it. Anything to fix before I save it?",
   ]);
 });
@@ -171,6 +173,7 @@ test("when messages can't be read, the saved message shows and the box is free",
   await screen.findByText(/No messages yet/);
   await type("Headache since morning");
   fakeApi({
+    ...ME,
     "GET /messages": { status: 200, body: [saved] },
     "POST /messages": { status: 503, body: { detail: "Drafting isn't available right now. Your message is saved." } },
   });
@@ -188,7 +191,7 @@ test("if sending fails some other way, it says to check before sending again", a
   await screen.findByText(/No messages yet/);
   await type("Gas after chai");
   // The connection dropped after the message was saved: the reload shows it.
-  fakeApi({ "GET /messages": { status: 200, body: [message({ body: "Gas after chai" })] }, "POST /messages": "offline" });
+  fakeApi({ ...ME, "GET /messages": { status: 200, body: [message({ body: "Gas after chai" })] }, "POST /messages": "offline" });
 
   await userEvent.click(sendButton());
 
