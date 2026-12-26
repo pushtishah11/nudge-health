@@ -9,7 +9,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "types": "openapi-typescript openapi.json -o src/api/schema.d.ts",
+    "types:check": "openapi-typescript openapi.json -o src/api/schema.d.ts --check"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -24,6 +26,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",
     "jsdom": "29.1.1",
+    "openapi-typescript": "7.13.0",
     "typescript": "5.9.3",
     "vite": "8.4.6",
     "vitest": "5.1.2"

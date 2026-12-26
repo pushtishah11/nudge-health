@@ -1,0 +1,59 @@
+// Talking to the API: one small function every screen uses.
+//
+// Requests go to /api/..., which Vite forwards to the API locally, so they
+// stay on the dashboard's own site and carry the sign-in cookie. The
+// response types come from schema.d.ts, generated from the API's own schema,
+// so a field renamed in the API breaks the type check here.
+import type { components } from "./schema";
+
+// The API's response and request shapes, e.g. Schemas["UserOut"].
+export type Schemas = components["schemas"];
+
+// Every failure comes out as this, so a screen has one thing to handle.
+export class ApiError extends Error {
+  // status is 0 when the API couldn't be reached at all. detail is the API's
+  // own message when it sent one as text (they're fixed text, never data),
+  // and null otherwise, e.g. for a validation error's list of problems.
+  constructor(
+    readonly status: number,
+    readonly detail: string | null,
+  ) {
+    super(status === 0 ? "Couldn't reach the API" : `The API answered ${status}`);
+    this.name = "ApiError";
+  }
+}
+
+export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+export async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: "same-origin",
+    });
+  } catch {
+    throw new ApiError(0, null);
+  }
+  if (!response.ok) {
+    throw new ApiError(response.status, await detailOf(response));
+  }
+  if (response.status === 204) {
+    return undefined as T;
+  }
+  return (await response.json()) as T;
+}
+
+async function detailOf(response: Response): Promise<string | null> {
+  try {
+    const body: unknown = await response.json();
+    if (typeof body === "object" && body !== null && "detail" in body) {
+      return typeof body.detail === "string" ? body.detail : null;
+    }
+  } catch {
+    // Not JSON: nothing to show.
+  }
+  return null;
+}
