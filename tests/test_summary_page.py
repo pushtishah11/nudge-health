@@ -50,6 +50,13 @@ def test_the_header():
     assert NOT_A_DIAGNOSIS in page
 
 
+def test_a_one_day_summary_says_day():
+    one_day = date(2026, 12, 29)
+    page = render(_summary(start=one_day, end=one_day, days_in_range=1, check_in_days=1))
+
+    assert "<p>Check-ins on 1 of 1 day.</p>" in page
+
+
 def test_symptom_lines():
     page = render(_summary(symptoms=[
         SymptomLine(label="Bloating", days=31, out_of=52, severity=NONE | {"mild": 12, "moderate": 15, "severe": 4}),

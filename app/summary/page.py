@@ -42,7 +42,7 @@ def render(summary: Summary) -> str:
     title = f"Health summary, {_day(summary.start)} to {_day(summary.end)}"
     parts = [
         f"<h1>{escape(title)}</h1>",
-        f"<p>Check-ins on {summary.check_in_days} of {summary.days_in_range} days.</p>",
+        f"<p>Check-ins on {summary.check_in_days} of {_days(summary.days_in_range)}.</p>",
         f'<p class="note">{escape(summary.note)}</p>',
         _symptoms(summary.symptoms),
         _ratings(summary.ratings, summary.sleep),
