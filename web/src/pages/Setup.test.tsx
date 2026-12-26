@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { fakeApi, renderAt } from "../test/helpers";
+import { EMPTY_TODAY, fakeApi, renderAt } from "../test/helpers";
 import { CONSENT_TEXT } from "./Setup";
 
 afterEach(() => {
@@ -25,6 +25,7 @@ const USER = { ...NEW_USER, name: "Asha", set_up: true };
 
 function setUp(onboarding: Parameters<typeof fakeApi>[0][string] = { status: 200, body: USER }) {
   const calls = fakeApi({
+    ...EMPTY_TODAY,
     "GET /auth/me": { status: 200, body: NEW_USER },
     "GET /catalog": { status: 200, body: CATALOG },
     "POST /onboarding": onboarding,
@@ -92,8 +93,8 @@ test("finishing sends exactly what was chosen, then goes home", async () => {
   await userEvent.click(screen.getByLabelText("Bloating"));
   await userEvent.click(finish());
 
-  // The gate sees the person is set up now and takes them home.
-  expect(await screen.findByRole("heading", { name: "Hi, Asha" })).toBeDefined();
+  // The gate sees the person is set up now and takes them to Today.
+  expect(await screen.findByRole("heading", { name: "Today" })).toBeDefined();
   expect(screen.getByTestId("address").textContent).toBe("REPLACE /");
   expect(sent(calls)).toEqual({
     consent: true,
@@ -123,7 +124,7 @@ test("no name is sent as none, and the browser's zone as it is", async () => {
   await agree();
   await userEvent.click(finish());
 
-  await screen.findByRole("heading", { name: "Hi, Asha" });
+  await screen.findByRole("heading", { name: "Today" });
   expect(sent(calls)).toMatchObject({
     name: null,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -136,7 +137,7 @@ test("it can't be sent twice while saving", async () => {
   vi.stubGlobal("fetch", vi.fn((url: string) =>
     url === "/api/onboarding"
       ? new Promise<Response>((resolve) => { answer = resolve; })
-      : Promise.resolve(new Response(JSON.stringify(url === "/api/catalog" ? CATALOG : NEW_USER))),
+      : Promise.resolve(new Response(JSON.stringify(url === "/api/catalog" ? CATALOG : url.startsWith("/api/messages") ? [] : NEW_USER))),
   ));
   renderAt("/setup");
   await screen.findByText("Bloating");
@@ -146,7 +147,7 @@ test("it can't be sent twice while saving", async () => {
 
   expect(finish()).toHaveProperty("disabled", true);
   answer(new Response(JSON.stringify(USER)));
-  expect(await screen.findByRole("heading", { name: "Hi, Asha" })).toBeDefined();
+  expect(await screen.findByRole("heading", { name: "Today" })).toBeDefined();
 });
 
 test("if setup was already done, it asks again and goes home", async () => {
@@ -156,13 +157,15 @@ test("if setup was already done, it asks again and goes home", async () => {
   const calls = fakeApi({
     "POST /onboarding": { status: 409, body: { detail: "Setup is already done" } },
     "GET /auth/me": { status: 200, body: USER },
+    ...EMPTY_TODAY,
   });
 
   await agree();
   await userEvent.click(finish());
 
-  expect(await screen.findByRole("heading", { name: "Hi, Asha" })).toBeDefined();
-  expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(["POST /onboarding", "GET /auth/me"]);
+  expect(await screen.findByRole("heading", { name: "Today" })).toBeDefined();
+  // Then Today loads its conversation.
+  expect(calls.map((c) => `${c.method} ${c.path}`).slice(0, 2)).toEqual(["POST /onboarding", "GET /auth/me"]);
 });
 
 test.each([

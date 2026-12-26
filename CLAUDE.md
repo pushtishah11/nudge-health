@@ -166,7 +166,7 @@ symptoms, trouble swallowing, repeated vomiting.
 - React + TypeScript, built with Vite, in `web/`. Plain CSS, no chart or data
   libraries: charts are drawn as SVG so every mark can be explained.
 - Locally it runs on port 3000 (where sign-in links point) and Vite forwards
-  `/api/...` to the API on 8000, so the browser sees one site: the session
+  `/api/...` to the API on 8001, so the browser sees one site: the session
   cookie works as is and the API needs no CORS.
 - Types come from the API: `python -m app.export_openapi` writes
   `web/openapi.json`, `npm run types` turns it into `src/api/schema.d.ts`. Both
@@ -178,6 +178,17 @@ symptoms, trouble swallowing, repeated vomiting.
   to sign-in, not set up goes to setup (and only setup), set up goes anywhere
   else. Pages read the person with `useSignedIn()` and never redirect on
   their own; setup hands the gate the updated person instead.
+- Today (`/`) is the home page: the in-app chat. A sent message shows at once
+  with "Reading your message…" until the answer comes. Every send outcome has
+  its own fixed text: at the daily limit the words stay in the box; when
+  drafting isn't available the message is kept and the box cleared; after a
+  failure that may or may not have saved it, the conversation is reloaded
+  rather than guessed at.
+- A pending draft is a card in the conversation: what will be saved, the
+  tracked symptoms that will count as not there, and what couldn't be placed.
+  Save, Edit or Discard. Edit can change anything, add what was missed and
+  move the draft to another day, up to the person's own today; the API checks
+  the edited draft again, safety rules included.
 - The same principles as the API: black on white, no colour that reads as
   good or bad, missing shown as missing, counts always shown, no streaks.
 - Tests render the real routes at an address inside StrictMode, against a
@@ -308,13 +319,13 @@ python -m app.packs.sync                          # copy pack definitions into t
 alembic revision --autogenerate -m "message"      # new migration, then read it
 python -m app.users.create --email EMAIL          # local user to sign in with
 python -m app.chat.try_draft "TEXT"               # draft a made-up reply (real, billed call)
-uvicorn app.main:app --reload                     # run the API (docs at /docs)
+uvicorn app.main:app --reload --port 8001         # run the API (docs at /docs)
 pytest                                            # run the tests (needs Postgres running)
 python -m app.export_openapi                      # after an API change: refresh web/openapi.json
 
 cd web
 npm install                                       # once
-npm run dev                                       # the dashboard at localhost:3000 (API on 8000)
+npm run dev                                       # the dashboard at localhost:3000 (API on 8001)
 npm test                                          # its tests
 npm run types                                     # regenerate src/api/schema.d.ts from openapi.json
 ```

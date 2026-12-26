@@ -1,0 +1,277 @@
+import { fireEvent, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, test, vi } from "vitest";
+
+import type { Message } from "../api/messages";
+import { fakeApi, renderAt } from "../test/helpers";
+import { CANT_SAVE_EDITED } from "./DraftCard";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+const USER = { id: "u1", email: "made-up@example.com", name: "Asha", timezone: "Asia/Kolkata", set_up: true };
+const CATALOG = {
+  core: [
+    { key: "bloating", label: "Bloating" },
+    { key: "gas", label: "Gas" },
+  ],
+  packs: [{ key: "pcos", name: "PCOS", symptoms: [{ key: "acne", label: "Acne" }] }],
+  meal_tags: [
+    { value: "dairy", name: "dairy" },
+    { value: "legumes", name: "legumes (like rajma, chana or dal)" },
+  ],
+};
+const pending: Message = {
+  id: "m1",
+  direction: "inbound",
+  body: "Rajma chawal for lunch, bloated after. Energy 3.",
+  log_date: "2026-12-21",
+  created_at: "2026-12-21T10:00:00+00:00",
+  draft: {
+    day: { energy: 3, no_bowel_movement: false },
+    symptoms: [{ symptom_key: "bloating", severity: 2, part_of_day: "afternoon" }],
+    meals: [{ description: "rajma chawal", part_of_day: "afternoon", tags: ["legumes"] }],
+    bowel: [],
+    unclear: ["the thing from yesterday"],
+  },
+  status: "pending",
+  edited: false,
+  red_flag: null,
+  not_mentioned: ["gas"],
+};
+const saved = { ...pending, status: "confirmed", edited: true, not_mentioned: null };
+const reply = { ...pending, id: "r1", direction: "outbound", body: "Saved. Thank you!", draft: null, status: null };
+
+async function editDraft(
+  confirm: Parameters<typeof fakeApi>[0][string] = { status: 200, body: { message: saved, reply } },
+  message: Message = pending,
+) {
+  const calls = fakeApi({
+    "GET /auth/me": { status: 200, body: USER },
+    "GET /catalog": { status: 200, body: CATALOG },
+    "GET /messages": { status: 200, body: [message] },
+    "POST /messages/m1/confirm": confirm,
+  });
+  renderAt("/");
+  await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  return calls;
+}
+const editor = () => within(screen.getByRole("form", { name: "Edit draft" }));
+const entry = (name: string) => within(editor().getByRole("group", { name }));
+const save = () => userEvent.click(editor().getByRole("button", { name: "Save changes" }));
+const sentEdits = (calls: ReturnType<typeof fakeApi>) => calls.find((c) => c.path === "/messages/m1/confirm")?.body;
+
+test("the editor starts with the draft as it was", async () => {
+  await editDraft();
+
+  expect(editor().getByLabelText("Which day is this for?")).toHaveProperty("value", "2026-12-21");
+  expect(editor().getByLabelText("Energy (1 exhausted, 5 full of energy)")).toHaveProperty("value", "3");
+  expect(editor().getByLabelText("Mood (1 very low, 5 great)")).toHaveProperty("value", "");
+  expect(entry("Symptom 1").getByText("Bloating")).toBeDefined();
+  expect(entry("Symptom 1").getByLabelText("How bad")).toHaveProperty("value", "2");
+  expect(entry("Symptom 1").getByLabelText("When")).toHaveProperty("value", "afternoon");
+  expect(entry("Meal 1").getByLabelText("What it was")).toHaveProperty("value", "rajma chawal");
+  expect(entry("Meal 1").getByLabelText("legumes (like rajma, chana or dal)")).toHaveProperty("checked", true);
+  expect(entry("Meal 1").getByLabelText("dairy")).toHaveProperty("checked", false);
+  expect(editor().getByText("the thing from yesterday")).toBeDefined();
+  expect(editor().queryByText(/worked out for/)).toBeNull();
+  expect(editor().getByRole("option", { name: "Acne" })).toBeDefined();
+});
+
+test("choosing 'Not said', or emptying a box, sends nothing for it", async () => {
+  const calls = await editDraft();
+
+  await userEvent.selectOptions(editor().getByLabelText("Energy (1 exhausted, 5 full of energy)"), "");
+  await userEvent.type(editor().getByLabelText("Sleep, in hours"), "7");
+  await userEvent.clear(editor().getByLabelText("Sleep, in hours"));
+  await userEvent.type(editor().getByLabelText("Notes"), "x");
+  await userEvent.clear(editor().getByLabelText("Notes"));
+  await userEvent.selectOptions(entry("Symptom 1").getByLabelText("How bad"), "");
+  await userEvent.selectOptions(entry("Symptom 1").getByLabelText("When"), "");
+  await userEvent.click(entry("Meal 1").getByLabelText("legumes (like rajma, chana or dal)"));
+  await save();
+
+  await screen.findByText("Saved. Thank you!");
+  expect(sentEdits(calls)).toMatchObject({
+    draft: {
+      day: { energy: null, sleep_hours: null, notes: null },
+      symptoms: [{ symptom_key: "bloating", severity: null, part_of_day: null, clock_time: null }],
+      meals: [{ description: "rajma chawal", tags: [] }],
+    },
+  });
+});
+
+test("cancel goes back to the card and sends nothing", async () => {
+  const calls = await editDraft();
+  await userEvent.selectOptions(editor().getByLabelText("Energy (1 exhausted, 5 full of energy)"), "5");
+
+  await userEvent.click(editor().getByRole("button", { name: "Cancel" }));
+
+  expect(screen.getByText("Energy: 3 of 5")).toBeDefined();
+  expect(sentEdits(calls)).toBeUndefined();
+});
+
+test("every kind of change is sent, exactly", async () => {
+  const calls = await editDraft();
+
+  await userEvent.selectOptions(editor().getByLabelText("Energy (1 exhausted, 5 full of energy)"), "4");
+  await userEvent.selectOptions(editor().getByLabelText("Stress (1 none, 5 very high)"), "2");
+  await userEvent.type(editor().getByLabelText("Sleep, in hours"), "6.5");
+  await userEvent.type(editor().getByLabelText("Notes"), "Long day");
+  // Bloating was wrong: remove it. Gas at 8:30 pm instead, and something in my words.
+  await userEvent.click(entry("Symptom 1").getByRole("button", { name: "Remove" }));
+  await userEvent.selectOptions(editor().getByLabelText("Add a symptom"), "gas");
+  expect(editor().getByLabelText("Add a symptom")).toHaveProperty("value", "");
+  await userEvent.selectOptions(entry("Symptom 1").getByLabelText("How bad"), "1");
+  await userEvent.selectOptions(entry("Symptom 1").getByLabelText("When"), "clock");
+  fireEvent.change(entry("Symptom 1").getByLabelText("Time"), { target: { value: "20:30" } });
+  await userEvent.selectOptions(editor().getByLabelText("Add a symptom"), "__own_words__");
+  await userEvent.type(entry("Symptom 2").getByLabelText("In your words"), "itchy eyes");
+  // The meal: better words, and dairy too.
+  await userEvent.clear(entry("Meal 1").getByLabelText("What it was"));
+  await userEvent.type(entry("Meal 1").getByLabelText("What it was"), "rajma chawal with raita");
+  await userEvent.click(entry("Meal 1").getByLabelText("dairy"));
+  // A meal and a bowel movement it missed.
+  await userEvent.click(editor().getByRole("button", { name: "Add a meal" }));
+  await userEvent.type(entry("Meal 2").getByLabelText("What it was"), "chai");
+  await userEvent.click(editor().getByRole("button", { name: "Add a bowel movement" }));
+  await userEvent.selectOptions(entry("Bowel movement 1").getByLabelText("Type"), "4");
+  await userEvent.selectOptions(entry("Bowel movement 1").getByLabelText("When"), "morning");
+  await save();
+
+  expect(await screen.findByText("Saved. Thank you!")).toBeDefined();
+  expect(sentEdits(calls)).toEqual({
+    draft: {
+      day: { energy: 4, stress: 2, sleep_hours: 6.5, notes: "Long day", no_bowel_movement: false },
+      symptoms: [
+        { symptom_key: "gas", severity: 1, part_of_day: null, clock_time: "20:30" },
+        { other_text: "itchy eyes" },
+      ],
+      meals: [
+        { description: "rajma chawal with raita", part_of_day: "afternoon", tags: ["legumes", "dairy"] },
+        { description: "chai" },
+      ],
+      bowel: [{ stool_type: 4, part_of_day: "morning", clock_time: null }],
+      unclear: ["the thing from yesterday"],
+    },
+    log_date: "2026-12-21",
+  });
+});
+
+test("a time is a part of the day or a clock time, never both", async () => {
+  const calls = await editDraft();
+  const when = () => entry("Symptom 1").getByLabelText("When");
+
+  await userEvent.selectOptions(when(), "clock");
+  expect(entry("Symptom 1").getByLabelText("Time")).toHaveProperty("value", "12:00");
+  await userEvent.selectOptions(when(), "evening");
+  expect(entry("Symptom 1").queryByLabelText("Time")).toBeNull();
+  await userEvent.selectOptions(entry("Meal 1").getByLabelText("When"), "clock");
+  await save();
+
+  await screen.findByText("Saved. Thank you!");
+  const draft = (sentEdits(calls) as { draft: { symptoms: object[]; meals: object[] } }).draft;
+  expect(draft.symptoms[0]).toMatchObject({ part_of_day: "evening", clock_time: null });
+  expect(draft.meals[0]).toMatchObject({ part_of_day: null, clock_time: "12:00" });
+});
+
+test("a time the draft already has shows as hours and minutes", async () => {
+  const withTime = { ...pending, draft: { ...pending.draft!, bowel: [{ stool_type: 6, clock_time: "08:15:00" }] } };
+  await editDraft(undefined, withTime);
+
+  expect(entry("Bowel movement 1").getByLabelText("When")).toHaveProperty("value", "clock");
+  expect(entry("Bowel movement 1").getByLabelText("Time")).toHaveProperty("value", "08:15");
+  expect(entry("Bowel movement 1").getByLabelText("Type")).toHaveProperty("value", "6");
+  expect(editor().getByLabelText("No bowel movement that day")).toHaveProperty("disabled", true);
+});
+
+test("'no bowel movement' and bowel movements can't both be said", async () => {
+  await editDraft();
+  const none = () => editor().getByLabelText("No bowel movement that day");
+
+  await userEvent.click(none());
+  expect(none()).toHaveProperty("checked", true);
+  await userEvent.click(editor().getByRole("button", { name: "Add a bowel movement" }));
+
+  expect(none()).toHaveProperty("checked", false);
+  expect(none()).toHaveProperty("disabled", true);
+  expect(editor().getByText("That can't be ticked while bowel movements are listed below.")).toBeDefined();
+  await userEvent.selectOptions(entry("Bowel movement 1").getByLabelText("Type"), "3");
+  await userEvent.click(editor().getByRole("button", { name: "Add a bowel movement" }));
+  await userEvent.click(entry("Bowel movement 2").getByRole("button", { name: "Remove" }));
+  expect(entry("Bowel movement 1").getByLabelText("Type")).toHaveProperty("value", "3");
+  expect(editor().queryByRole("group", { name: "Bowel movement 2" })).toBeNull();
+  await userEvent.click(editor().getByRole("button", { name: "Add a bowel movement" }));
+  await userEvent.selectOptions(entry("Bowel movement 2").getByLabelText("Type"), "5");
+  await userEvent.click(entry("Bowel movement 1").getByRole("button", { name: "Remove" }));
+  expect(entry("Bowel movement 1").getByLabelText("Type")).toHaveProperty("value", "5");
+  await userEvent.click(entry("Bowel movement 1").getByRole("button", { name: "Remove" }));
+  expect(none()).toHaveProperty("disabled", false);
+});
+
+test("it can move to another day, but not one that hasn't happened", async () => {
+  // Evening of the 21st in UTC is already the 22nd in Kolkata.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-21T20:00:00Z"));
+  const calls = await editDraft();
+  const day = editor().getByLabelText("Which day is this for?");
+
+  expect(day.getAttribute("max")).toBe("2026-12-22");
+  fireEvent.change(day, { target: { value: "2026-12-20" } });
+  expect(
+    editor().getByText(
+      "The symptoms that will count as not there were worked out for Mon 21 Dec. If you tracked different symptoms on Sun 20 Dec, that may be a little different.",
+    ),
+  ).toBeDefined();
+  await save();
+
+  await screen.findByText("Saved. Thank you!");
+  expect(sentEdits(calls)).toMatchObject({ log_date: "2026-12-20" });
+});
+
+test("a meal, symptom or time left blank isn't sent", async () => {
+  const calls = await editDraft();
+
+  await userEvent.click(editor().getByRole("button", { name: "Add a meal" }));
+  await save();
+  expect(sentEdits(calls)).toBeUndefined();
+
+  await userEvent.type(entry("Meal 2").getByLabelText("What it was"), "chai");
+  await userEvent.selectOptions(editor().getByLabelText("Add a symptom"), "__own_words__");
+  await save();
+  expect(sentEdits(calls)).toBeUndefined();
+
+  await userEvent.type(entry("Symptom 2").getByLabelText("In your words"), "itchy eyes");
+  await userEvent.selectOptions(entry("Symptom 1").getByLabelText("When"), "clock");
+  fireEvent.change(entry("Symptom 1").getByLabelText("Time"), { target: { value: "" } });
+  await save();
+  expect(sentEdits(calls)).toBeUndefined();
+  expect(entry("Symptom 1").getByLabelText("Time")).toBeDefined();
+});
+
+test("the buttons can't be pressed again while saving", async () => {
+  await editDraft();
+  let answer: (response: Response) => void = () => {};
+  vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => { answer = resolve; })));
+
+  await save();
+
+  expect(editor().getByRole("button", { name: "Save changes" })).toHaveProperty("disabled", true);
+  expect(editor().getByRole("button", { name: "Cancel" })).toHaveProperty("disabled", true);
+  answer(new Response(JSON.stringify({ message: saved, reply })));
+  expect(await screen.findByText("Saved. Thank you!")).toBeDefined();
+});
+
+test("if the edits can't be saved, it says so and the editor stays", async () => {
+  await editDraft({ status: 422, body: { detail: "Unknown symptoms: made_up" } });
+
+  await save();
+
+  expect(await screen.findByRole("alert")).toHaveProperty("textContent", CANT_SAVE_EDITED);
+  expect(editor().getByRole("button", { name: "Save changes" })).toHaveProperty("disabled", false);
+
+  await userEvent.click(editor().getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByRole("alert")).toBeNull();
+});

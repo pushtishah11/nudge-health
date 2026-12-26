@@ -10,6 +10,13 @@ import { AppRoutes } from "../App";
 export type Call = { method: string; path: string; body: unknown };
 type Answer = { status: number; body?: unknown } | "offline";
 
+// What the home page (Today) asks for when it opens, for tests that land
+// there without being about it: an empty conversation.
+export const EMPTY_TODAY: Record<string, Answer> = {
+  "GET /messages": { status: 200, body: [] },
+  "GET /catalog": { status: 200, body: { core: [], packs: [], meal_tags: [] } },
+};
+
 export function fakeApi(answers: Record<string, Answer>) {
   const calls: Call[] = [];
   vi.stubGlobal(

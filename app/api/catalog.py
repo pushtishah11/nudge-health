@@ -1,11 +1,12 @@
-"""The symptom catalog: core symptoms and each pack with its symptoms.
+"""The catalog: core symptoms, each pack with its symptoms, and meal tags.
 
 The setup screen uses this to show pre-ticked lists. It's the same for
 everyone and holds no personal data, so it needs no sign-in.
 
 It reads the database (filled by `python -m app.packs.sync`) rather than the
 definition files, because onboarding checks keys against the database: what
-this lists is exactly what can be chosen.
+this lists is exactly what can be chosen. Meal tags come from the code: they
+aren't stored as a table, only as values in meals.tags.
 """
 
 from fastapi import APIRouter
@@ -14,6 +15,7 @@ from sqlalchemy import select
 
 from app.api.deps import SessionDep
 from app.models import Pack, Symptom
+from app.packs import MEAL_TAG_NAMES
 
 router = APIRouter(tags=["catalog"])
 
@@ -29,9 +31,15 @@ class PackOut(BaseModel):
     symptoms: list[SymptomOut]
 
 
+class MealTagOut(BaseModel):
+    value: str  # what is stored, e.g. "legumes"
+    name: str  # what is shown, e.g. "legumes (like rajma, chana or dal)"
+
+
 class CatalogOut(BaseModel):
     core: list[SymptomOut]
     packs: list[PackOut]
+    meal_tags: list[MealTagOut]
 
 
 @router.get("/catalog", response_model=CatalogOut)
@@ -50,4 +58,6 @@ def read_catalog(session: SessionDep) -> CatalogOut:
         packs=[
             PackOut(key=p.key, name=p.name, symptoms=symptoms_in(p.id)) for p in packs
         ],
+        # In the order they're defined, which groups similar ones together.
+        meal_tags=[MealTagOut(value=tag, name=name) for tag, name in MEAL_TAG_NAMES.items()],
     )

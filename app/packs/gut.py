@@ -44,3 +44,17 @@ class MealTag(StrEnum):
     ALCOHOL = "alcohol"
     LEGUMES = "legumes"  # rajma, chana, dal
     ONION_GARLIC = "onion_garlic"
+
+
+# How each tag reads, in a sentence or beside a checkbox. Plain descriptions,
+# never judgements. Unlike the values, these can be reworded.
+MEAL_TAG_NAMES = {
+    MealTag.DAIRY: "dairy",
+    MealTag.WHEAT: "wheat",
+    MealTag.SPICY: "spicy food",
+    MealTag.FRIED: "fried food",
+    MealTag.CAFFEINE: "caffeine",
+    MealTag.ALCOHOL: "alcohol",
+    MealTag.LEGUMES: "legumes (like rajma, chana or dal)",
+    MealTag.ONION_GARLIC: "onion or garlic",
+}

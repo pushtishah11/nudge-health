@@ -2,7 +2,7 @@ import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { fakeApi, renderAt } from "../test/helpers";
+import { EMPTY_TODAY, fakeApi, renderAt } from "../test/helpers";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -28,11 +28,12 @@ test("a link's token is sent once and the address leaves the history", async () 
   const calls = fakeApi({
     "POST /auth/verify": { status: 200, body: USER },
     "GET /auth/me": { status: 200, body: USER },
+    ...EMPTY_TODAY,
   });
 
   renderAt("/sign-in#token=made-up-token");
 
-  expect(await screen.findByRole("heading", { name: "Hi" })).toBeDefined();
+  expect(await screen.findByRole("heading", { name: "Today" })).toBeDefined();
   expect(screen.getByTestId("address").textContent).toBe("REPLACE /");
   // Once, though StrictMode runs the effect twice.
   expect(calls.filter((c) => c.path === "/auth/verify")).toEqual([

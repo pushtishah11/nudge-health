@@ -1530,12 +1530,20 @@
             },
             "type": "array",
             "title": "Packs"
+          },
+          "meal_tags": {
+            "items": {
+              "$ref": "#/components/schemas/MealTagOut"
+            },
+            "type": "array",
+            "title": "Meal Tags"
           }
         },
         "type": "object",
         "required": [
           "core",
-          "packs"
+          "packs",
+          "meal_tags"
         ],
         "title": "CatalogOut"
       },
@@ -2241,6 +2249,24 @@
         ],
         "title": "MealTag",
         "description": "Labels for what was in a meal, so insights can count things like\n\"bloating on 8 of 11 days with dairy\". They describe a meal and never\njudge it: no tag means healthy or unhealthy. Stored in meals.tags, so a\nvalue must never change once released; add new tags instead."
+      },
+      "MealTagOut": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "name"
+        ],
+        "title": "MealTagOut"
       },
       "MessageIn": {
         "properties": {

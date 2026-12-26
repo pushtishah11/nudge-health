@@ -442,6 +442,8 @@ export interface components {
             core: components["schemas"]["SymptomOut"][];
             /** Packs */
             packs: components["schemas"]["PackOut"][];
+            /** Meal Tags */
+            meal_tags: components["schemas"]["MealTagOut"][];
         };
         /** ConfirmIn */
         ConfirmIn: {
@@ -648,6 +650,13 @@ export interface components {
          * @enum {string}
          */
         MealTag: "dairy" | "wheat" | "spicy" | "fried" | "caffeine" | "alcohol" | "legumes" | "onion_garlic";
+        /** MealTagOut */
+        MealTagOut: {
+            /** Value */
+            value: string;
+            /** Name */
+            name: string;
+        };
         /** MessageIn */
         MessageIn: {
             /** Text */
