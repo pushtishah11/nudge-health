@@ -18,10 +18,20 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.insights.days import Day
-from app.models import BowelEntry, DailyLog, Symptom, SymptomEntry
+from app.models import BowelEntry, DailyLog, DoctorQuestion, Message, Symptom, SymptomEntry
 from app.packs import SYMPTOM_LABELS
 
 SEVERITY_NAMES = {1: "mild", 2: "moderate", 3: "severe", None: "not said"}
+# What each red-flag rule (app/safety/red_flags.py) is called on the page. It
+# names what was mentioned, never what it might mean.
+RED_FLAG_NAMES = {
+    "blood_in_stool": "blood in stool",
+    "severe_pain": "severe or worsening pain",
+    "weight_loss": "weight loss",
+    "fever_with_gut": "fever with gut symptoms",
+    "trouble_swallowing": "trouble swallowing",
+    "repeated_vomiting": "repeated vomiting",
+}
 RATINGS = ("energy", "mood", "stress")
 # Marks free text apart from catalog keys, so typing "bloating" doesn't merge
 # into the catalog symptom.
@@ -62,6 +72,17 @@ class BowelSection(BaseModel):
     type_not_said: int
     # Days the user said there was no bowel movement.
     no_movement_days: int
+
+
+class RedFlagLine(BaseModel):
+    log_date: date
+    kind: str  # the rule's key, e.g. "blood_in_stool"
+    name: str  # what the page shows, e.g. "blood in stool"
+
+
+class QuestionLine(BaseModel):
+    id: uuid.UUID
+    text: str
 
 
 def symptoms(session: Session, user_id: uuid.UUID, days: list[Day]) -> list[SymptomLine]:
@@ -125,6 +146,37 @@ def bowel(session: Session, user_id: uuid.UUID, days: list[Day]) -> BowelSection
         type_not_said=types[None],
         no_movement_days=sum(log.no_bowel_movement for log in logs),
     )
+
+
+def red_flags(session: Session, user_id: uuid.UUID, start: date, end: date) -> list[RedFlagLine]:
+    """Every red-flagged message about a day in the range, oldest first: its
+    day and kind only. The message text stays out, to keep the page short and
+    hold no surprises. Not limited to check-in days, since a red-flagged
+    message never becomes one."""
+    rows = session.execute(
+        select(Message.log_date, Message.red_flag)
+        .where(
+            Message.user_id == user_id,
+            Message.red_flag.is_not(None),
+            Message.log_date.between(start, end),
+        )
+        .order_by(Message.log_date, Message.created_at)
+    )
+    return [
+        RedFlagLine(log_date=log_date, kind=kind, name=RED_FLAG_NAMES.get(kind, kind))
+        for log_date, kind in rows
+    ]
+
+
+def open_questions(session: Session, user_id: uuid.UUID) -> list[QuestionLine]:
+    """Questions for the doctor not yet marked as asked, oldest first. Not
+    limited to the range: an open question is open whenever it was written."""
+    rows = session.scalars(
+        select(DoctorQuestion)
+        .where(DoctorQuestion.user_id == user_id, DoctorQuestion.done_at.is_(None))
+        .order_by(DoctorQuestion.created_at, DoctorQuestion.id)
+    )
+    return [QuestionLine(id=row.id, text=row.text) for row in rows]
 
 
 def _worst_severity(

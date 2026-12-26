@@ -1,16 +1,20 @@
 """The doctor summary's symptom, rating and bowel sections, on one made-up
 week in a rolled-back transaction. Each day below checks a rule."""
 
-from datetime import UTC, date, datetime
+import uuid
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from typing import get_args
 
 import pytest
 from sqlalchemy import select
 
+from app.chat.prompt import RedFlagKey
 from app.insights.days import check_in_days
-from app.models import BowelEntry, DailyLog, Symptom, SymptomEntry, User
+from app.models import BowelEntry, DailyLog, DoctorQuestion, Message, Symptom, SymptomEntry, User
 from app.packs.sync import sync
-from app.summary.sections import bowel, ratings, symptoms
+from app.safety.red_flags import RULES
+from app.summary.sections import RED_FLAG_NAMES, bowel, open_questions, ratings, red_flags, symptoms
 from app.tracking import start_tracking, stop_tracking
 
 DEC = {n: date(2026, 12, n) for n in range(1, 8)}
@@ -133,6 +137,46 @@ def test_no_check_ins_gives_empty_sections(session, user):
     assert bowel(session, user.id, []).entries == 0
 
 
+def test_red_flags_are_day_and_kind(session, user):
+    other = _new_user(session)
+    _message(session, user, DEC[6], "repeated_vomiting")
+    _message(session, user, DEC[2], "blood_in_stool")
+    # Outside the range, not flagged, and someone else's: none of them shown.
+    _message(session, user, DEC[1] - timedelta(days=1), "weight_loss")
+    _message(session, user, DEC[7] + timedelta(days=1), "weight_loss")
+    _message(session, user, DEC[3], None)
+    _message(session, other, DEC[3], "severe_pain")
+    session.flush()
+
+    lines = red_flags(session, user.id, DEC[1], DEC[7])
+
+    # Oldest first. No check-ins are needed: a flagged message never is one.
+    assert [(l.log_date, l.kind, l.name) for l in lines] == [
+        (DEC[2], "blood_in_stool", "blood in stool"),
+        (DEC[6], "repeated_vomiting", "repeated vomiting"),
+    ]
+
+
+def test_every_red_flag_has_a_name():
+    keys = {rule.key for rule in RULES}
+    assert keys == set(get_args(RedFlagKey)) == set(RED_FLAG_NAMES)
+
+
+def test_open_questions_oldest_first(session, user):
+    other = _new_user(session)
+    # Ids are in the opposite order to the dates, so only the dates can sort them.
+    _question(session, user, "Should I get a stool test?", written=DEC[5], id=1)
+    _question(session, user, "Could bloating and dairy be related?", written=DEC[2], id=2)
+    _question(session, user, "Already asked this one.", written=DEC[1], done=DEC[3])
+    _question(session, other, "Someone else's question.", written=DEC[1])
+    session.flush()
+
+    assert [q.text for q in open_questions(session, user.id)] == [
+        "Could bloating and dairy be related?",
+        "Should I get a stool test?",
+    ]
+
+
 def _new_user(session) -> User:
     user = User(channel="in_app", timezone="Asia/Kolkata", consent_at=datetime.now(UTC))
     session.add(user)
@@ -152,3 +196,19 @@ def _symptom(session, user, day, key=None, *, text=None, severity=None):
 
 def _bowel(session, user, day, stool_type):
     session.add(BowelEntry(user_id=user.id, log_date=day, stool_type=stool_type, source="dashboard"))
+
+
+def _message(session, user, day, red_flag):
+    session.add(Message(
+        user_id=user.id, direction="inbound", channel="in_app", body="made-up reply",
+        log_date=day, red_flag=red_flag, red_flag_by="rules" if red_flag else None,
+    ))
+
+
+def _question(session, user, text, *, written, done=None, id=None):
+    def at(day):
+        return datetime(day.year, day.month, day.day, 12, tzinfo=UTC) if day else None
+    session.add(DoctorQuestion(
+        id=uuid.UUID(int=id) if id else uuid.uuid4(),
+        user_id=user.id, text=text, created_at=at(written), done_at=at(done),
+    ))
