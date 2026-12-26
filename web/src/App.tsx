@@ -1,6 +1,7 @@
 // The dashboard's pages, by address. Sign-in links open /sign-in#token=...
 import { BrowserRouter, Route, Routes } from "react-router";
 
+import { Doctor } from "./pages/Doctor";
 import { NotFound } from "./pages/NotFound";
 import { Setup } from "./pages/Setup";
 import { SignIn } from "./pages/SignIn";
@@ -27,6 +28,7 @@ export function AppRoutes() {
         <Route path="/setup" element={<Setup />} />
         {/* Today is home: telling Nudge about the day is what people come for. */}
         <Route path="/" element={<Today />} />
+        <Route path="/doctor" element={<Doctor />} />
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>
