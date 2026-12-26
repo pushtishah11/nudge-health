@@ -13,9 +13,10 @@ import anthropic
 import httpx2
 import pytest
 from anthropic.types.beta import BetaMessage
+from pydantic import SecretStr
 
 from app.chat import parse
-from app.chat.parse import DraftingFailed, make_draft
+from app.chat.parse import DrafterNotConfigured, DraftingFailed, make_draft
 from app.chat.prompt import SYSTEM_PROMPT, user_turn
 
 DAY = date(2026, 12, 8)
@@ -179,3 +180,31 @@ def test_health_data_is_never_logged(caplog):
             assert secret not in str(error)
     assert caplog.records  # something was logged...
     assert secret not in caplog.text  # ...but never the message or the draft
+
+
+@pytest.fixture
+def no_sign_in(monkeypatch, tmp_path):
+    """A machine with no key and no `ant auth login` profile, whatever this one has."""
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_PROFILE", "ANTHROPIC_CONFIG_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(parse.settings, "anthropic_api_key", None)
+    parse._default_client.cache_clear()
+    yield
+    parse._default_client.cache_clear()
+
+
+def test_no_credentials_is_a_setup_error_before_any_request(no_sign_in):
+    with pytest.raises(DrafterNotConfigured):
+        make_draft(TEXT, DAY, set())
+
+
+def test_a_missing_profile_is_a_setup_error(no_sign_in, monkeypatch, tmp_path):
+    monkeypatch.setenv("ANTHROPIC_CONFIG_DIR", str(tmp_path / "nowhere"))
+    with pytest.raises(DrafterNotConfigured):
+        make_draft(TEXT, DAY, set())
+
+
+def test_the_key_from_settings_is_used(no_sign_in, monkeypatch):
+    monkeypatch.setattr(parse.settings, "anthropic_api_key", SecretStr("sk-made-up"))
+    assert parse._default_client().api_key == "sk-made-up"

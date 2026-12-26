@@ -3,7 +3,10 @@
 make_draft() sends the reply and returns an LlmReply: a checked Draft, plus a
 red flag if the model saw one. Anything else (an API error, a refusal, a
 reply cut short, a draft that fails our checks) raises DraftingFailed, and
-the caller asks the person to say it another way. Nothing is saved here.
+the caller asks the person to say it another way. If no API key or sign-in
+is set up at all, it raises DrafterNotConfigured instead: that is a setup
+problem to fix, not something the person can fix by rephrasing. Nothing is
+saved here.
 
 This is a backup to the safety rules, not a replacement: the caller runs
 app/safety/red_flags.py on the raw text first, and confirm.py checks the
@@ -58,6 +61,10 @@ class DraftingFailed(Exception):
     """No usable draft came back. The message says why, without any health data."""
 
 
+class DrafterNotConfigured(Exception):
+    """No Claude API key or `ant auth login` sign-in was found."""
+
+
 def make_draft(
     text: str,
     log_date: date,
@@ -104,10 +111,19 @@ def make_draft(
 @cache
 def _default_client() -> anthropic.Anthropic:
     # With no key set, the SDK uses an `ant auth login` sign-in instead.
+    # A failure isn't cached, so signing in works without a restart.
     key = settings.anthropic_api_key
-    return anthropic.Anthropic(
-        api_key=key.get_secret_value() if key else None, timeout=TIMEOUT_SECONDS
-    )
+    try:
+        client = anthropic.Anthropic(
+            api_key=key.get_secret_value() if key else None, timeout=TIMEOUT_SECONDS
+        )
+    except anthropic.CredentialsError as error:  # e.g. a sign-in profile that's missing
+        raise DrafterNotConfigured(str(error)) from None
+    # Without this check, the SDK only notices at the first request, and with
+    # a TypeError rather than one of its API errors.
+    if client.api_key is None and client.auth_token is None and client.credentials is None:
+        raise DrafterNotConfigured("no Claude API key or `ant auth login` sign-in found")
+    return client
 
 
 def _final_text(response: BetaMessage) -> str:
