@@ -77,6 +77,16 @@ def test_a_confirmed_draft_saves_the_day_and_every_entry(session, user):
     assert (message.status, message.edited) == ("confirmed", False)
 
 
+def test_leaving_out_the_draft_saves_the_stored_one(session, user):
+    message = _reply(session, user, FULL)
+
+    assert confirm_draft(session, user, message.id, now=NOW) is None
+
+    assert _day(session, user, DEC_1).energy == 3
+    assert len(_all(session, SymptomEntry, user)) == 2
+    assert (message.status, message.edited) == ("confirmed", False)
+
+
 def test_times_are_stored_only_as_precisely_as_they_were_given(session, user):
     message = _reply(session, user, FULL)
 
