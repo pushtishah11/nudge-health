@@ -1,0 +1,126 @@
+"""Check-in days as facts for insights, from made-up data in a rolled-back
+transaction. Each day below tests one of the missing-data rules."""
+
+from datetime import UTC, date, datetime
+
+import pytest
+from sqlalchemy import select
+
+from app.insights.days import check_in_days
+from app.models import DailyLog, Meal, Symptom, SymptomEntry, User
+from app.packs.sync import sync
+from app.tracking import start_tracking, stop_tracking
+
+DEC = {n: date(2026, 12, n) for n in range(1, 8)}
+
+
+@pytest.fixture
+def user(session):
+    sync(session)
+    return _new_user(session)
+
+
+@pytest.fixture
+def week(session, user):
+    """Bloating tracked throughout; gas tracked Dec 1-3 (stopped on Dec 4)."""
+    start_tracking(session, user.id, ["bloating", "gas"], on=DEC[1])
+    stop_tracking(session, user.id, ["gas"], on=DEC[4])
+
+    # Dec 1: bloating, and a meal with dairy and wheat.
+    _check_in(session, user, DEC[1])
+    _symptom(session, user, DEC[1], "bloating")
+    _meal(session, user, DEC[1], ["dairy", "wheat"])
+    # Dec 2: nothing logged, and a meal with no tags.
+    _check_in(session, user, DEC[2])
+    _meal(session, user, DEC[2], [])
+    # Dec 3: a day row without a check-in (e.g. from a watch), with bloating.
+    session.add(DailyLog(user_id=user.id, log_date=DEC[3], sleep_hours=7))
+    _symptom(session, user, DEC[3], "bloating")
+    # Dec 4: bloating logged, but no day row at all.
+    _symptom(session, user, DEC[4], "bloating")
+    # Dec 5: gas logged after its tracking stopped, free text, and no meals.
+    _check_in(session, user, DEC[5])
+    _symptom(session, user, DEC[5], "gas")
+    session.add(SymptomEntry(user_id=user.id, log_date=DEC[5], other_text="itchy eyes", source="dashboard"))
+    # Dec 6: a check-in after the range asked for.
+    _check_in(session, user, DEC[6])
+    session.flush()
+
+
+def test_only_checked_in_days_in_the_range(session, user, week):
+    days = check_in_days(session, user.id, DEC[1], DEC[5])
+
+    assert [d.log_date for d in days] == [DEC[1], DEC[2], DEC[5]]
+
+
+def test_a_tracked_symptom_is_present_or_absent(session, user, week):
+    dec_1, dec_2, _ = check_in_days(session, user.id, DEC[1], DEC[5])
+
+    assert dec_1.had_symptom("bloating") is True
+    # Tracked and checked in but not logged: not present.
+    assert dec_2.had_symptom("bloating") is False
+    assert dec_2.had_symptom("gas") is False
+
+
+def test_an_untracked_symptom_is_unknown_even_if_logged(session, user, week):
+    *_, dec_5 = check_in_days(session, user.id, DEC[1], DEC[5])
+
+    assert dec_5.had_symptom("gas") is None  # logged, but tracking had stopped
+    assert dec_5.had_symptom("headache") is None  # never tracked
+
+
+def test_free_text_symptoms_are_left_out(session, user, week):
+    *_, dec_5 = check_in_days(session, user.id, DEC[1], DEC[5])
+
+    assert dec_5.logged == {"gas"}
+
+
+def test_a_meal_tag_is_only_known_on_days_with_meals(session, user, week):
+    dec_1, dec_2, dec_5 = check_in_days(session, user.id, DEC[1], DEC[5])
+
+    assert (dec_1.had_tag("dairy"), dec_1.had_tag("spicy")) == (True, False)
+    # Meals were logged, none with dairy: no dairy.
+    assert dec_2.had_tag("dairy") is False
+    # No meals logged: we don't know.
+    assert dec_5.had_tag("dairy") is None
+
+
+def test_another_users_data_is_not_included(session, user, week):
+    other = _new_user(session)
+    start_tracking(session, other.id, ["headache"], on=DEC[1])
+    _symptom(session, other, DEC[2], "headache")
+    _meal(session, other, DEC[2], ["spicy"])
+    _check_in(session, other, DEC[3])
+    session.flush()
+
+    days = check_in_days(session, user.id, DEC[1], DEC[5])
+
+    assert [d.log_date for d in days] == [DEC[1], DEC[2], DEC[5]]
+    dec_2 = days[1]
+    assert (dec_2.tracked, dec_2.logged, dec_2.meal_tags) == ({"bloating", "gas"}, set(), set())
+
+
+def test_no_check_ins_means_no_days(session, user):
+    assert check_in_days(session, user.id, DEC[1], DEC[7]) == []
+
+
+def _new_user(session) -> User:
+    user = User(channel="in_app", timezone="Asia/Kolkata", consent_at=datetime.now(UTC))
+    session.add(user)
+    session.flush()
+    return user
+
+
+def _check_in(session, user, day):
+    session.add(DailyLog(
+        user_id=user.id, log_date=day, checked_in_at=datetime.now(UTC), source="dashboard"
+    ))
+
+
+def _symptom(session, user, day, key):
+    symptom_id = session.scalar(select(Symptom.id).where(Symptom.key == key))
+    session.add(SymptomEntry(user_id=user.id, log_date=day, symptom_id=symptom_id, source="dashboard"))
+
+
+def _meal(session, user, day, tags):
+    session.add(Meal(user_id=user.id, log_date=day, description="made-up meal", tags=tags, source="dashboard"))
