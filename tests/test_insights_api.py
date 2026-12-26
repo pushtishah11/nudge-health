@@ -11,7 +11,7 @@ from sqlalchemy import select
 from app.api.deps import get_session
 from app.dates import local_today
 from app.main import app
-from app.models import DailyLog, Insight, Meal, Symptom, SymptomEntry, User
+from app.models import DailyLog, DoctorQuestion, Insight, Meal, Symptom, SymptomEntry, User
 from app.packs.sync import sync
 from app.tracking import start_tracking
 
@@ -82,12 +82,62 @@ def test_each_user_sees_only_their_own(client, auth_headers, session, user, othe
     assert owner == user.id
 
 
-def test_an_unknown_insight_is_not_found(client, auth_headers, user):
-    assert client.post(f"/insights/{uuid.uuid4()}/dismiss", headers=auth_headers(user)).status_code == 404
+@pytest.mark.parametrize("action", ["dismiss", "question"])
+def test_an_unknown_insight_is_not_found(client, auth_headers, user, action):
+    assert client.post(f"/insights/{uuid.uuid4()}/{action}", headers=auth_headers(user)).status_code == 404
+
+
+def test_an_insight_becomes_a_question(client, auth_headers, session, user):
+    headers = auth_headers(user)
+    [insight] = client.get("/insights", headers=headers).json()
+    # A question the person wrote isn't the insight's, so the insight is still added.
+    written = client.post("/doctor-questions", json={"text": "Should I get a stool test?"}, headers=headers).json()
+
+    made = client.post(f"/insights/{insight['id']}/question", headers=headers)
+
+    assert made.status_code == 201
+    question = made.json()
+    assert question["text"] == (
+        "Bloating on 5 of the 5 days I logged dairy, and on 0 of the 5 days without it. "
+        "Could they be related?"
+    )
+    assert question["insight_id"] == insight["id"]
+    assert {q["id"] for q in client.get("/doctor-questions", headers=headers).json()} == {
+        written["id"], question["id"],
+    }
+
+
+def test_an_insight_already_on_the_list_isnt_added_twice(client, auth_headers, session, user):
+    headers = auth_headers(user)
+    [insight] = client.get("/insights", headers=headers).json()
+    first = client.post(f"/insights/{insight['id']}/question", headers=headers).json()
+
+    again = client.post(f"/insights/{insight['id']}/question", headers=headers)
+
+    assert again.status_code == 200
+    assert again.json() == first
+    # Once it has been asked, it can be added again for the next visit.
+    client.post(f"/doctor-questions/{first['id']}/done", headers=headers)
+    assert client.post(f"/insights/{insight['id']}/question", headers=headers).status_code == 201
+    assert len(_questions(session, user)) == 2
+
+
+def test_another_users_insight_cant_become_a_question(client, auth_headers, session, user, other_user):
+    [theirs] = client.get("/insights", headers=auth_headers(other_user)).json()
+
+    response = client.post(f"/insights/{theirs['id']}/question", headers=auth_headers(user))
+
+    assert response.status_code == 404
+    assert _questions(session, user) == _questions(session, other_user) == []
 
 
 @pytest.mark.parametrize(
-    ("method", "path"), [("get", "/insights"), ("post", f"/insights/{uuid.uuid4()}/dismiss")]
+    ("method", "path"),
+    [
+        ("get", "/insights"),
+        ("post", f"/insights/{uuid.uuid4()}/dismiss"),
+        ("post", f"/insights/{uuid.uuid4()}/question"),
+    ],
 )
 def test_insights_need_a_signed_in_set_up_user(client, auth_headers, session, method, path):
     assert client.request(method, path).status_code == 401
@@ -121,3 +171,7 @@ def _user_with_dairy_pattern(session) -> User:
             session.add(SymptomEntry(user_id=user.id, log_date=day, symptom_id=bloating, source="dashboard"))
     session.flush()
     return user
+
+
+def _questions(session, user) -> list[DoctorQuestion]:
+    return list(session.scalars(select(DoctorQuestion).where(DoctorQuestion.user_id == user.id)))

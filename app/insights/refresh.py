@@ -29,6 +29,8 @@ WINDOW_DAYS = 90
 
 # Every insight type: (check-in days, window) -> findings. Add new ones here.
 INSIGHTS = (meal_tags.find,)
+# Every insight type's question for the doctor: (subject, counts) -> text.
+QUESTIONS = {meal_tags.TYPE: meal_tags.question}
 
 
 def refresh(session: Session, user: User, *, today: date | None = None) -> list[Insight]:

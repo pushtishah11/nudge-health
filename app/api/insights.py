@@ -1,8 +1,9 @@
 """Insights: possible patterns in the user's check-ins, and dismissing them.
 
 Reading recounts them first (app/insights/refresh.py), so the numbers are
-always current. Every query filters by the signed-in user, and another
-user's insight is answered with 404, never 403.
+always current. An insight can also become a question for the doctor.
+Every query filters by the signed-in user, and another user's insight is
+answered with 404, never 403.
 """
 
 import uuid
@@ -14,8 +15,9 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, SessionDep
-from app.insights.refresh import refresh
-from app.models import Insight
+from app.api.doctor_questions import QuestionOut
+from app.insights.refresh import QUESTIONS, refresh
+from app.models import DoctorQuestion, Insight, User
 
 router = APIRouter(prefix="/insights", tags=["insights"])
 
@@ -44,13 +46,49 @@ def list_insights(user: CurrentUser, session: SessionDep) -> list[Insight]:
 def dismiss(insight_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> Response:
     """Stop showing an insight. It stays dismissed even if the pattern comes
     back later. Dismissing one again changes nothing."""
+    insight = _find(session, user, insight_id)
+    if insight.dismissed_at is None:
+        insight.dismissed_at = datetime.now(UTC)
+        session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{insight_id}/question",
+    response_model=QuestionOut,
+    status_code=status.HTTP_201_CREATED,
+    responses={200: {"model": QuestionOut, "description": "Already on the list"}},
+)
+def make_question(
+    insight_id: uuid.UUID, response: Response, user: CurrentUser, session: SessionDep
+) -> DoctorQuestion:
+    """Add the insight to the doctor questions, worded as a question in the
+    person's own voice, with the counts they saw. If it is already there and
+    not yet asked, that question is returned (200) instead of a second one."""
+    insight = _find(session, user, insight_id)
+    existing = session.scalar(
+        select(DoctorQuestion).where(
+            DoctorQuestion.user_id == user.id,
+            DoctorQuestion.insight_id == insight.id,
+            DoctorQuestion.done_at.is_(None),
+        )
+    )
+    if existing is not None:
+        response.status_code = status.HTTP_200_OK
+        return existing
+
+    text = QUESTIONS[insight.type](insight.subject, insight.counts)
+    question = DoctorQuestion(user_id=user.id, text=text, insight_id=insight.id)
+    session.add(question)
+    session.commit()
+    return question
+
+
+def _find(session, user: User, insight_id: uuid.UUID) -> Insight:
     # Filtering by user_id is what keeps one user's insights from another.
     insight = session.scalar(
         select(Insight).where(Insight.id == insight_id, Insight.user_id == user.id)
     )
     if insight is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such insight")
-    if insight.dismissed_at is None:
-        insight.dismissed_at = datetime.now(UTC)
-        session.commit()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return insight

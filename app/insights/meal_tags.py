@@ -98,3 +98,15 @@ def _finding(key: str, tag: MealTag, counts: dict[str, int], window_days: int) -
         counts={**counts, "window_days": window_days},
         strength=_difference(counts),
     )
+
+
+def question(subject: str, counts: dict[str, int]) -> str:
+    """The insight turned into a question for the doctor, in the person's own
+    voice. It asks, never concludes; the person can edit it."""
+    key, tag = subject.split("+")
+    return (
+        f"{SYMPTOM_LABELS.get(key, key)} on {counts['symptom_with']} of the "
+        f"{counts['days_with']} days I logged {TAG_NAMES[MealTag(tag)]}, and on "
+        f"{counts['symptom_without']} of the {counts['days_without']} days without it. "
+        f"Could they be related?"
+    )
