@@ -233,8 +233,9 @@ def test_a_report_is_deleted_with_its_results(client, auth_headers, session, use
     assert client.delete(f"/lab-reports/{added['id']}", headers=headers).status_code == 404
 
 
-def test_a_report_not_yet_confirmed_is_not_shown_or_changed(client, auth_headers, session, user):
-    # What a PDF upload will be before the person checks it.
+def test_a_report_not_yet_confirmed_is_not_shown_or_edited(client, auth_headers, session, user):
+    # A PDF upload before the person checks it. Deleting it is discarding it,
+    # tested with the uploads.
     draft = LabReport(user_id=user.id, status=LabReportStatus.EXTRACTED, file_path="made-up.pdf",
                       parsed={"collected_on": None, "lab_name": None, "results": []})
     session.add(draft)
@@ -243,7 +244,6 @@ def test_a_report_not_yet_confirmed_is_not_shown_or_changed(client, auth_headers
 
     assert client.get("/lab-reports", headers=headers).json() == []
     assert client.put(f"/lab-reports/{draft.id}", json=_report(), headers=headers).status_code == 404
-    assert client.delete(f"/lab-reports/{draft.id}", headers=headers).status_code == 404
     session.refresh(draft)
     assert (draft.status, draft.collected_on) == ("extracted", None)
 

@@ -312,7 +312,10 @@ export interface paths {
          */
         put: operations["edit_report_lab_reports__report_id__put"];
         post?: never;
-        /** Delete Report */
+        /**
+         * Delete Report
+         * @description Delete a report, checked or not, with its results and its PDF.
+         */
         delete: operations["delete_report_lab_reports__report_id__delete"];
         options?: never;
         head?: never;
@@ -374,6 +377,28 @@ export interface paths {
         get: operations["report_file_lab_reports__report_id__file_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lab-reports/{report_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Report
+         * @description Save a report the person has checked: a draft as they corrected it, or
+         *     one typed in from a PDF that couldn't be read. It gets the same checks as
+         *     a typed-in report, and the draft is cleared.
+         */
+        post: operations["confirm_report_lab_reports__report_id__confirm_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2037,6 +2062,43 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_report_lab_reports__report_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: {
+                nudge_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabReportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabReportOut"];
                 };
             };
             /** @description Validation Error */

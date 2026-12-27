@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from starlette.requests import Request
 
+from app.api import lab_reports
 from app.api.deps import get_session
 from app.api.lab_uploads import DAILY_UPLOADS, MAX_PDF_BYTES, get_reader
 from app.claude import DrafterNotConfigured
@@ -60,11 +61,12 @@ def user(session):
 
 @pytest.fixture
 def headers(auth_headers, user):
-    return auth_headers(user) | PDF_HEADERS
+    """Signed in as `user`. An upload adds PDF_HEADERS."""
+    return auth_headers(user)
 
 
 def test_an_upload_is_saved_then_read_into_a_draft(client, session, headers, user, reader, lab_files):
-    response = client.post("/lab-reports/upload", content=PDF, headers=headers)
+    response = client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS)
 
     assert response.status_code == 201
     body = response.json()
@@ -80,7 +82,7 @@ def test_an_upload_is_saved_then_read_into_a_draft(client, session, headers, use
 
 
 def test_a_draft_is_waiting_to_be_checked_and_not_yet_on_the_labs_page(client, headers):
-    uploaded = client.post("/lab-reports/upload", content=PDF, headers=headers).json()
+    uploaded = client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS).json()
 
     assert client.get("/lab-reports/drafts", headers=headers).json() == [uploaded]
     assert client.get("/lab-reports", headers=headers).json() == []
@@ -89,7 +91,7 @@ def test_a_draft_is_waiting_to_be_checked_and_not_yet_on_the_labs_page(client, h
 def test_a_report_that_cant_be_read_is_kept_to_type_in(client, session, headers, user, reader, lab_files):
     reader.error = ExtractionFailed("stopped: refusal, category None")
 
-    response = client.post("/lab-reports/upload", content=PDF, headers=headers)
+    response = client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS)
 
     assert response.status_code == 201
     assert (response.json()["status"], response.json()["draft"]) == ("failed", None)
@@ -102,7 +104,7 @@ def test_a_report_that_cant_be_read_is_kept_to_type_in(client, session, headers,
 def test_with_no_reader_set_up_the_pdf_is_still_kept(client, session, headers, user, reader, lab_files):
     reader.error = DrafterNotConfigured("no Claude API key or `ant auth login` sign-in found")
 
-    response = client.post("/lab-reports/upload", content=PDF, headers=headers)
+    response = client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS)
 
     assert response.status_code == 503
     assert response.json()["detail"] == "Reading reports isn't available right now. Your PDF is saved."
@@ -143,7 +145,7 @@ def test_only_a_pdf_is_taken(client, session, auth_headers, user, reader, lab_fi
 
 def test_a_pdf_at_the_size_limit_is_taken(client, headers):
     pdf = PDF + b"0" * (MAX_PDF_BYTES - len(PDF))
-    assert client.post("/lab-reports/upload", content=pdf, headers=headers).status_code == 201
+    assert client.post("/lab-reports/upload", content=pdf, headers=headers | PDF_HEADERS).status_code == 201
 
 
 @pytest.mark.parametrize("chunked", [False, True], ids=["with_length", "chunked"])
@@ -152,7 +154,7 @@ def test_a_pdf_over_the_size_limit_is_refused(client, session, headers, user, re
     # Sent in pieces, a body has no Content-Length, so the limit is counted as it arrives.
     content = (pdf[i:i + 65536] for i in range(0, len(pdf), 65536)) if chunked else pdf
 
-    response = client.post("/lab-reports/upload", content=content, headers=headers)
+    response = client.post("/lab-reports/upload", content=content, headers=headers | PDF_HEADERS)
 
     assert response.status_code == 413
     _assert_nothing_kept(session, user, reader, lab_files)
@@ -168,7 +170,7 @@ def test_a_stated_length_over_the_limit_is_refused_before_reading(client, header
 
     monkeypatch.setattr(Request, "stream", stream)
 
-    response = client.post("/lab-reports/upload", content=PDF + b"0" * MAX_PDF_BYTES, headers=headers)
+    response = client.post("/lab-reports/upload", content=PDF + b"0" * MAX_PDF_BYTES, headers=headers | PDF_HEADERS)
 
     assert response.status_code == 413
     assert read == []
@@ -183,7 +185,7 @@ def test_the_daily_limit_counts_every_upload(client, session, headers, user, rea
          file_path="made-up-confirmed.pdf", created_at=recent)
     before = len(_reports(session, user))
 
-    response = client.post("/lab-reports/upload", content=PDF, headers=headers)
+    response = client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS)
 
     assert response.status_code == 429
     assert len(_reports(session, user)) == before
@@ -200,7 +202,7 @@ def test_under_the_daily_limit_an_upload_is_taken(client, session, headers, user
     _add(session, user, status=LabReportStatus.FAILED, file_path="made-up-old.pdf",
          created_at=datetime.now(UTC) - timedelta(hours=25))
 
-    assert client.post("/lab-reports/upload", content=PDF, headers=headers).status_code == 201
+    assert client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS).status_code == 201
 
 
 def test_another_users_uploads_dont_count(client, session, headers):
@@ -208,7 +210,7 @@ def test_another_users_uploads_dont_count(client, session, headers):
     for n in range(DAILY_UPLOADS):
         _add(session, other, status=LabReportStatus.FAILED, file_path=f"made-up-{n}.pdf")
 
-    assert client.post("/lab-reports/upload", content=PDF, headers=headers).status_code == 201
+    assert client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS).status_code == 201
 
 
 def test_signing_in_comes_first(client, session, user, reader, lab_files):
@@ -225,7 +227,7 @@ def test_if_saving_fails_the_file_goes_too(client, session, headers, lab_files, 
     monkeypatch.setattr(session, "commit", broken_commit)
 
     with pytest.raises(RuntimeError, match="made-up database failure"):
-        client.post("/lab-reports/upload", content=PDF, headers=headers)
+        client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS)
 
     assert list(lab_files.iterdir()) == []
 
@@ -252,7 +254,7 @@ def test_each_user_sees_only_their_own_drafts(client, session, headers):
 
 
 def test_the_pdf_can_be_opened_to_check_the_draft(client, headers):
-    uploaded = client.post("/lab-reports/upload", content=PDF, headers=headers).json()
+    uploaded = client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS).json()
 
     response = client.get(f"/lab-reports/{uploaded['id']}/file", headers=headers)
 
@@ -314,3 +316,146 @@ def _add(session, user, **fields) -> LabReport:
 def _reports(session, user) -> list[LabReport]:
     session.expire_all()
     return list(session.scalars(select(LabReport).where(LabReport.user_id == user.id)))
+
+
+# Confirming and discarding
+
+
+CHECKED = {
+    "collected_on": "2026-12-03",
+    "lab_name": "Made-up Labs",
+    # The person corrected the value and added a test the draft missed.
+    "results": [
+        {"marker": "TSH (Ultrasensitive)", "marker_key": "tsh", "value": "4.13", "unit": "mIU/L",
+         "low": "0.40", "high": "4.0"},
+        {"marker": "Free T4", "marker_key": "free_t4", "value": "1.1", "unit": "ng/dL"},
+    ],
+}
+
+
+def test_a_checked_draft_is_saved_and_its_draft_cleared(client, session, headers, user, lab_files):
+    uploaded = client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS).json()
+
+    response = client.post(f"/lab-reports/{uploaded['id']}/confirm", json=CHECKED, headers=headers)
+
+    assert response.status_code == 200
+    saved = response.json()
+    assert saved["id"] == uploaded["id"]
+    assert [(r["value"], r["position"]) for r in saved["results"]] == [("4.13", "above"), ("1.1", None)]
+    assert client.get("/lab-reports", headers=headers).json() == [saved]
+    assert client.get("/lab-reports/drafts", headers=headers).json() == []
+    session.rollback()  # undoes anything the route didn't commit
+    [report] = _reports(session, user)
+    assert (report.status, report.parsed, report.collected_on) == ("confirmed", None, date(2026, 12, 3))
+    # The PDF stays with the report, to look back at.
+    assert (lab_files / report.file_path).read_bytes() == PDF
+
+
+@pytest.mark.parametrize("state", [LabReportStatus.FAILED, LabReportStatus.UPLOADED])
+def test_a_report_that_wasnt_read_is_typed_in_from_its_pdf(client, session, headers, user, state):
+    report = _add(session, user, status=state, file_path="made-up.pdf")
+
+    response = client.post(f"/lab-reports/{report.id}/confirm", json=CHECKED, headers=headers)
+
+    assert response.status_code == 200
+    assert [r["marker"] for r in client.get("/lab-reports", headers=headers).json()[0]["results"]] == [
+        "TSH (Ultrasensitive)", "Free T4"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        CHECKED | {"results": []},
+        CHECKED | {"collected_on": None},
+        CHECKED | {"collected_on": "2099-01-01"},
+        CHECKED | {"results": [CHECKED["results"][0] | {"marker_key": "made_up"}]},
+        CHECKED | {"results": [CHECKED["results"][0] | {"low": "5", "high": "1"}]},
+        CHECKED | {"results": [CHECKED["results"][0] | {"low": "<0.4"}]},
+    ],
+    ids=["no_results", "no_date", "after_today", "unknown_test", "range_backwards", "range_not_a_number"],
+)
+def test_confirming_runs_the_typed_in_checks(client, session, headers, user, body):
+    uploaded = client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS).json()
+
+    response = client.post(f"/lab-reports/{uploaded['id']}/confirm", json=body, headers=headers)
+
+    assert response.status_code == 422
+    session.rollback()
+    [report] = _reports(session, user)
+    assert (report.status, report.parsed) == ("extracted", DRAFT)
+    assert client.get("/lab-reports", headers=headers).json() == []
+
+
+def test_a_report_already_checked_has_no_draft_waiting(client, session, headers, user):
+    uploaded = client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS).json()
+    client.post(f"/lab-reports/{uploaded['id']}/confirm", json=CHECKED, headers=headers)
+    typed_in = client.post("/lab-reports", json=CHECKED, headers=headers).json()
+
+    for report_id in (uploaded["id"], typed_in["id"]):
+        again = client.post(f"/lab-reports/{report_id}/confirm",
+                            json=CHECKED | {"lab_name": "Changed"}, headers=headers)
+        assert again.status_code == 409
+    assert {r["lab_name"] for r in client.get("/lab-reports", headers=headers).json()} == {"Made-up Labs"}
+
+
+def test_another_users_draft_cant_be_confirmed(client, session, auth_headers, user):
+    other = _new_user(session)
+    theirs = client.post("/lab-reports/upload", content=PDF, headers=auth_headers(other) | PDF_HEADERS).json()
+
+    for report_id in (theirs["id"], "00000000-0000-0000-0000-000000000000"):
+        response = client.post(f"/lab-reports/{report_id}/confirm", json=CHECKED, headers=auth_headers(user))
+        assert response.status_code == 404
+    session.rollback()
+    assert [r.status for r in _reports(session, other)] == ["extracted"]
+
+
+@pytest.mark.parametrize("confirm", [False, True], ids=["draft", "checked"])
+def test_deleting_a_report_deletes_its_pdf(client, session, headers, user, lab_files, confirm):
+    uploaded = client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS).json()
+    if confirm:
+        client.post(f"/lab-reports/{uploaded['id']}/confirm", json=CHECKED, headers=headers)
+
+    response = client.delete(f"/lab-reports/{uploaded['id']}", headers=headers)
+
+    assert response.status_code == 204
+    session.rollback()
+    assert _reports(session, user) == []
+    assert list(lab_files.iterdir()) == []
+
+
+def test_another_users_report_and_pdf_are_left_alone(client, session, auth_headers, user, lab_files):
+    other = _new_user(session)
+    theirs = client.post("/lab-reports/upload", content=PDF, headers=auth_headers(other) | PDF_HEADERS).json()
+
+    assert client.delete(f"/lab-reports/{theirs['id']}", headers=auth_headers(user)).status_code == 404
+    assert len(_reports(session, other)) == 1
+    assert len(list(lab_files.iterdir())) == 1
+
+
+def test_a_pdf_is_deleted_only_once_its_report_is(client, session, headers, lab_files, monkeypatch):
+    uploaded = client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS).json()
+
+    def broken_commit():
+        raise RuntimeError("made-up database failure")
+
+    monkeypatch.setattr(session, "commit", broken_commit)
+    with pytest.raises(RuntimeError, match="made-up database failure"):
+        client.delete(f"/lab-reports/{uploaded['id']}", headers=headers)
+
+    assert len(list(lab_files.iterdir())) == 1
+
+
+def test_a_pdf_that_cant_be_deleted_is_logged_by_id(client, session, headers, user, caplog, monkeypatch):
+    uploaded = client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS).json()
+
+    def stuck(name):
+        raise PermissionError("made-up")
+
+    monkeypatch.setattr(lab_reports.files, "remove", stuck)
+
+    response = client.delete(f"/lab-reports/{uploaded['id']}", headers=headers)
+
+    assert response.status_code == 204
+    assert _reports(session, user) == []
+    [record] = caplog.records
+    assert record.getMessage() == f"couldn't delete the PDF of deleted lab report {uploaded['id']}"

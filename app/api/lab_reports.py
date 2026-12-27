@@ -1,9 +1,11 @@
-"""Lab reports typed in by hand: add, list, edit and delete.
+"""Lab reports: add one typed in by hand, list, edit and delete.
 
 Typing a report in is confirming it. The values are the person's own, so it
-is saved as confirmed straight away; only what the AI extracts from a PDF
-(later) needs a confirm step first. Only confirmed reports are listed or
-changed here, so unchecked numbers never reach the dashboard.
+is saved as confirmed straight away; only what the AI reads from a PDF
+(app/api/lab_uploads.py) needs a confirm step first, and confirming saves it
+with save_report, the same as here. Only confirmed reports are listed or
+edited, so unchecked numbers never reach the dashboard. Deleting works on
+any report, a draft included, and takes its PDF with it.
 
 Each result comes back with its position against its own report's range,
 worked out every time and never stored. Reports are read in app/labs/reports.py,
@@ -13,6 +15,7 @@ Every query filters by the signed-in user, and another user's report is
 answered with 404, never 403.
 """
 
+import logging
 import uuid
 from datetime import date
 from decimal import Decimal
@@ -24,12 +27,15 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, SessionDep
 from app.dates import local_today
+from app.labs import files
 from app.labs.limits import MAX_NAME, MAX_RESULTS, MAX_UNIT, MAX_VALUE
 from app.labs.ranges import plain_number
 from app.labs.reports import LabReportOut, confirmed_reports, report_out
 from app.models import LabReport, LabResult, User
 from app.models.lasting import LabReportStatus
 from app.packs import ALL_MARKERS
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/lab-reports", tags=["lab reports"])
 
@@ -119,7 +125,7 @@ def list_reports(user: CurrentUser, session: SessionDep) -> list[LabReportOut]:
 @router.post("", response_model=LabReportOut, status_code=status.HTTP_201_CREATED)
 def add_report(body: LabReportIn, user: CurrentUser, session: SessionDep) -> LabReportOut:
     report = LabReport(user_id=user.id, status=LabReportStatus.CONFIRMED)
-    out = _save(session, user, report, body)
+    out = save_report(session, user, report, body)
     session.commit()
     return out
 
@@ -130,20 +136,36 @@ def edit_report(
 ) -> LabReportOut:
     """Replace the whole report with what the form holds now."""
     report = _find(session, user, report_id)
-    out = _save(session, user, report, body)
+    out = save_report(session, user, report, body)
     session.commit()
     return out
 
 
 @router.delete("/{report_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_report(report_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> Response:
+    """Delete a report, checked or not, with its results and its PDF."""
+    report = session.scalar(
+        select(LabReport).where(LabReport.id == report_id, LabReport.user_id == user.id)
+    )
+    if report is None:
+        raise _not_found()
+    name = report.file_path
     # Its results go with it: their foreign key deletes on cascade.
-    session.delete(_find(session, user, report_id))
+    session.delete(report)
     session.commit()
+    # Only once the report is gone, so a failed delete never leaves a report
+    # without its PDF. A file left behind is only logged, by id.
+    if name is not None:
+        try:
+            files.remove(name)
+        except OSError:
+            log.exception("couldn't delete the PDF of deleted lab report %s", report_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-def _save(session: Session, user: User, report: LabReport, body: LabReportIn) -> LabReportOut:
+def save_report(
+    session: Session, user: User, report: LabReport, body: LabReportIn
+) -> LabReportOut:
     """Write the report and its results, replacing any it had. Doesn't commit.
 
     The date is checked before anything is written, so a refused report
@@ -188,8 +210,12 @@ def _find(session: Session, user: User, report_id: uuid.UUID) -> LabReport:
         )
     )
     if report is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such report")
+        raise _not_found()
     return report
+
+
+def _not_found() -> HTTPException:
+    return HTTPException(status.HTTP_404_NOT_FOUND, "No such report")
 
 
 def _number(text: str | None) -> Decimal | None:

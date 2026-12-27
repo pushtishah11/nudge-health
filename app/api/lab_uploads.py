@@ -1,5 +1,6 @@
-"""Lab report PDFs: upload one, list the reports waiting to be checked, and
-open a report's PDF.
+"""Lab report PDFs: upload one, list the reports waiting to be checked, open
+a report's PDF, and confirm one once it's checked. Discarding one is deleting
+it (app/api/lab_reports.py).
 
 An upload is saved and committed before it is read, so the PDF is kept
 whatever happens next and no transaction stays open during the AI call, as
@@ -28,10 +29,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, SessionDep
+from app.api.lab_reports import LabReportIn, save_report
 from app.claude import DrafterNotConfigured
 from app.labs import files
 from app.labs.extract import ExtractionFailed, read_report
 from app.labs.prompt import LabDraft
+from app.labs.reports import LabReportOut
 from app.models import LabReport, User
 from app.models.lasting import LabReportStatus
 
@@ -177,6 +180,32 @@ def report_file(report_id: uuid.UUID, user: CurrentUser, session: SessionDep) ->
         # Health data: not kept in the browser's cache, never sniffed as anything else.
         headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
     )
+
+
+@router.post("/{report_id}/confirm", response_model=LabReportOut)
+def confirm_report(
+    report_id: uuid.UUID, body: LabReportIn, user: CurrentUser, session: SessionDep
+) -> LabReportOut:
+    """Save a report the person has checked: a draft as they corrected it, or
+    one typed in from a PDF that couldn't be read. It gets the same checks as
+    a typed-in report, and the draft is cleared."""
+    # Filtering by user_id is what keeps one user's reports from another.
+    # The row lock means two confirms at once can't both save results.
+    report = session.scalar(
+        select(LabReport)
+        .where(LabReport.id == report_id, LabReport.user_id == user.id)
+        .with_for_update()
+    )
+    if report is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such report")
+    if report.status == LabReportStatus.CONFIRMED:
+        raise HTTPException(status.HTTP_409_CONFLICT, "That report has no draft waiting")
+    # Saved first: it refuses a date after today before writing anything.
+    out = save_report(session, user, report, body)
+    report.status = LabReportStatus.CONFIRMED
+    report.parsed = None
+    session.commit()
+    return out
 
 
 def _uploads_in_last_day(session: Session, user: User) -> int:

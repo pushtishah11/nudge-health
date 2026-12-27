@@ -1153,6 +1153,7 @@
           "lab reports"
         ],
         "summary": "Delete Report",
+        "description": "Delete a report, checked or not, with its results and its PDF.",
         "operationId": "delete_report_lab_reports__report_id__delete",
         "parameters": [
           {
@@ -1355,6 +1356,76 @@
             "description": "Successful Response",
             "content": {
               "application/pdf": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/lab-reports/{report_id}/confirm": {
+      "post": {
+        "tags": [
+          "lab reports"
+        ],
+        "summary": "Confirm Report",
+        "description": "Save a report the person has checked: a draft as they corrected it, or\none typed in from a PDF that couldn't be read. It gets the same checks as\na typed-in report, and the draft is cleared.",
+        "operationId": "confirm_report_lab_reports__report_id__confirm_post",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "nudge_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nudge Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabReportIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabReportOut"
+                }
+              }
             }
           },
           "422": {
