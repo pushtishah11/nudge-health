@@ -117,6 +117,17 @@ class DraftDose(_Timed):
     taken: bool
 
 
+class DraftActivity(_Timed):
+    """Something active the person did: a walk, yoga, a dance class. Only a
+    record of it, never measured against a goal."""
+
+    # In their own words ("evening walk", "badminton"), never a category.
+    what: str = Field(min_length=1, max_length=200)
+    # Only when they gave a number ("30 min walk"). "A long walk" has none,
+    # since working one out would be a guess.
+    minutes: int | None = Field(default=None, ge=1, le=1440)
+
+
 class Draft(_Strict):
     """One reply's worth of logging, all for the message's log_date.
 
@@ -128,6 +139,7 @@ class Draft(_Strict):
     meals: list[DraftMeal] = Field(default_factory=list, max_length=20)
     bowel: list[DraftBowel] = Field(default_factory=list, max_length=20)
     doses: list[DraftDose] = Field(default_factory=list, max_length=20)
+    activities: list[DraftActivity] = Field(default_factory=list, max_length=20)
     # What they said about a period on this day: one started, or the one
     # still going ended. Left out when they didn't mention one. Anything about
     # another day ("day 3", "started yesterday") goes in unclear, since

@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.chat.draft import Draft, DraftBowel, DraftDose, DraftMeal, DraftSymptom
+from app.chat.draft import Draft, DraftActivity, DraftBowel, DraftDose, DraftMeal, DraftSymptom
 from app.dates import local_today
 from app.models import (
     BowelEntry,
@@ -28,6 +28,7 @@ from app.models import (
     Symptom,
     SymptomEntry,
     User,
+    Workout,
 )
 from app.models.chat import Direction, DraftStatus, RedFlagBy
 from app.models.daily import CheckInSource
@@ -268,7 +269,7 @@ def _save_entries(
 ) -> None:
     tz = ZoneInfo(user.timezone)
 
-    def common(entry: DraftSymptom | DraftMeal | DraftBowel | DraftDose) -> dict:
+    def common(entry: DraftSymptom | DraftMeal | DraftBowel | DraftDose | DraftActivity) -> dict:
         # Only as precise as the user was: a part of the day, or a clock time
         # they actually gave, turned into UTC in their own timezone.
         occurred_at = None
@@ -298,3 +299,6 @@ def _save_entries(
         session.add(BowelEntry(**common(b), stool_type=b.stool_type))
     for d in draft.doses:
         session.add(MedDose(**common(d), medication_id=d.medication_id, taken=d.taken))
+    # Intensity stays empty: turning "a hard workout" into a number would be a guess.
+    for a in draft.activities:
+        session.add(Workout(**common(a), type=a.what, duration_min=a.minutes))

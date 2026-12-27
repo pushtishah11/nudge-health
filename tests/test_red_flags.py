@@ -139,6 +139,7 @@ def test_normalise_lowercases_and_strips_punctuation():
         ({"meals": [{"description": "dal, then vomited 3 times"}]}, "repeated_vomiting"),
         ({"unclear": ["nigalne mein dikkat"]}, "trouble_swallowing"),
         ({"doses": [{"said": "painkiller for the unbearable pain", "taken": True}]}, "severe_pain"),
+        ({"activities": [{"what": "walk, then vomited 3 times"}]}, "repeated_vomiting"),
         ({"symptoms": [{"symptom_key": "stomach_pain", "severity": 3}]}, "severe_pain"),
         ({"symptoms": [{"symptom_key": "pelvic_pain", "severity": 3}]}, "severe_pain"),
         ({"symptoms": [{"symptom_key": "period_cramps", "severity": 3}]}, "severe_pain"),
@@ -158,6 +159,7 @@ def test_an_edited_draft_with_a_red_flag_is_caught(draft, key):
             "meals": [{"description": "rajma chawal", "tags": ["legumes"]}],
             "bowel": [{"stool_type": 4}],
             "doses": [{"said": "my thyroid tablet", "taken": True}],
+            "activities": [{"what": "evening walk", "minutes": 30}],
         },
         # Severe, but not a pain symptom.
         {"symptoms": [{"symptom_key": "bloating", "severity": 3}]},

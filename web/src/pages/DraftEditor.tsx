@@ -81,7 +81,9 @@ export function DraftEditor({ draft, logDate, latestDay, catalog, names, medicin
       checked.push({ ...dose, said: dose.said || medicine.name, taken: dose.taken });
     }
     setProblem(null);
-    onSave({ day, symptoms, meals, bowel, doses: checked, period, unclear: draft.unclear ?? [] }, date);
+    // Activities can't be changed here yet, so they're sent as the draft had them.
+    const activities = draft.activities ?? [];
+    onSave({ day, symptoms, meals, bowel, doses: checked, activities, period, unclear: draft.unclear ?? [] }, date);
   }
 
   const groups = [{ key: "core", name: "Gut and general", symptoms: catalog.core }, ...catalog.packs];

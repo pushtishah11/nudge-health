@@ -165,6 +165,7 @@ test("every kind of change is sent, exactly", async () => {
       ],
       bowel: [{ stool_type: 4, part_of_day: "morning", clock_time: null }],
       doses: [],
+      activities: [],
       period: "started",
       unclear: ["the thing from yesterday"],
     },
@@ -320,6 +321,16 @@ test("with no medicines recorded, a dose can't be added, and it says where to ad
 
   expect(medicines.getByText(NO_MEDICINES)).toBeDefined();
   expect(medicines.queryByRole("button", { name: "Add a dose" })).toBeNull();
+});
+
+test("activities in the draft are sent as they were", async () => {
+  const activities = [{ what: "evening walk", minutes: 30, part_of_day: "evening" as const }, { what: "yoga" }];
+  const calls = await editDraft(undefined, { ...pending, draft: { ...pending.draft!, activities } });
+
+  await save();
+
+  await screen.findByText("Saved. Thank you!");
+  expect(sentEdits(calls)).toMatchObject({ draft: { activities } });
 });
 
 test("a time is a part of the day or a clock time, never both", async () => {

@@ -806,6 +806,8 @@ export interface components {
             bowel?: components["schemas"]["DraftBowel"][];
             /** Doses */
             doses?: components["schemas"]["DraftDose"][];
+            /** Activities */
+            activities?: components["schemas"]["DraftActivity"][];
             /** Period */
             period?: ("started" | "ended") | null;
             /** Unclear */
@@ -827,10 +829,26 @@ export interface components {
             bowel?: components["schemas"]["DraftBowel"][];
             /** Doses */
             doses?: components["schemas"]["DraftDose"][];
+            /** Activities */
+            activities?: components["schemas"]["DraftActivity"][];
             /** Period */
             period?: ("started" | "ended") | null;
             /** Unclear */
             unclear?: string[];
+        };
+        /**
+         * DraftActivity
+         * @description Something active the person did: a walk, yoga, a dance class. Only a
+         *     record of it, never measured against a goal.
+         */
+        DraftActivity: {
+            part_of_day?: components["schemas"]["PartOfDay"] | null;
+            /** Clock Time */
+            clock_time?: string | null;
+            /** What */
+            what: string;
+            /** Minutes */
+            minutes?: number | null;
         };
         /** DraftBowel */
         DraftBowel: {
