@@ -195,11 +195,21 @@ symptoms, trouble swallowing, repeated vomiting.
   predicts a period, says one is late, or says how regular they are.
 - `/periods` (`app/api/periods.py`): list, add, edit, delete. Everyone can
   record them, since a condition can be undiagnosed; nothing asks who gets
-  periods. From the dashboard for now; chat comes later.
+  periods.
+- Chat can say a period started or ended, only on the draft's own day
+  (`Draft.period`). Anything about another day ("day 3", "started
+  yesterday") goes in unclear, since working out its date would be a guess.
+  Cramps stay a symptom and never imply a period.
+- Confirming writes it (`app/chat/confirm.py`): a start begins a period
+  still going, from chat and linked to its message; an end ends the one
+  still going, which keeps where it came from. A start or end already
+  recorded that day changes nothing. One that doesn't fit, or an end with
+  none going, refuses the whole confirm, so nothing is saved.
 - `check_fits` in `app/periods.py` refuses a period that starts or ends after
   today, or overlaps another, so only the latest can still be going. The
-  refusal is a 422 with fixed text. It locks the person's row first, so two
-  saves at once can't both pass and then overlap.
+  page and chat both use it, and a refusal is a 422 with fixed text. Every
+  change takes `lock` on the person's row first, so two at once can't both
+  pass and then overlap.
 - Read with `recorded_periods`, which the Periods page, the summary and trends
   share, so they can't count one differently: newest first, how many days it
   lasted (both ends counted), and the days since the start of the one
@@ -293,7 +303,9 @@ symptoms, trouble swallowing, repeated vomiting.
   tracked symptoms that will count as not there, and what couldn't be placed.
   Save, Edit or Discard. Edit can change anything, add what was missed and
   move the draft to another day, up to the person's own today; the API checks
-  the edited draft again, safety rules included.
+  the edited draft again, safety rules included. A period started or ended
+  is shown and can be changed there too; when a draft with one can't be
+  saved, the card points to the Periods page, since that's what it can't see.
 - Patterns (`/patterns`) shows each insight's sentence word for word, so its
   counts and "not proof" are written in one place. A pattern can be added to
   the doctor questions (201 added, 200 already there, told apart with
