@@ -2,6 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 
+import type { Schemas } from "../api/client";
 import type { Message } from "../api/messages";
 import { fakeApi, renderAt } from "../test/helpers";
 import { CANT_SAVE_EDITED, CANT_SAVE_EDITED_PERIOD } from "./DraftCard";
@@ -147,6 +148,11 @@ test("every kind of change is sent, exactly", async () => {
   await userEvent.click(editor().getByRole("button", { name: "Add a bowel movement" }));
   await userEvent.selectOptions(entry("Bowel movement 1").getByLabelText("Type"), "4");
   await userEvent.selectOptions(entry("Bowel movement 1").getByLabelText("When"), "morning");
+  // A walk it missed.
+  await userEvent.click(editor().getByRole("button", { name: "Add an activity" }));
+  await userEvent.type(entry("Activity 1").getByLabelText("What it was"), "walk");
+  await userEvent.type(entry("Activity 1").getByLabelText("How long, in minutes"), "20");
+  await userEvent.selectOptions(entry("Activity 1").getByLabelText("When"), "evening");
   // And the period it missed.
   await userEvent.click(editor().getByLabelText("A period started that day"));
   await save();
@@ -165,7 +171,7 @@ test("every kind of change is sent, exactly", async () => {
       ],
       bowel: [{ stool_type: 4, part_of_day: "morning", clock_time: null }],
       doses: [],
-      activities: [],
+      activities: [{ what: "walk", minutes: 20, part_of_day: "evening", clock_time: null }],
       period: "started",
       unclear: ["the thing from yesterday"],
     },
@@ -323,14 +329,87 @@ test("with no medicines recorded, a dose can't be added, and it says where to ad
   expect(medicines.queryByRole("button", { name: "Add a dose" })).toBeNull();
 });
 
+const withActivities = (...activities: Schemas["DraftActivity"][]): Message => ({ ...pending, draft: { ...pending.draft!, activities } });
+const sentActivities = (calls: ReturnType<typeof fakeApi>) =>
+  (sentEdits(calls) as { draft: { activities: unknown } } | undefined)?.draft.activities;
+
 test("activities in the draft are sent as they were", async () => {
   const activities = [{ what: "evening walk", minutes: 30, part_of_day: "evening" as const }, { what: "yoga" }];
-  const calls = await editDraft(undefined, { ...pending, draft: { ...pending.draft!, activities } });
+  const calls = await editDraft(undefined, withActivities(...activities));
 
   await save();
 
   await screen.findByText("Saved. Thank you!");
-  expect(sentEdits(calls)).toMatchObject({ draft: { activities } });
+  expect(sentActivities(calls)).toEqual(activities);
+});
+
+test("an activity starts as drafted, and its words, minutes and time can be changed", async () => {
+  const calls = await editDraft(undefined, withActivities({ what: "walk", minutes: 30, part_of_day: "evening" }, { what: "yoga" }));
+
+  expect(entry("Activity 1").getByLabelText("What it was")).toHaveProperty("value", "walk");
+  expect(entry("Activity 1").getByLabelText("How long, in minutes")).toHaveProperty("value", "30");
+  expect(entry("Activity 1").getByLabelText("When")).toHaveProperty("value", "evening");
+  expect(entry("Activity 2").getByLabelText("How long, in minutes")).toHaveProperty("value", "");
+  await userEvent.clear(entry("Activity 1").getByLabelText("What it was"));
+  await userEvent.type(entry("Activity 1").getByLabelText("What it was"), "evening walk");
+  // No number said after all: emptied, so none is sent.
+  await userEvent.clear(entry("Activity 1").getByLabelText("How long, in minutes"));
+  await userEvent.selectOptions(entry("Activity 1").getByLabelText("When"), "");
+  await userEvent.type(entry("Activity 2").getByLabelText("How long, in minutes"), "45");
+  await userEvent.selectOptions(entry("Activity 2").getByLabelText("When"), "clock");
+  fireEvent.change(entry("Activity 2").getByLabelText("Time"), { target: { value: "07:15" } });
+  await save();
+
+  await screen.findByText("Saved. Thank you!");
+  expect(sentActivities(calls)).toEqual([
+    { what: "evening walk", minutes: null, part_of_day: null, clock_time: null },
+    { what: "yoga", minutes: 45, part_of_day: null, clock_time: "07:15" },
+  ]);
+});
+
+test("an activity can be removed, and one added after those drafted", async () => {
+  const calls = await editDraft(undefined, withActivities({ what: "walk" }, { what: "yoga" }));
+
+  await userEvent.click(entry("Activity 2").getByRole("button", { name: "Remove" }));
+  expect(entry("Activity 1").getByLabelText("What it was")).toHaveProperty("value", "walk");
+  await userEvent.click(editor().getByRole("button", { name: "Add an activity" }));
+  await userEvent.type(entry("Activity 2").getByLabelText("What it was"), "dance class");
+  await save();
+
+  await screen.findByText("Saved. Thank you!");
+  expect(sentActivities(calls)).toEqual([{ what: "walk" }, { what: "dance class" }]);
+});
+
+test("every activity can be removed", async () => {
+  const calls = await editDraft(undefined, withActivities({ what: "walk" }));
+
+  await userEvent.click(entry("Activity 1").getByRole("button", { name: "Remove" }));
+  await save();
+
+  await screen.findByText("Saved. Thank you!");
+  expect(sentActivities(calls)).toEqual([]);
+});
+
+test.each([
+  ["0", "less than a minute"],
+  ["1441", "more than a day"],
+  ["2.5", "not whole minutes"],
+])("an activity with no words, or %s minutes (%s), isn't sent", async (minutes) => {
+  const calls = await editDraft();
+
+  await userEvent.click(editor().getByRole("button", { name: "Add an activity" }));
+  await save();
+  expect(sentEdits(calls)).toBeUndefined();
+
+  await userEvent.type(entry("Activity 1").getByLabelText("What it was"), "yoga");
+  await userEvent.type(entry("Activity 1").getByLabelText("How long, in minutes"), minutes);
+  await save();
+  expect(sentEdits(calls)).toBeUndefined();
+
+  await userEvent.clear(entry("Activity 1").getByLabelText("How long, in minutes"));
+  await save();
+  await screen.findByText("Saved. Thank you!");
+  expect(sentActivities(calls)).toEqual([{ what: "yoga", minutes: null }]);
 });
 
 test("a time is a part of the day or a clock time, never both", async () => {

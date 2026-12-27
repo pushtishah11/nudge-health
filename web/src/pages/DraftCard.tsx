@@ -12,6 +12,7 @@ import type { Medication } from "../api/medications";
 import { confirmDraft, discardDraft, type Confirmed, type Draft, type Message } from "../api/messages";
 import { dateIn, dayName } from "../dates";
 import {
+  activityLines,
   bowelLines,
   dayLines,
   doseLines,
@@ -85,6 +86,7 @@ export function DraftCard({ message, catalog, names, medicines, onConfirmed, onD
     ["Symptoms", symptomLines(draft, names)],
     ["Meals", mealLines(draft, names)],
     ["Bowel movements", bowelLines(draft)],
+    ["Activity", activityLines(draft)],
     ["Medicines", doseLines(draft, medicines)],
     ["Period", periodLines(draft)],
   ];

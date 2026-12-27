@@ -75,6 +75,18 @@ export function bowelLines(draft: Draft): string[] {
   );
 }
 
+// In the person's words, with minutes only when they gave them: nothing is
+// totalled or measured against a goal.
+export function activityLines(draft: Draft): string[] {
+  return (draft.activities ?? []).map((activity) =>
+    joined(
+      activity.what,
+      activity.minutes ? `${activity.minutes} ${activity.minutes === 1 ? "minute" : "minutes"}` : null,
+      when(activity),
+    ),
+  );
+}
+
 // A medicine as the person typed it, with its dose when they gave one, so two
 // of the same name with different doses can be told apart.
 export function medicineName({ name, dose }: Pick<Medication, "name" | "dose">): string {
@@ -102,6 +114,7 @@ export function isEmpty(draft: Draft): boolean {
     !draft.symptoms?.length &&
     !draft.meals?.length &&
     !draft.bowel?.length &&
+    !draft.activities?.length &&
     !draft.doses?.length &&
     !draft.period
   );
