@@ -374,6 +374,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lab-reports/by-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List By Test
+         * @description Each test on two or more reports, its results oldest first.
+         */
+        get: operations["list_by_test_lab_reports_by_test_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/lab-reports/{report_id}": {
         parameters: {
             query?: never;
@@ -1137,12 +1157,45 @@ export interface components {
             high: string | null;
             position: components["schemas"]["Position"] | null;
         };
+        /** MarkerHistory */
+        MarkerHistory: {
+            /** Marker Key */
+            marker_key: string;
+            /** Label */
+            label: string;
+            /** Results */
+            results: components["schemas"]["MarkerResult"][];
+        };
         /** MarkerOut */
         MarkerOut: {
             /** Key */
             key: string;
             /** Label */
             label: string;
+        };
+        /** MarkerResult */
+        MarkerResult: {
+            /**
+             * Report Id
+             * Format: uuid
+             */
+            report_id: string;
+            /**
+             * Collected On
+             * Format: date
+             */
+            collected_on: string;
+            /** Marker */
+            marker: string;
+            /** Value */
+            value: string;
+            /** Unit */
+            unit: string | null;
+            /** Low */
+            low: string | null;
+            /** High */
+            high: string | null;
+            position: components["schemas"]["Position"] | null;
         };
         /**
          * MealTag
@@ -2487,6 +2540,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LabReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_by_test_lab_reports_by_test_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                nudge_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkerHistory"][];
                 };
             };
             /** @description Validation Error */

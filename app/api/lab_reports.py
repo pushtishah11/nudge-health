@@ -9,7 +9,8 @@ any report, a draft included, and takes its PDF with it.
 
 Each result comes back with its position against its own report's range,
 worked out every time and never stored. Reports are read in app/labs/reports.py,
-which the doctor summary uses too.
+which the doctor summary uses too. GET /lab-reports/by-test lists each test
+across the reports instead (app/labs/history.py), read the same way.
 
 Every query filters by the signed-in user, and another user's report is
 answered with 404, never 403.
@@ -28,6 +29,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import CurrentUser, SessionDep
 from app.dates import local_today
 from app.labs import files
+from app.labs.history import MarkerHistory, marker_histories
 from app.labs.limits import MAX_NAME, MAX_RESULTS, MAX_UNIT, MAX_VALUE
 from app.labs.ranges import plain_number
 from app.labs.reports import LabReportOut, confirmed_reports, report_out
@@ -120,6 +122,12 @@ class LabReportIn(BaseModel):
 def list_reports(user: CurrentUser, session: SessionDep) -> list[LabReportOut]:
     """Newest first, by the day the sample was taken."""
     return confirmed_reports(session, user.id)
+
+
+@router.get("/by-test", response_model=list[MarkerHistory])
+def list_by_test(user: CurrentUser, session: SessionDep) -> list[MarkerHistory]:
+    """Each test on two or more reports, its results oldest first."""
+    return marker_histories(session, user.id)
 
 
 @router.post("", response_model=LabReportOut, status_code=status.HTTP_201_CREATED)
