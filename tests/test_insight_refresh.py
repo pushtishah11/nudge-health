@@ -114,6 +114,36 @@ def test_another_users_insights_are_left_alone(session, user, dairy_pattern):
     assert [i.subject for i in _rows(session, user)] == ["bloating+dairy"]
 
 
+def test_a_stress_pattern_is_saved_beside_the_meal_ones_biggest_difference_first(session, user):
+    # Days 0-4 are rated 5 and days 5-9 rated 2; the even days had dairy.
+    # Acidity on every day rated 5 and none rated 2 (100 points). Bloating
+    # on 4 of the 5 dairy days and 1 of the 5 others (60), which is 3 of the
+    # days rated 5 and 2 of those rated 2, too close to show.
+    for n in range(10):
+        day = TODAY - timedelta(days=n)
+        session.add(DailyLog(user_id=user.id, log_date=day, checked_in_at=datetime.now(UTC), source="dashboard",
+                             stress=5 if n < 5 else 2))
+        dairy = n % 2 == 0
+        session.add(Meal(user_id=user.id, log_date=day, description="made-up meal",
+                         tags=["dairy"] if dairy else [], source="dashboard"))
+        if n < 5:
+            _symptom(session, user, day, "acidity")
+        if n in (0, 2, 4, 6, 9):
+            _symptom(session, user, day, "bloating")
+    session.flush()
+
+    shown = refresh(session, user, today=TODAY)
+
+    assert [(row.type, row.subject) for row in shown] == [
+        ("symptom_with_stress", "acidity+stress"),
+        ("symptom_with_meal_tag", "bloating+dairy"),
+    ]
+    assert shown[0].counts == {
+        "days_with": 5, "symptom_with": 5, "days_without": 5, "symptom_without": 0, "window_days": 90,
+    }
+    assert shown[0].text.startswith("In the last 90 days: Acidity")
+
+
 def test_someone_elses_check_ins_dont_count(session, user, dairy_pattern):
     other = _new_user(session)
     start_tracking(session, other.id, ["bloating"], on=date(2026, 1, 1))

@@ -1,0 +1,67 @@
+"""Symptoms that come more often on days stress was rated 4 or 5.
+
+For each tracked symptom, compare check-in days with stress rated 4 or 5
+against days rated 1 to 3: the person's own scale, split down the middle.
+The sentence gives those numbers and never says "high stress". A day with
+no rating, or with the symptom not tracked, is left out (app/insights/days.py).
+
+A symptom is shown only when it passes the thresholds in
+app/insights/compare.py, the same as every other insight, and only when it
+comes more often on the days rated 4 or 5, never less. The sentence never
+says cause or trigger.
+"""
+
+from app.insights.compare import count, difference, passes
+from app.insights.days import Day
+from app.insights.finding import Finding
+from app.packs import SYMPTOM_LABELS
+
+TYPE = "symptom_with_stress"
+
+# Days rated this or more are one side ("4 or 5"); the rest the other ("1 to 3").
+FROM_RATING = 4
+
+
+def _rated_4_or_5(day: Day) -> bool | None:
+    return None if day.stress is None else day.stress >= FROM_RATING
+
+
+def find(days: list[Day], window_days: int) -> list[Finding]:
+    """The symptoms that pass the thresholds, biggest difference first.
+    `window_days` is how far back `days` reach, for the sentence."""
+    symptoms = sorted({key for day in days for key in day.tracked})
+    findings = []
+    for key in symptoms:
+        counts = count(days, key, _rated_4_or_5)
+        if passes(counts):
+            findings.append(_finding(key, counts, window_days))
+    return sorted(findings, key=lambda f: f.strength, reverse=True)
+
+
+def _finding(key: str, counts: dict[str, int], window_days: int) -> Finding:
+    label = SYMPTOM_LABELS.get(key, key.replace("_", " ").capitalize())
+    text = (
+        f"In the last {window_days} days: {label} on {counts['symptom_with']} of the "
+        f"{counts['days_with']} days you rated your stress 4 or 5, and on "
+        f"{counts['symptom_without']} of the {counts['days_without']} days you rated it "
+        f"1 to 3. A possible pattern, not proof."
+    )
+    return Finding(
+        type=TYPE,
+        subject=f"{key}+stress",
+        text=text,
+        counts={**counts, "window_days": window_days},
+        strength=difference(counts),
+    )
+
+
+def question(subject: str, counts: dict[str, int]) -> str:
+    """The insight turned into a question for the doctor, in the person's own
+    voice. It asks, never concludes; the person can edit it."""
+    key = subject.removesuffix("+stress")
+    return (
+        f"{SYMPTOM_LABELS.get(key, key)} on {counts['symptom_with']} of the "
+        f"{counts['days_with']} days I rated my stress 4 or 5, and on "
+        f"{counts['symptom_without']} of the {counts['days_without']} days I rated it 1 to 3. "
+        f"Could they be related?"
+    )
