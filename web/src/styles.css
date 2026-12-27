@@ -199,3 +199,40 @@ iframe.summary {
   height: 70vh;
   border: 1px solid #999;
 }
+
+/* Trends: black marks on white. Grey is only for the frame: the baseline
+   and the Monday lines. */
+svg.day-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0.25rem 0;
+}
+
+svg.day-chart .mark {
+  fill: #111;
+}
+
+svg.day-chart .baseline {
+  stroke: #999;
+  stroke-width: 1;
+}
+
+svg.day-chart .monday {
+  stroke: #ddd;
+  stroke-width: 1;
+}
+
+section.trend {
+  margin: 1rem 0 1.5rem;
+}
+
+ul.legend {
+  font-size: 0.875rem;
+  padding-left: 1.25rem;
+}
+
+fieldset.range-choice {
+  display: flex;
+  gap: 1.5rem;
+}

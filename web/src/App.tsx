@@ -8,6 +8,7 @@ import { Setup } from "./pages/Setup";
 import { SignIn } from "./pages/SignIn";
 import { SignUp } from "./pages/SignUp";
 import { Today } from "./pages/Today";
+import { Trends } from "./pages/Trends";
 import { SignedIn } from "./SignedIn";
 
 export function App() {
@@ -29,6 +30,7 @@ export function AppRoutes() {
         <Route path="/setup" element={<Setup />} />
         {/* Today is home: telling Nudge about the day is what people come for. */}
         <Route path="/" element={<Today />} />
+        <Route path="/trends" element={<Trends />} />
         <Route path="/patterns" element={<Patterns />} />
         <Route path="/doctor" element={<Doctor />} />
       </Route>
