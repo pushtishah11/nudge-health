@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 
 from app.api.deps import get_session
-from app.api.lab_reports import MAX_RESULTS
+from app.labs.limits import MAX_RESULTS
 from app.dates import local_today
 from app.main import app
 from app.models import LabReport, LabResult, User

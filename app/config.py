@@ -37,5 +37,8 @@ class Settings(BaseSettings):
     # one-line change with no code edits.
     drafter_model: str = "claude-opus-5-5"
 
+    # Which Claude model reads lab report PDFs into drafts.
+    lab_model: str = "claude-opus-5-5"
+
 
 settings = Settings()

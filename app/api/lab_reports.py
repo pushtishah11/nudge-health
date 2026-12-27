@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, SessionDep
 from app.dates import local_today
+from app.labs.limits import MAX_NAME, MAX_RESULTS, MAX_UNIT, MAX_VALUE
 from app.labs.ranges import plain_number
 from app.labs.reports import LabReportOut, confirmed_reports, report_out
 from app.models import LabReport, LabResult, User
@@ -33,10 +34,6 @@ from app.packs import ALL_MARKERS
 router = APIRouter(prefix="/lab-reports", tags=["lab reports"])
 
 MARKER_KEYS = frozenset(m.key for m in ALL_MARKERS)
-MAX_RESULTS = 100
-MAX_NAME = 200  # a test's or a lab's name
-MAX_VALUE = 100
-MAX_UNIT = 50
 
 
 def _required(text: str) -> str:
