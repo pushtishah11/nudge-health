@@ -5,11 +5,13 @@ is a list of ordinary check-ins that must not. If you change a rule, add the
 phrasing that made you change it.
 """
 
+import re
+
 import pytest
 
 from app.chat.draft import Draft
 from app.packs import CORE_SYMPTOMS, PACKS
-from app.safety.red_flags import RULES, SEVERE_PAIN_SYMPTOMS, check, check_draft, normalise
+from app.safety.red_flags import RULES, SEVERE_PAIN_SYMPTOMS, _near, check, check_draft, normalise
 
 MUST_FIRE = {
     "blood_in_stool": [
@@ -91,6 +93,7 @@ MUST_NOT_FIRE = [
     "stomach felt better today",
     "dard thoda tha, din badhiya tha",  # "badhiya" (great) is not "badh" (rising)
     "vajan same hai, kamar dard thoda",  # "kamar" (lower back) is not "kam" (less)
+    "went to the temple, stomach was fine",  # "temple" is not "temp"
     "",
 ]
 
@@ -125,6 +128,40 @@ def test_rule_keys_are_unique():
 def test_normalise_lowercases_and_strips_punctuation():
     assert normalise("  Can't   SWALLOW!!  ") == "cant swallow"
     assert normalise("can\u2019t") == "cant"
+
+
+def test_normalise_keeps_devanagari_words_whole():
+    # Vowel signs, virama and nasal marks stay; the danda is a full stop.
+    assert normalise("पेट में बहुत दर्द। आज ठीक॥") == "पेट में बहुत दर्द आज ठीक"
+    assert normalise("potty में खून, 3 बार!") == "potty में खून 3 बार"
+
+
+@pytest.mark.parametrize(
+    ("ways", "one"),
+    [
+        # ज़ typed as one character, and as ज with a nukta, and without it.
+        (["\u095b\u094d\u092f\u093e\u0926\u093e", "\u091c\u093c\u094d\u092f\u093e\u0926\u093e", "ज्यादा"], "ज्यादा"),
+        (["\u0921\u093c", "\u095c", "ड"], "ड"),
+        (["\u0916\u093c\u0942\u0928", "\u0959\u0942\u0928", "खून"], "खून"),
+        # Chandrabindu and anusvara.
+        (["आँत", "आंत"], "आंत"),
+    ],
+)
+def test_normalise_gives_devanagari_one_spelling(ways, one):
+    assert {normalise(way) for way in ways} == {one}
+
+
+def test_a_word_is_matched_whole_in_either_script():
+    pattern = re.compile(_near("खून", "मल", 4))
+
+    assert pattern.search(normalise("मल में खून आया"))
+    assert pattern.search(normalise("खून, मल में"))
+    # Inside a longer word it isn't the word: मलाई is cream, कमल a lotus,
+    # कोमल soft. Python's own word start would find one after कोमल's vowel sign.
+    assert not pattern.search(normalise("मलाई में खून"))
+    assert not pattern.search(normalise("कमल में खून"))
+    assert not pattern.search(normalise("कोमल में खून"))
+    assert not pattern.search(normalise("मल में खूनी"))
 
 
 # ---------------------------------------------------------------- drafts
