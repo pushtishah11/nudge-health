@@ -6,7 +6,8 @@ fired on the message, and stop. This runs on the raw text before the LLM
 sees it, so a flag never depends on the LLM. The LLM is only a backup that
 can add a flag for wording these rules miss, never remove one.
 
-The rules are plain regex patterns over English and Roman-script Hinglish.
+The rules are plain regex patterns over English, and Hinglish typed in
+Roman script or in Devanagari.
 They read the text after normalise(), which leaves only words and single
 spaces, so a word is any run of non-spaces: that works the same for English
 and for Devanagari, whose vowel signs Python's own word rules don't count
@@ -53,43 +54,81 @@ def _both(a: str, b: str) -> str:
 
 
 # Word groups. Each is a regex alternation matched as whole words; \S*
-# is the rest of a word, whatever its script.
-BLOOD = r"blood\S*|khoon|khun|lahu"
+# is the rest of a word, whatever its script. Each group starts with
+# English and Roman-script Hinglish and ends with Hindi in Devanagari,
+# written as normalise() leaves it: no nukta (ज not ज़), anusvara not
+# chandrabindu (ं not ँ). A test checks that. नहीं? is नहीं or नही, which
+# is often typed without its dot.
+BLOOD = (
+    r"blood\S*|khoon|khun|lahu|"
+    r"खून|लहू|रक्त|ब्लड"
+)
 STOOL = (
     r"stools?|poo|poop\S*|potty|potti|latrine|toilet|motions?|bowel\S*|mal|"
-    r"shit|wip\S*"
+    r"shit|wip\S*|"
+    r"मल|पॉटी|पोटी|टट्टी|पाखान\S*|पखान\S*|लैट्रिन|लेट्रिन|शौच|संडास|मोशन|"
+    r"टॉयलेट|स्टूल|दस्त"
 )
-DARK = r"black|tarry|kala|kaala|kali|kaali"
-PAIN = r"pain\S*|ache\S*|cramp\S*|dard|dukh\S*"
+DARK = (
+    r"black|tarry|kala|kaala|kali|kaali|"
+    r"काला|काली|काले"
+)
+PAIN = (
+    r"pain\S*|ache\S*|cramp\S*|dard|dukh\S*|"
+    r"दर्द|पीडा|दुख\S*|ऐंठन|मरोड\S*"
+)
 SEVERE = (
     r"severe\S*|unbearable|excruciating|worst|terrible|intense|extreme|"
     r"agony|agoni\S*|tez|bahut zyada|bohot zyada|bahut jyada|bohot jyada|"
-    r"sehen nahi|sahan nahi|bardasht nahi"
+    r"sehen nahi|sahan nahi|bardasht nahi|"
+    r"तेज|असहनीय|भयंकर|भयानक|बहुत ज्यादा|बहुत जादा|बहोत ज्यादा|"
+    r"सहन नहीं?|सहा नहीं?|बर्दाश्त नहीं?"
 )
 WORSENING = (
     r"worse|worsening|increasing|badh(?:ta|ti|te|a|i)?|badh gaya|"
-    r"badh gayi|zyada ho|jyada ho"
+    r"badh gayi|zyada ho|jyada ho|"
+    r"बढ(?:ता|ती|ते|ा|ी)?|ज्यादा हो|जादा हो"
 )
-WEIGHT = r"weight|wazan|wajan|vajan|vazan|kgs?|kilos?|pounds|lbs"
-LOSING = r"los\S*|lost|drop\S*|kam|ghat\S*|down"
-FEVER = r"fever\S*|bukhar|bukhaar|temperature|temp|chills"
+WEIGHT = (
+    r"weight|wazan|wajan|vajan|vazan|kgs?|kilos?|pounds|lbs|"
+    r"वजन|किलो|केजी"
+)
+LOSING = (
+    r"los\S*|lost|drop\S*|kam|ghat\S*|down|"
+    r"कम|घट\S*|गिर\S*"
+)
+FEVER = (
+    r"fever\S*|bukhar|bukhaar|temperature|temp|chills|"
+    r"बुखार|ज्वर|फीवर|तापमान|कंपकंपी"
+)
 GUT = (
     r"diarrh\S*|loose motions?|dast|vomit\S*|ulti\S*|nause\S*|stomach|tummy|"
     r"pet|abdomen|abdominal|belly|gut|cramp\S*|bloat\S*|motions?|potty|"
-    r"stools?|constipat\S*|kabz|qabz"
+    r"stools?|constipat\S*|kabz|qabz|"
+    r"दस्त|उल्टी\S*|उल्टि\S*|उलटी\S*|उलटि\S*|मतली|मितली|जी मिचल\S*|पेट|आंत\S*|"
+    r"कब्ज\S*|मरोड\S*|ऐंठन|मोशन|पॉटी|पोटी|टट्टी"
 )
-SWALLOW = r"swallow\S*|nigal\S*"
+SWALLOW = (
+    r"swallow\S*|nigal\S*|"
+    r"निगल\S*"
+)
 STRUGGLE = (
     r"trouble|difficult\S*|hard|hurts?|painful|pain|cant|cannot|unable|"
-    r"struggl\S*|problem\S*|stuck|dikkat|takleef|taklif|mushkil|nahi"
+    r"struggl\S*|problem\S*|stuck|dikkat|takleef|taklif|mushkil|nahi|"
+    r"दिक्कत|तकलीफ|मुश्किल|परेशानी|दर्द|नहीं?"
 )
-VOMIT = r"vomit\S*|throw\S* up|threw up|puk\S*|ulti\S*"
+VOMIT = (
+    r"vomit\S*|throw\S* up|threw up|puk\S*|ulti\S*|"
+    r"उल्टी\S*|उलटी\S*"
+)
 AGAIN = (
     r"(?:\d+|two|three|four|five|six|many|several|multiple) times|twice|"
     r"thrice|again|repeated\S*|keep|keeps|kept|constant\S*|non ?stop|"
     r"all day|all night|whole day|since morning|wont stop|cant stop|"
     r"baar baar|bar bar|kai baar|kai bar|"
-    r"(?:\d+|do|teen|char|chaar|paanch) (?:baar|bar)|lagatar|subah se"
+    r"(?:\d+|do|teen|char|chaar|paanch) (?:baar|bar)|lagatar|subah se|"
+    r"बार बार|कई बार|(?:\d+|दो|तीन|चार|पांच) बार|लगातार|सुबह से|"
+    r"रुक\S* (?:ही )?नहीं?"
 )
 
 
@@ -124,12 +163,14 @@ RULES: tuple[Rule, ...] = (
         "trouble_swallowing",
         _near(SWALLOW, STRUGGLE, 3),
         rf"{START}food (?:\S+ ){{0,2}}stuck in (?:my )?(?:throat|chest){END}",
-        _near(r"atak\S*", r"gale|gala|gal[ae] mein|khana", 3),
+        _near(r"atak\S*|अटक\S*", r"gale|gala|gal[ae] mein|khana|गले|गला|खाना", 3),
     ),
     _rule(
         "repeated_vomiting",
         _near(VOMIT, AGAIN, 3),
-        rf"{START}ultiy(?:a|aa)n{END}",  # the plural: more than one bout
+        # The plural, more than one bout: ultiyan, उल्टियां and उल्टियों,
+        # each also spelled उलट-, and उल्टीयां, a common misspelling.
+        rf"{START}(?:ultiy(?:a|aa)n|(?:उल्टि|उल्टी|उलटि|उलटी)(?:यां|यों)){END}",
     ),
 )
 
