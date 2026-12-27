@@ -5,29 +5,17 @@ days with a meal that had the tag, and days with meals logged but none with
 it. Days where either answer is unknown (the symptom wasn't tracked, or no
 meals were logged) are left out; app/insights/days.py decides that.
 
-A pair is shown only when there are enough days on both sides and the
-symptom is clearly more common with the tag. These are fixed, explainable
-thresholds, not statistics. With about 100 pairs compared, some patterns
-will be chance, which is why every sentence says "possible pattern".
-
-Only "more often" is shown. "Less bloating on dairy days" would read like a
-reason to eat dairy, and Nudge never advises.
+A pair is shown only when it passes the thresholds in app/insights/compare.py:
+enough days on both sides, and the symptom clearly more common with the tag,
+never less. About 100 pairs are compared, so some patterns will be chance.
 """
 
-from fractions import Fraction
-
+from app.insights.compare import count, difference, passes
 from app.insights.days import Day
 from app.insights.finding import Finding
 from app.packs import MEAL_TAG_NAMES, SYMPTOM_LABELS, MealTag
 
 TYPE = "symptom_with_meal_tag"
-
-# At least this many days with the tag, and as many without it.
-MIN_DAYS_EACH_SIDE = 5
-# The symptom on at least this many of the days with the tag.
-MIN_SYMPTOM_DAYS = 3
-# How much more often, e.g. 73% of days with it against 21% without.
-MIN_DIFFERENCE = Fraction(25, 100)
 
 
 def find(days: list[Day], window_days: int) -> list[Finding]:
@@ -37,38 +25,12 @@ def find(days: list[Day], window_days: int) -> list[Finding]:
     findings = []
     for key in symptoms:
         for tag in MealTag:
-            counts = _count(days, key, tag)
-            if _passes(counts):
+            # A day with meals logged is one side or the other; one without
+            # says nothing about the tag.
+            counts = count(days, key, lambda day: day.had_tag(tag))
+            if passes(counts):
                 findings.append(_finding(key, tag, counts, window_days))
     return sorted(findings, key=lambda f: f.strength, reverse=True)
-
-
-def _count(days: list[Day], key: str, tag: MealTag) -> dict[str, int]:
-    counts = {"days_with": 0, "symptom_with": 0, "days_without": 0, "symptom_without": 0}
-    for day in days:
-        present, ate = day.had_symptom(key), day.had_tag(tag)
-        if present is None or ate is None:
-            continue
-        side = "with" if ate else "without"
-        counts[f"days_{side}"] += 1
-        counts[f"symptom_{side}"] += present
-    return counts
-
-
-def _difference(counts: dict[str, int]) -> Fraction:
-    # Fractions, so a difference of exactly 25 points is exactly 25 points.
-    return Fraction(counts["symptom_with"], counts["days_with"]) - Fraction(
-        counts["symptom_without"], counts["days_without"]
-    )
-
-
-def _passes(counts: dict[str, int]) -> bool:
-    return (
-        counts["days_with"] >= MIN_DAYS_EACH_SIDE
-        and counts["days_without"] >= MIN_DAYS_EACH_SIDE
-        and counts["symptom_with"] >= MIN_SYMPTOM_DAYS
-        and _difference(counts) >= MIN_DIFFERENCE
-    )
 
 
 def _finding(key: str, tag: MealTag, counts: dict[str, int], window_days: int) -> Finding:
@@ -84,7 +46,7 @@ def _finding(key: str, tag: MealTag, counts: dict[str, int], window_days: int) -
         subject=f"{key}+{tag.value}",
         text=text,
         counts={**counts, "window_days": window_days},
-        strength=_difference(counts),
+        strength=difference(counts),
     )
 
 
