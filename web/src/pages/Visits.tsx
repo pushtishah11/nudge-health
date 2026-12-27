@@ -31,7 +31,9 @@ export const CANT_SAVE = "That visit couldn't be saved. Check it and try again."
 
 type Form = { visit?: Visit } | null;
 
-export function Visits() {
+// `onLoaded` is told the visits each time they're loaded, since the summary
+// can start from the last one had.
+export function Visits({ onLoaded }: { onLoaded: (visits: VisitsData) => void }) {
   const { user } = useSignedIn();
   const today = dateIn(user.timezone);
   const [visits, setVisits] = useState<VisitsData | null>(null);
@@ -46,7 +48,9 @@ export function Visits() {
   async function load() {
     setLoadFailed(null);
     try {
-      setVisits(await listVisits());
+      const loaded = await listVisits();
+      setVisits(loaded);
+      onLoaded(loaded);
     } catch (failure) {
       setLoadFailed(errorText(failure));
     }
