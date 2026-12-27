@@ -5,10 +5,12 @@ from datetime import date
 from decimal import Decimal
 
 from app.labs.reports import LabReportOut, LabResultOut
+from app.periods import PeriodOut
 from app.summary.build import NOT_A_DIAGNOSIS, InsightLine, Summary
 from app.summary.page import render
 from app.summary.sections import (
     BowelSection,
+    PeriodSection,
     QuestionLine,
     RatingLine,
     RedFlagLine,
@@ -36,6 +38,7 @@ def _summary(**changes) -> Summary:
             entries=0, entries_by_type=dict.fromkeys(range(1, 8), 0), type_not_said=0, no_movement_days=0
         ),
         "labs": [],
+        "periods": PeriodSection(periods=[], shortest_gap=None, longest_gap=None),
         "red_flags": [],
         "insights": [],
         "questions": [],
@@ -116,7 +119,7 @@ def test_empty_core_sections_say_so():
 def test_empty_optional_sections_are_left_out():
     page = render(_summary())
 
-    for heading in ("Lab results", "Things worth checking", "Possible patterns", "Questions for my doctor"):
+    for heading in ("Periods", "Lab results", "Things worth checking", "Possible patterns", "Questions for my doctor"):
         assert heading not in page
 
 
@@ -173,6 +176,62 @@ def test_lab_results_sit_after_bowel_movements_and_before_red_flags():
     ))
 
     assert page.index("Bowel movements") < page.index("Lab results") < page.index("Things worth checking")
+
+
+def _period(start: date, end: date | None, days: int, after: int | None) -> PeriodOut:
+    return PeriodOut(id=uuid.uuid4(), start_date=start, end_date=end, days=days, days_after_previous=after)
+
+
+def test_periods_say_each_start_its_length_and_the_days_since_the_one_before():
+    page = render(_summary(periods=PeriodSection(
+        periods=[
+            _period(date(2026, 10, 3), date(2026, 10, 7), 5, None),
+            _period(date(2026, 11, 1), date(2026, 11, 1), 1, 29),
+            _period(date(2026, 12, 26), None, 4, 55),
+        ],
+        shortest_gap=29,
+        longest_gap=55,
+    )))
+
+    assert "<h2>Periods</h2>" in page
+    assert "Only the periods I recorded" in page
+    assert (
+        "<li>Started 3 Oct 2026: 5 days</li>"
+        "<li>Started 1 Nov 2026: 1 day, 29 days after the start of the one before</li>"
+        "<li>Started 26 Dec 2026: still going, 4 days so far, 55 days after the start of the one before</li>"
+    ) in page
+    assert "<p>From one start to the next: shortest 29 days, longest 55 days.</p>" in page
+
+
+def test_with_one_gap_there_is_no_range_to_say():
+    page = render(_summary(periods=PeriodSection(
+        periods=[_period(date(2026, 11, 1), date(2026, 11, 5), 5, 28)], shortest_gap=28, longest_gap=28,
+    )))
+
+    assert "<li>Started 1 Nov 2026: 5 days, 28 days after the start of the one before</li>" in page
+    assert "From one start to the next" not in page
+
+
+def test_periods_sit_after_bowel_movements_and_before_lab_results():
+    page = render(_summary(
+        periods=PeriodSection(periods=[_period(date(2026, 11, 1), None, 2, None)], shortest_gap=None,
+                              longest_gap=None),
+        labs=[_lab_report(date(2026, 12, 3), [_result("TSH", "2.0")])],
+    ))
+
+    assert page.index("Bowel movements") < page.index("<h2>Periods</h2>") < page.index("Lab results")
+
+
+def test_periods_use_no_judging_or_predicting_words():
+    page = render(_summary(periods=PeriodSection(
+        periods=[_period(date(2026, 10, 3), date(2026, 10, 7), 5, None),
+                 _period(date(2026, 11, 20), None, 3, 48)],
+        shortest_gap=48,
+        longest_gap=48,
+    ))).lower()
+
+    for word in ("late", "early", "regular", "irregular", "average", "expected", "next period", "cycle"):
+        assert word not in page
 
 
 def test_everything_written_is_escaped():

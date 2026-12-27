@@ -13,7 +13,7 @@ from app.api.deps import get_session
 from app.api.ranges import MAX_DAYS
 from app.dates import local_today
 from app.main import app
-from app.models import DailyLog, Symptom, SymptomEntry, User
+from app.models import DailyLog, Period, Symptom, SymptomEntry, User
 from app.packs.sync import sync
 from app.tracking import start_tracking
 
@@ -62,8 +62,15 @@ def test_a_chosen_range(client, auth_headers, user, today):
 def test_today_is_the_users_own(client, auth_headers, session, timezone):
     # 25 hours apart, so they never share a date.
     someone = _new_user(session, timezone)
+    today = local_today(timezone)
+    session.add(Period(user_id=someone.id, start_date=today - timedelta(days=1), source="dashboard"))
+    session.flush()
 
-    assert _get(client, auth_headers(someone))["end"] == str(local_today(timezone))
+    days = _get(client, auth_headers(someone))["days"]
+
+    assert days[-1]["log_date"] == str(today)
+    # Still going, so it runs up to the person's own today.
+    assert [day["period"] for day in days[-3:]] == [False, True, True]
 
 
 def test_the_longest_range_is_a_year(client, auth_headers, user, today):

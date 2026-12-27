@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime
 import pytest
 from sqlalchemy import select
 
-from app.models import BowelEntry, DailyLog, Symptom, SymptomEntry, User
+from app.models import BowelEntry, DailyLog, Period, Symptom, SymptomEntry, User
 from app.packs.sync import sync
 from app.tracking import start_tracking, stop_tracking
 from app.trends import build_trends
@@ -74,6 +74,25 @@ def test_a_day_without_a_check_in_carries_nothing(session, user, week):
     assert (dec_3.no_bowel_movement, dec_3.bowel_types) == (False, [])
 
 
+def test_days_inside_a_recorded_period_say_so(session, user):
+    # One that started before the range and runs into it, and a one-day one.
+    _period(session, user, date(2026, 11, 28), DEC[2])
+    _period(session, user, DEC[4], DEC[4])
+
+    days = build_trends(session, user, DEC[1], DEC[5], today=DEC[7]).days
+
+    # Whether or not there was a check-in that day.
+    assert [d.period for d in days] == [True, True, False, True, False]
+
+
+def test_a_period_still_going_runs_up_to_today(session, user):
+    _period(session, user, DEC[3])
+
+    days = build_trends(session, user, DEC[1], DEC[6], today=DEC[5]).days
+
+    assert [d.period for d in days] == [False, False, True, True, True, False]
+
+
 def test_symptoms_are_present_absent_or_unknown(session, user, week):
     bloating, burping, gas = build_trends(session, user, DEC[1], DEC[5]).symptoms
 
@@ -107,6 +126,7 @@ def test_another_users_data_is_not_included(session, user, week):
         _check_in(session, someone_else, day, energy=1, sleep_hours=4)
         _symptom(session, someone_else, day, "nausea", severity=3)
         _bowel(session, someone_else, day, 7)
+    _period(session, someone_else, DEC[1], DEC[5])
     session.flush()
 
     trends = build_trends(session, user, DEC[1], DEC[5])
@@ -115,6 +135,7 @@ def test_another_users_data_is_not_included(session, user, week):
     assert (dec_1.energy, dec_1.sleep_hours, dec_1.bowel_types) == (3, 7.5, [4, 6, None])
     assert (dec_4.checked_in, dec_4.energy, dec_4.bowel_types) == (False, None, [])
     assert [s.key for s in trends.symptoms] == ["bloating", "burping", "gas"]
+    assert not any(d.period for d in trends.days)
 
 
 def test_one_day_and_no_check_ins(session, user):
@@ -151,3 +172,8 @@ def _symptom(session, user, day, key, severity=None):
 
 def _bowel(session, user, day, stool_type):
     session.add(BowelEntry(user_id=user.id, log_date=day, stool_type=stool_type, source="dashboard"))
+
+
+def _period(session, user, start, end=None):
+    session.add(Period(user_id=user.id, start_date=start, end_date=end, source="dashboard"))
+    session.flush()

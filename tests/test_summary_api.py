@@ -13,7 +13,7 @@ from app.api.deps import get_session
 from app.api.ranges import MAX_DAYS
 from app.dates import local_today
 from app.main import app
-from app.models import DailyLog, DoctorQuestion, Insight, Meal, Message, Symptom, SymptomEntry, User
+from app.models import DailyLog, DoctorQuestion, Insight, Meal, Message, Period, Symptom, SymptomEntry, User
 from app.packs.sync import sync
 from app.summary.build import NOT_A_DIAGNOSIS
 from app.tracking import start_tracking
@@ -60,6 +60,8 @@ def test_every_section_is_there(client, auth_headers, user, today):
     ]
     assert [i["text"][:40] for i in summary["insights"]] == ["In the last 90 days: Bloating on 5 of th"]
     assert [q["text"] for q in summary["questions"]] == ["Should I get a stool test?"]
+    [period] = summary["periods"]["periods"]
+    assert (period["start_date"], period["end_date"], period["days"]) == (str(today - timedelta(days=3)), None, 4)
 
 
 @pytest.mark.parametrize("timezone", ["Pacific/Kiritimati", "Pacific/Pago_Pago"])
@@ -67,8 +69,15 @@ def test_today_is_the_users_own(client, auth_headers, session, timezone):
     # 25 hours apart, so they never share a date: one of them is always
     # not on UTC's date.
     someone = _new_user(session, timezone)
+    today = local_today(timezone)
+    session.add(Period(user_id=someone.id, start_date=today, source="dashboard"))
+    session.flush()
 
-    assert _get(client, auth_headers(someone))["end"] == str(local_today(timezone))
+    summary = _get(client, auth_headers(someone))
+
+    assert summary["end"] == str(today)
+    # Still going, so counted up to the person's own today: 1 day.
+    assert summary["periods"]["periods"][0]["days"] == 1
 
 
 def test_insights_are_saved_when_the_summary_is_built(client, auth_headers, session, user, monkeypatch):
@@ -133,6 +142,7 @@ def test_another_users_data_is_never_in_it(client, auth_headers, session, user):
     assert summary["check_in_days"] == 0
     for section in ("symptoms", "red_flags", "insights", "questions"):
         assert summary[section] == []
+    assert summary["periods"]["periods"] == []
 
 
 def test_the_printable_page(client, auth_headers, session, user, today, monkeypatch):
@@ -151,6 +161,7 @@ def test_the_printable_page(client, auth_headers, session, user, today, monkeypa
     assert "Check-ins on 7 of 7 days." in page
     assert "<li>Bloating: 5 of 7 days (not said 5)</li>" in page
     assert "Should I get a stool test?" in page
+    assert "still going, 4 days so far" in page
     assert commits == [1]
 
 
@@ -163,7 +174,7 @@ def test_another_users_data_is_never_on_the_page(client, auth_headers, session, 
     page = client.get("/summary/print", headers=auth_headers(_new_user(session, "Asia/Kolkata"))).text
 
     assert "Check-ins on 0 of 90 days." in page
-    assert "Bloating" not in page and "stool test" not in page
+    assert "Bloating" not in page and "stool test" not in page and "Periods" not in page
 
 
 @pytest.mark.parametrize("path", ["/summary", "/summary/print"])
@@ -192,7 +203,8 @@ def _new_user(session, timezone) -> User:
 def _user_with_data(session, timezone) -> User:
     """10 check-ins up to today: bloating on the 5 most recent, all with
     dairy, and none on the 5 before without it. A red flag 2 days ago, one
-    before the default range, and an open question."""
+    before the default range, an open question, and a period that started 3
+    days ago and is still going."""
     user = _new_user(session, timezone)
     start_tracking(session, user.id, ["bloating"], on=local_today(timezone) - timedelta(days=200))
     bloating = session.scalar(select(Symptom.id).where(Symptom.key == "bloating"))
@@ -208,5 +220,6 @@ def _user_with_data(session, timezone) -> User:
         session.add(Message(user_id=user.id, direction="inbound", channel="in_app", body="made-up reply",
                             log_date=today - timedelta(days=days_ago), red_flag="blood_in_stool", red_flag_by="rules"))
     session.add(DoctorQuestion(user_id=user.id, text="Should I get a stool test?", id=uuid.uuid4()))
+    session.add(Period(user_id=user.id, start_date=today - timedelta(days=3), source="dashboard"))
     session.flush()
     return user

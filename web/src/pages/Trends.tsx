@@ -7,6 +7,7 @@ import { Link } from "react-router";
 import { getTrends, type Trends as TrendsData } from "../api/trends";
 import { BowelChart } from "../charts/BowelChart";
 import { CheckInChart } from "../charts/CheckInChart";
+import { PeriodChart } from "../charts/PeriodChart";
 import { RatingChart } from "../charts/RatingChart";
 import { SleepChart } from "../charts/SleepChart";
 import { SymptomChart } from "../charts/SymptomChart";
@@ -68,6 +69,20 @@ export function Trends() {
           </p>
           <CheckInChart days={trends.days} />
         </section>
+        {/* Only for someone with a period recorded in the range, since not
+            everyone gets them. */}
+        {trends.days.some((day) => day.period) && (
+          <section aria-labelledby="periods">
+            <h2 id="periods">Periods</h2>
+            <ul className="legend">
+              <li>
+                A mark is a day inside a period you recorded on the <Link to="/periods">Periods</Link> page.
+              </li>
+              <li>Blank: no period recorded that day.</li>
+            </ul>
+            <PeriodChart days={trends.days} />
+          </section>
+        )}
         <section aria-labelledby="symptoms">
           <h2 id="symptoms">Symptoms</h2>
           <ul className="legend">

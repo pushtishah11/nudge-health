@@ -78,7 +78,7 @@ test("each report is listed, newest first as the API orders them, with the year"
   ]);
   const menu = within(screen.getByRole("navigation", { name: "Main" }));
   expect(menu.getAllByRole("link").map((link) => link.textContent)).toEqual([
-    "Today", "Trends", "Patterns", "Labs", "For my doctor",
+    "Today", "Trends", "Patterns", "Labs", "Periods", "For my doctor",
   ]);
   expect(menu.getByRole("link", { name: "Labs" }).getAttribute("href")).toBe("/labs");
 });

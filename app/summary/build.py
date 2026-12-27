@@ -10,6 +10,7 @@ from datetime import date
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.dates import local_today
 from app.insights.days import check_in_days
 from app.insights.refresh import refresh
 from app.labs.reports import LabReportOut, confirmed_reports
@@ -17,6 +18,7 @@ from app.models import User
 from app.summary import sections
 from app.summary.sections import (
     BowelSection,
+    PeriodSection,
     QuestionLine,
     RatingLine,
     RedFlagLine,
@@ -48,6 +50,7 @@ class Summary(BaseModel):
     # Reports whose sample was taken in the range, oldest first, each result
     # as the Labs page shows it.
     labs: list[LabReportOut]
+    periods: PeriodSection
     red_flags: list[RedFlagLine]
     insights: list[InsightLine]
     questions: list[QuestionLine]
@@ -61,6 +64,7 @@ def build_summary(
     `today` is for tests."""
     if start > end:
         raise ValueError("start is after end")
+    today = today or local_today(user.timezone)
 
     days = check_in_days(session, user.id, start, end)
     ratings, sleep = sections.ratings(session, user.id, days)
@@ -79,6 +83,9 @@ def build_summary(
         bowel=sections.bowel(session, user.id, days),
         # Read newest first, like the Labs page; the summary runs oldest first.
         labs=confirmed_reports(session, user.id, between=(start, end))[::-1],
+        # A period still going is counted up to today, as on the Periods page,
+        # even when the range ends earlier.
+        periods=sections.periods(session, user.id, start, end, today),
         red_flags=sections.red_flags(session, user.id, start, end),
         insights=[InsightLine(id=row.id, text=row.text) for row in insights],
         questions=sections.open_questions(session, user.id),

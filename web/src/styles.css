@@ -278,6 +278,15 @@ form.lab-form {
   margin: 1.5rem 0;
 }
 
+/* Periods: a plain list of days, nothing marking one out. */
+article.period {
+  margin: 1.5rem 0;
+}
+
+form.period-form {
+  margin: 1.5rem 0;
+}
+
 /* Uploads waiting to be checked, kept apart from the saved reports. */
 section.to-check {
   border: 1px solid #000;
