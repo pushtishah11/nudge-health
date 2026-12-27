@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime
 import pytest
 from sqlalchemy import select
 
-from app.insights.days import check_in_days
+from app.insights.days import check_in_days, worst_severity
 from app.models import DailyLog, Meal, Symptom, SymptomEntry, User
 from app.packs.sync import sync
 from app.tracking import start_tracking, stop_tracking
@@ -104,6 +104,39 @@ def test_no_check_ins_means_no_days(session, user):
     assert check_in_days(session, user.id, DEC[1], DEC[7]) == []
 
 
+def test_worst_severity_is_the_worst_given_each_day(session, user):
+    start_tracking(session, user.id, ["bloating"], on=DEC[1])
+    # Dec 1: severe then mild. Dec 2: moderate, then one without a severity.
+    # Dec 3: logged with no severity at all. Dec 4: severe, but no check-in.
+    for day in (DEC[1], DEC[2], DEC[3]):
+        _check_in(session, user, day)
+    _symptom(session, user, DEC[1], "bloating", severity=3)
+    _symptom(session, user, DEC[1], "bloating", severity=1)
+    _symptom(session, user, DEC[2], "bloating", severity=2)
+    _symptom(session, user, DEC[2], "bloating")
+    _symptom(session, user, DEC[3], "bloating")
+    _symptom(session, user, DEC[4], "bloating", severity=3)
+    # Free text is grouped by its words, whatever the case and spaces.
+    for words, severity in ((" Itchy eyes ", 2), ("itchy EYES", 1)):
+        session.add(SymptomEntry(
+            user_id=user.id, log_date=DEC[1], other_text=words, severity=severity, source="dashboard"
+        ))
+    # Someone else's worse day changes nothing.
+    other = _new_user(session)
+    _check_in(session, other, DEC[3])
+    _symptom(session, other, DEC[3], "bloating", severity=3)
+    session.flush()
+
+    days = check_in_days(session, user.id, DEC[1], DEC[4])
+
+    assert worst_severity(session, user.id, days) == {
+        ("bloating", DEC[1]): 3,
+        ("bloating", DEC[2]): 2,
+        ("bloating", DEC[3]): None,
+        ("text:itchy eyes", DEC[1]): 2,
+    }
+
+
 def _new_user(session) -> User:
     user = User(channel="in_app", timezone="Asia/Kolkata", consent_at=datetime.now(UTC))
     session.add(user)
@@ -117,9 +150,11 @@ def _check_in(session, user, day):
     ))
 
 
-def _symptom(session, user, day, key):
+def _symptom(session, user, day, key, severity=None):
     symptom_id = session.scalar(select(Symptom.id).where(Symptom.key == key))
-    session.add(SymptomEntry(user_id=user.id, log_date=day, symptom_id=symptom_id, source="dashboard"))
+    session.add(SymptomEntry(
+        user_id=user.id, log_date=day, symptom_id=symptom_id, severity=severity, source="dashboard"
+    ))
 
 
 def _meal(session, user, day, tags):

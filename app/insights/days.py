@@ -10,6 +10,9 @@ Every insight starts here, so the rules about missing data are written once:
   with no meals tells us nothing about dairy, so its answer is None too.
 
 Insights count only True and False, and leave None days out.
+
+How bad a symptom was is counted here too (worst_severity), so the summary
+and trends can't work out "worst that day" differently.
 """
 
 import uuid
@@ -22,6 +25,10 @@ from sqlalchemy.orm import Session
 
 from app.models import DailyLog, Meal, Symptom, SymptomEntry
 from app.tracking import tracked_between
+
+# Marks free text apart from catalog keys, so typing "bloating" doesn't merge
+# into the catalog symptom.
+FREE_TEXT = "text:"
 
 
 @dataclass(frozen=True)
@@ -95,3 +102,22 @@ def check_in_days(session: Session, user_id: uuid.UUID, start: date, end: date) 
         )
         for day in dates
     ]
+
+
+def worst_severity(
+    session: Session, user_id: uuid.UUID, days: list[Day]
+) -> dict[tuple[str, date], int | None]:
+    """For each symptom and checked-in day it was logged, its worst severity
+    (None if none was given). Free text is grouped by its words, lowercased."""
+    dates = [d.log_date for d in days]
+    worst: dict[tuple[str, date], int | None] = {}
+    rows = session.execute(
+        select(SymptomEntry.log_date, Symptom.key, SymptomEntry.other_text, SymptomEntry.severity)
+        .outerjoin(Symptom, Symptom.id == SymptomEntry.symptom_id)
+        .where(SymptomEntry.user_id == user_id, SymptomEntry.log_date.in_(dates))
+    )
+    for log_date, key, other_text, severity in rows:
+        name = key or FREE_TEXT + other_text.strip().lower()
+        known = worst.get((name, log_date))
+        worst[(name, log_date)] = max((s for s in (known, severity) if s is not None), default=None)
+    return worst
