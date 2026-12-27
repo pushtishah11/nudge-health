@@ -9,6 +9,7 @@ import { getSettings, saveSettings, type Settings as SavedSettings } from "../ap
 import { errorText } from "../errors";
 import { useSignedIn } from "../SignedIn";
 import { asSent, TrackingChoices, type Choices } from "./TrackingChoices";
+import { YourData } from "./YourData";
 
 export const WHEN_IT_COUNTS =
   "A symptom you add is tracked from today, or from tomorrow if you've already checked in today. One you " +
@@ -100,6 +101,8 @@ export function Settings() {
     <main>
       <h1>Settings</h1>
       {body}
+      {/* Needs nothing loaded, so it's there even if what you track isn't. */}
+      <YourData />
     </main>
   );
 }

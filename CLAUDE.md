@@ -321,6 +321,33 @@ symptoms, trouble swallowing, repeated vomiting.
 - A change takes `lock` on the person's row first, so two saves at once
   can't both start the same symptom.
 
+## Your data
+
+- A person can download everything stored about them, and delete their
+  account with everything in it (`app/api/account.py`). Anyone signed in
+  can do both, set up or not.
+- `GET /account/export` (`app/users/export.py`) copies every table with a
+  `user_id`, row by row and column by column as stored, minus the
+  `user_id`. The tables are read from the schema, so a new one is in the
+  copy without being added anywhere. Only the sign-in secrets
+  (`sign_in_tokens`, `auth_sessions`) are left out (`LEFT_OUT`). Ids are
+  kept so rows can be followed to each other, and the shared symptoms and
+  packs the rows point at are added with their names. Lab numbers stay
+  text, so every digit is kept. PDFs aren't in it: each downloads from
+  Labs. It's sent as a file named `nudge-data.json`, no-store, nosniff.
+- `DELETE /account` needs `{"confirm": "delete my account"}`, exactly.
+  `delete_account` (`app/users/accounts.py`) deletes the user row, and every
+  table holding their data deletes with it on cascade, in one statement:
+  there's no list of tables to forget one in. The lab PDFs are removed only
+  after the commit, so a failed delete never leaves a report without its
+  PDF; one that can't be removed is logged by its name. The browser is
+  signed out, and the email is free to sign up with again.
+- `tests/everything.py` gives a made-up person a row in every table with a
+  `user_id`, and a test fails if one is missing, so the delete and export
+  tests cover a new table as soon as it exists.
+- It deletes what Nudge stores, and the page says so: what was already sent
+  to Anthropic is kept, if at all, under Anthropic's terms.
+
 ## Labs
 
 - A report is typed in by hand, or uploaded as a PDF and read into a draft.
@@ -480,6 +507,11 @@ symptoms, trouble swallowing, repeated vomiting.
   (`TrackingChoices.tsx`), filled in with what's tracked now, and says when
   a change starts counting. Saving shows what the API saved, and hands the
   gate the new name and time zone, so every page's today follows at once.
+  Below it, Your data: "Download my data" is a plain link to the export,
+  so the browser saves the file and no script holds the data. Deleting
+  says what it deletes and what it can't reach, waits until "delete my
+  account" is typed, then replaces the page with sign-in, which says the
+  account was deleted (only when it was).
 - A failure that means the page is out of date (a question, pattern, lab
   report, period, medicine or visit that's gone, a draft or upload dealt
   with elsewhere) reloads it rather than showing an error.
@@ -652,3 +684,5 @@ Known gaps, deliberately left until there is somewhere real to launch:
   response times don't hint at which emails have accounts.
 - A per-IP limit on sign-up and sign-in requests.
 - A cleanup job for accounts that never verify (they hold no health data).
+- Deleting an account confirmed by an emailed link, not only typed words,
+  since a session lasts 30 days and a shared computer could be signed in.
