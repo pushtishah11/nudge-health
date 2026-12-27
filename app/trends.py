@@ -19,6 +19,11 @@ when a dose of it was said: taken, or not taken. A check-in that doesn't
 mention it says nothing, so that day stays unknown, never "not taken".
 There's no count of days taken: that would read as a score.
 
+Activity comes only from confirmed check-ins too, as the person said it: the
+words, and the minutes only when they gave them. A check-in that mentions
+none means none was logged, not that there wasn't any. Nothing is totalled
+or measured against a goal.
+
 Plain counting and lookups, no averages. Every query filters by the user.
 """
 
@@ -33,9 +38,15 @@ from sqlalchemy.orm import Session
 from app.dates import local_today
 from app.insights.days import check_in_days, worst_severity
 from app.medications import recorded_medications
-from app.models import BowelEntry, DailyLog, MedDose, User
+from app.models import BowelEntry, DailyLog, MedDose, User, Workout
 from app.packs import SYMPTOM_LABELS
 from app.periods import recorded_periods
+
+
+class TrendActivity(BaseModel):
+    # In the person's words, with minutes only when they gave them.
+    what: str
+    minutes: int | None
 
 
 class TrendDay(BaseModel):
@@ -51,6 +62,8 @@ class TrendDay(BaseModel):
     no_bowel_movement: bool
     # The Bristol type of each bowel movement logged, None where not said.
     bowel_types: list[int | None]
+    # Each activity logged that day. Empty only means none was logged.
+    activities: list[TrendActivity]
     # Inside a period the person recorded, one still going included. False
     # only means none was recorded that day, not that there wasn't one.
     period: bool
@@ -110,6 +123,7 @@ def build_trends(session: Session, user: User, start: date, end: date, *, today:
     days = {day.log_date: day for day in check_in_days(session, user.id, start, end)}
     logs = _logs(session, user.id, list(days))
     bowel = _bowel_types(session, user.id, list(days))
+    activities = _activities(session, user.id, list(days))
     worst = worst_severity(session, user.id, list(days.values()))
     # Each period's days, the way the Periods page counts them: a period
     # still going runs up to today.
@@ -132,6 +146,7 @@ def build_trends(session: Session, user: User, start: date, end: date, *, today:
             sleep_hours=log.sleep_hours if log else None,
             no_bowel_movement=log.no_bowel_movement if log else False,
             bowel_types=bowel.get(on, []),
+            activities=activities.get(on, []),
             period=on in period_days,
         ))
 
@@ -202,3 +217,16 @@ def _bowel_types(session: Session, user_id: uuid.UUID, dates: list[date]) -> dic
         on: sorted(found, key=lambda stool_type: (stool_type is None, stool_type or 0))
         for on, found in types.items()
     }
+
+
+def _activities(session: Session, user_id: uuid.UUID, dates: list[date]) -> dict[date, list[TrendActivity]]:
+    """Each check-in day's activities, by their words and then minutes, so
+    the order is the same every time. Postgres sorts "not said" last."""
+    found: dict[date, list[TrendActivity]] = defaultdict(list)
+    for log_date, what, minutes in session.execute(
+        select(Workout.log_date, Workout.type, Workout.duration_min)
+        .where(Workout.user_id == user_id, Workout.log_date.in_(dates))
+        .order_by(Workout.type, Workout.duration_min)
+    ):
+        found[log_date].append(TrendActivity(what=what, minutes=minutes))
+    return found

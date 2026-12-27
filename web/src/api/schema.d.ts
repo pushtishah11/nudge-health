@@ -1439,6 +1439,13 @@ export interface components {
             /** Days */
             days: components["schemas"]["SymptomDay"][];
         };
+        /** TrendActivity */
+        TrendActivity: {
+            /** What */
+            what: string;
+            /** Minutes */
+            minutes: number | null;
+        };
         /** TrendDay */
         TrendDay: {
             /**
@@ -1460,6 +1467,8 @@ export interface components {
             no_bowel_movement: boolean;
             /** Bowel Types */
             bowel_types: (number | null)[];
+            /** Activities */
+            activities: components["schemas"]["TrendActivity"][];
             /** Period */
             period: boolean;
         };

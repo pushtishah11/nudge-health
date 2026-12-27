@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime
 import pytest
 from sqlalchemy import select
 
-from app.models import BowelEntry, DailyLog, MedDose, Medication, Period, Symptom, SymptomEntry, User
+from app.models import BowelEntry, DailyLog, MedDose, Medication, Period, Symptom, SymptomEntry, User, Workout
 from app.packs.sync import sync
 from app.tracking import start_tracking, stop_tracking
 from app.trends import build_trends
@@ -141,6 +141,27 @@ def test_a_medicines_days_are_taken_not_taken_or_unknown(session, user, week):
     ]
 
 
+def test_a_check_in_days_activities_are_as_said(session, user, week):
+    _activity(session, user, DEC[1], "yoga")
+    _activity(session, user, DEC[1], "evening walk", minutes=30)
+    _activity(session, user, DEC[1], "evening walk", minutes=10)
+    _activity(session, user, DEC[1], "evening walk")
+    _activity(session, user, DEC[5], "gym gayi", minutes=45)
+    # An activity on a day without a check-in isn't counted, like everything else.
+    _activity(session, user, DEC[3], "badminton", minutes=60)
+    session.flush()
+
+    days = build_trends(session, user, DEC[1], DEC[5]).days
+
+    # By their words, then minutes, with "not said" last, the same every time.
+    assert [(a.what, a.minutes) for a in days[0].activities] == [
+        ("evening walk", 10), ("evening walk", 30), ("evening walk", None), ("yoga", None),
+    ]
+    assert [[(a.what, a.minutes) for a in d.activities] for d in days[1:]] == [
+        [], [], [], [("gym gayi", 45)],
+    ]
+
+
 def test_only_medicines_with_a_dose_in_the_range_have_a_row_in_the_medicines_pages_order(session, user, week):
     stopped = _medicine(session, user, "Iron", stopped_on=DEC[3])
     taking = _medicine(session, user, "vitamin D")
@@ -166,6 +187,7 @@ def test_another_users_data_is_not_included(session, user, week):
         _symptom(session, someone_else, day, "nausea", severity=3)
         _bowel(session, someone_else, day, 7)
     _period(session, someone_else, DEC[1], DEC[5])
+    _activity(session, someone_else, DEC[1], "walk", minutes=20)
     _dose(session, someone_else, _medicine(session, someone_else, "Thyronorm"), DEC[1], taken=True)
     # A row of theirs naming this user's medicine still isn't this user's.
     _dose(session, someone_else, _medicine(session, user, "Iron"), DEC[1], taken=True)
@@ -178,6 +200,7 @@ def test_another_users_data_is_not_included(session, user, week):
     assert (dec_4.checked_in, dec_4.energy, dec_4.bowel_types) == (False, None, [])
     assert [s.key for s in trends.symptoms] == ["bloating", "burping", "gas"]
     assert not any(d.period for d in trends.days)
+    assert not any(d.activities for d in trends.days)
     assert trends.medicines == []
 
 
@@ -232,3 +255,7 @@ def _medicine(session, user, name, dose=None, stopped_on=None) -> Medication:
 
 def _dose(session, user, medicine, day, taken):
     session.add(MedDose(user_id=user.id, log_date=day, medication_id=medicine.id, taken=taken, source="dashboard"))
+
+
+def _activity(session, user, day, what, minutes=None):
+    session.add(Workout(user_id=user.id, log_date=day, type=what, duration_min=minutes, source="dashboard"))

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { getTrends, type Trends as TrendsData } from "../api/trends";
+import { ActivityChart } from "../charts/ActivityChart";
 import { BowelChart } from "../charts/BowelChart";
 import { CheckInChart } from "../charts/CheckInChart";
 import { MedicineChart } from "../charts/MedicineChart";
@@ -122,6 +123,18 @@ export function Trends() {
           </ul>
           <BowelChart days={trends.days} />
         </section>
+        {/* Only for someone with an activity logged in the range, so a page
+            without any doesn't look like a gap to fill. */}
+        {trends.days.some((day) => day.activities.length > 0) && (
+          <section aria-labelledby="activity">
+            <h2 id="activity">Activity</h2>
+            <ul className="legend">
+              <li>A dot is a day you logged an activity. Its tooltip, or the list, says what, in your words.</li>
+              <li>Blank: none logged, or no check-in.</li>
+            </ul>
+            <ActivityChart days={trends.days} />
+          </section>
+        )}
         {/* Only for someone who said a dose in the range, since not everyone
             takes medicines. */}
         {trends.medicines.length > 0 && (

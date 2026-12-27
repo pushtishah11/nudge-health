@@ -5100,6 +5100,31 @@
         ],
         "title": "SymptomTrend"
       },
+      "TrendActivity": {
+        "properties": {
+          "what": {
+            "type": "string",
+            "title": "What"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "what",
+          "minutes"
+        ],
+        "title": "TrendActivity"
+      },
       "TrendDay": {
         "properties": {
           "log_date": {
@@ -5173,6 +5198,13 @@
             "type": "array",
             "title": "Bowel Types"
           },
+          "activities": {
+            "items": {
+              "$ref": "#/components/schemas/TrendActivity"
+            },
+            "type": "array",
+            "title": "Activities"
+          },
           "period": {
             "type": "boolean",
             "title": "Period"
@@ -5188,6 +5220,7 @@
           "sleep_hours",
           "no_bowel_movement",
           "bowel_types",
+          "activities",
           "period"
         ],
         "title": "TrendDay"
