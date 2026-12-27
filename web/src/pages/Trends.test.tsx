@@ -41,7 +41,8 @@ function trends(
     end: dates.at(-1)!,
     days: dates.map((log_date) => ({
       log_date, checked_in: CHECKED_IN.includes(log_date), energy: null, mood: null, stress: null,
-      sleep_hours: null, no_bowel_movement: false, bowel_types: [], period: false, ...values[log_date],
+      sleep_hours: null, no_bowel_movement: false, bowel_types: [], activities: [], period: false,
+      ...values[log_date],
     })),
     symptoms: symptoms.map(([key, label, known]): SymptomTrend => ({
       key, label,
@@ -357,6 +358,37 @@ test("bowel movements are dots by type, and a ring only where none was said", as
   ]);
 });
 
+test("an activity day has a dot saying what, in the person's words, and blank otherwise", async () => {
+  showDays({
+    "2026-12-18": { activities: [{ what: "evening walk", minutes: 30 }, { what: "yoga", minutes: null }] },
+    "2026-12-21": { activities: [{ what: "gym gayi", minutes: 1 }] },
+  });
+  const activity = within(await screen.findByRole("region", { name: "Activity" }));
+
+  expect(activity.getByRole("img", { name: "Activity, day by day" })).toBeDefined();
+  // The 18th is the 26th column, so its middle is at 558, on the one row.
+  expect(centre("Fri 18 Dec: evening walk, 30 minutes; yoga")).toEqual([558, 6]);
+  expect(mark("Mon 21 Dec: gym gayi, 1 minute").getAttribute("class")).toBe("mark");
+  expect(document.querySelectorAll("svg[aria-label='Activity, day by day'] circle")).toHaveLength(2);
+  const dayList = within(activity.getByText("Show the days as a list").closest("details")!);
+  const list = dayList.getAllByRole("listitem").map((item) => item.textContent);
+  expect(list).toHaveLength(30);
+  expect(list.slice(-5)).toEqual([
+    "Fri 18 Dec: evening walk, 30 minutes; yoga", "Sat 19 Dec: no check-in", "Sun 20 Dec: none logged",
+    "Mon 21 Dec: gym gayi, 1 minute", "Tue 22 Dec: none logged",
+  ]);
+  // No totals or counts of active days: only what was said.
+  expect(activity.queryByText(/total|days active|\d+ of \d+/i)).toBeNull();
+});
+
+test("with no activity logged in the range there is no activity section", async () => {
+  showTrends();
+  await screen.findByText("Check-ins on 4 of 30 days.");
+
+  expect(screen.queryByRole("region", { name: "Activity" })).toBeNull();
+  expect(screen.queryByRole("img", { name: "Activity, day by day" })).toBeNull();
+});
+
 const THYRONORM: [string, string | null, DoseDays] = ["Thyronorm", "50 mcg", {
   "2026-12-18": { taken: 1 },
   "2026-12-20": { taken: 2, not_taken: 1 },
@@ -409,15 +441,19 @@ test("every chart keeps the same columns, so a day lines up down the page", asyn
   showTrends({
     [`GET ${LAST_30}`]: {
       status: 200,
-      body: trends("2026-11-23", 30, [], { ...VALUES, "2026-12-22": { period: true } }, [THYRONORM]),
+      body: trends(
+        "2026-11-23", 30, [],
+        { ...VALUES, "2026-12-22": { period: true, activities: [{ what: "walk", minutes: null }] } },
+        [THYRONORM],
+      ),
     },
   });
   await screen.findByRole("region", { name: "Bowel movements" });
 
   const charts = [...document.querySelectorAll("svg.day-chart")];
-  // Check-ins, periods, energy, mood, stress, sleep, bowel and one medicine
-  // (no symptoms tracked).
-  expect(charts.length).toBe(8);
+  // Check-ins, periods, energy, mood, stress, sleep, bowel, activity and one
+  // medicine (no symptoms tracked).
+  expect(charts.length).toBe(9);
   for (const chart of charts) {
     expect(chart.getAttribute("viewBox")!.split(" ").slice(0, 3)).toEqual(["0", "0", "648"]);
     expect(chart.querySelector("line.baseline")!.getAttribute("x1")).toBe("48");

@@ -16,6 +16,7 @@ import { WhenField, type When } from "./WhenField";
 type Symptom = Schemas["DraftSymptom"];
 type Meal = Schemas["DraftMeal"];
 type Bowel = Schemas["DraftBowel"];
+type Activity = Schemas["DraftActivity"];
 type Day = Schemas["DraftDay-Input"];
 type PeriodSaid = NonNullable<EditedDraft["period"]>;
 // A dose added here starts with neither taken nor not taken: the person says.
@@ -48,6 +49,7 @@ export function DraftEditor({ draft, logDate, latestDay, catalog, names, medicin
   const [symptoms, setSymptoms] = useState<Symptom[]>(draft.symptoms ?? []);
   const [meals, setMeals] = useState<Meal[]>(draft.meals ?? []);
   const [bowel, setBowel] = useState<Bowel[]>(draft.bowel ?? []);
+  const [activities, setActivities] = useState<Activity[]>(draft.activities ?? []);
   const [date, setDate] = useState(logDate);
   const [period, setPeriod] = useState<PeriodSaid | null>(draft.period ?? null);
   const [doses, setDoses] = useState<Dose[]>(draft.doses ?? []);
@@ -81,7 +83,7 @@ export function DraftEditor({ draft, logDate, latestDay, catalog, names, medicin
       checked.push({ ...dose, said: dose.said || medicine.name, taken: dose.taken });
     }
     setProblem(null);
-    onSave({ day, symptoms, meals, bowel, doses: checked, period, unclear: draft.unclear ?? [] }, date);
+    onSave({ day, symptoms, meals, bowel, doses: checked, activities, period, unclear: draft.unclear ?? [] }, date);
   }
 
   const groups = [{ key: "core", name: "Gut and general", symptoms: catalog.core }, ...catalog.packs];
@@ -275,6 +277,43 @@ export function DraftEditor({ draft, logDate, latestDay, catalog, names, medicin
         ))}
         <button type="button" onClick={addBowel}>
           Add a bowel movement
+        </button>
+      </fieldset>
+
+      <fieldset>
+        <legend>Activity</legend>
+        {activities.map((activity, n) => (
+          <div className="entry" key={n} role="group" aria-label={`Activity ${n + 1}`}>
+            <label>
+              What it was
+              <input
+                required
+                maxLength={200}
+                value={activity.what}
+                onChange={(e) => change(activities, setActivities, n, { what: e.target.value })}
+              />
+            </label>
+            {/* Left empty when no number was said: never estimated. */}
+            <label>
+              How long, in minutes
+              <input
+                type="number"
+                min={1}
+                max={1440}
+                value={activity.minutes ?? ""}
+                onChange={(e) =>
+                  change(activities, setActivities, n, { minutes: e.target.value === "" ? null : Number(e.target.value) })
+                }
+              />
+            </label>
+            <WhenField value={activity} onChange={(when: When) => change(activities, setActivities, n, when)} />
+            <button type="button" onClick={() => setActivities(without(activities, n))}>
+              Remove
+            </button>
+          </div>
+        ))}
+        <button type="button" onClick={() => setActivities([...activities, { what: "" }])}>
+          Add an activity
         </button>
       </fieldset>
 

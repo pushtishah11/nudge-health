@@ -3091,6 +3091,14 @@
             "maxItems": 20,
             "title": "Doses"
           },
+          "activities": {
+            "items": {
+              "$ref": "#/components/schemas/DraftActivity"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Activities"
+          },
           "period": {
             "anyOf": [
               {
@@ -3157,6 +3165,14 @@
             "maxItems": 20,
             "title": "Doses"
           },
+          "activities": {
+            "items": {
+              "$ref": "#/components/schemas/DraftActivity"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Activities"
+          },
           "period": {
             "anyOf": [
               {
@@ -3185,6 +3201,58 @@
         "type": "object",
         "title": "Draft",
         "description": "One reply's worth of logging, all for the message's log_date.\n\nAn empty draft is valid: \"all fine today\" is still a check-in."
+      },
+      "DraftActivity": {
+        "properties": {
+          "part_of_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartOfDay"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clock_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clock Time"
+          },
+          "what": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "What"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1440.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "what"
+        ],
+        "title": "DraftActivity",
+        "description": "Something active the person did: a walk, yoga, a dance class. Only a\nrecord of it, never measured against a goal."
       },
       "DraftBowel": {
         "properties": {
@@ -5032,6 +5100,31 @@
         ],
         "title": "SymptomTrend"
       },
+      "TrendActivity": {
+        "properties": {
+          "what": {
+            "type": "string",
+            "title": "What"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "what",
+          "minutes"
+        ],
+        "title": "TrendActivity"
+      },
       "TrendDay": {
         "properties": {
           "log_date": {
@@ -5105,6 +5198,13 @@
             "type": "array",
             "title": "Bowel Types"
           },
+          "activities": {
+            "items": {
+              "$ref": "#/components/schemas/TrendActivity"
+            },
+            "type": "array",
+            "title": "Activities"
+          },
           "period": {
             "type": "boolean",
             "title": "Period"
@@ -5120,6 +5220,7 @@
           "sleep_hours",
           "no_bowel_movement",
           "bowel_types",
+          "activities",
           "period"
         ],
         "title": "TrendDay"

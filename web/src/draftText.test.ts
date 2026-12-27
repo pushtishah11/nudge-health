@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import { namesFrom } from "./api/catalog";
 import {
+  activityLines,
   bowelLines,
   dayLines,
   doseLines,
@@ -76,6 +77,20 @@ test("bowel movements read with their type and when, if said", () => {
   ]);
 });
 
+test("an activity reads in the person's words, with minutes and when only if said", () => {
+  expect(
+    activityLines({
+      activities: [
+        { what: "evening walk", minutes: 30, part_of_day: "evening" },
+        { what: "yoga", minutes: 1 },
+        { what: "gym gayi", clock_time: "07:15:00" },
+        { what: "a long walk" },
+      ],
+    }),
+  ).toEqual(["evening walk, 30 minutes, in the evening", "yoga, 1 minute", "gym gayi, at 7:15 am", "a long walk"]);
+  expect(activityLines({})).toEqual([]);
+});
+
 test("a period reads as started or ended that day, and nothing when not said", () => {
   expect(periodLines({ period: "started" })).toEqual(["Started that day"]);
   expect(periodLines({ period: "ended" })).toEqual(["Ended that day"]);
@@ -122,6 +137,7 @@ test("a draft with nothing in it is just a check-in", () => {
   expect(isEmpty({ symptoms: [{ symptom_key: "gas" }] })).toBe(false);
   expect(isEmpty({ bowel: [{}] })).toBe(false);
   expect(isEmpty({ period: "started" })).toBe(false);
+  expect(isEmpty({ activities: [{ what: "yoga" }] })).toBe(false);
   expect(isEmpty({ doses: [{ said: "vitamin d", taken: false }] })).toBe(false);
   expect(isEmpty({ period: null })).toBe(true);
 });

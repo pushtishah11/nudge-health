@@ -62,6 +62,20 @@ def test_a_dose_is_read_as_given():
     assert Draft.model_validate({"doses": [{"said": "x" * 200, "taken": True}]}).doses[0].said == "x" * 200
 
 
+def test_an_activity_is_read_as_given():
+    draft = Draft.model_validate({"activities": [
+        {"what": "evening walk", "minutes": 30, "part_of_day": "evening"},
+        {"what": "yoga"},
+    ]})
+
+    walk, yoga = draft.activities
+    assert (walk.what, walk.minutes, walk.part_of_day) == ("evening walk", 30, "evening")
+    assert (yoga.what, yoga.minutes) == ("yoga", None)
+    assert Draft.model_validate(draft.model_dump(mode="json")) == draft
+    longest = Draft.model_validate({"activities": [{"what": "x" * 200, "minutes": 1440}, {"what": "y", "minutes": 1}]})
+    assert [(a.what, a.minutes) for a in longest.activities] == [("x" * 200, 1440), ("y", 1)]
+
+
 @pytest.mark.parametrize("said", ["started", "ended"])
 def test_a_period_starting_or_ending_that_day(said):
     assert Draft.model_validate({"period": said}).period == said
@@ -97,6 +111,15 @@ def test_a_period_starting_or_ending_that_day(said):
         {"doses": [{"said": "my tablet", "taken": True, "dose": "50 mcg"}]},
         {"doses": [{"said": "my tablet", "taken": True}] * 21},
         {"doses": [{"said": "x" * 201, "taken": True}]},
+        # An activity in their words, and minutes only as a whole number of them.
+        {"activities": [{"what": ""}]},
+        {"activities": [{"minutes": 30}]},
+        {"activities": [{"what": "x" * 201}]},
+        {"activities": [{"what": "walk", "minutes": 0}]},
+        {"activities": [{"what": "walk", "minutes": 1441}]},
+        {"activities": [{"what": "walk", "minutes": 1.5}]},
+        {"activities": [{"what": "walk", "intensity": 3}]},
+        {"activities": [{"what": "walk"}] * 21},
         # A period started or ended that day, nothing else.
         {"period": "day 3"},
         {"period": "Started"},

@@ -86,6 +86,22 @@ test.each([
   expect(card().queryByText("Nothing to log, just a check-in for that day.")).toBeNull();
 });
 
+test("activities are shown in the person's words, and are something to log", async () => {
+  const activities = [{ what: "evening walk", minutes: 30, part_of_day: "evening" as const }, { what: "yoga" }];
+  showDraft({ ...pending, draft: { day: { no_bowel_movement: false }, activities }, not_mentioned: [] });
+  await shownCard();
+
+  expect(lines("Activity")).toEqual(["evening walk, 30 minutes, in the evening", "yoga"]);
+  expect(card().queryByText("Nothing to log, just a check-in for that day.")).toBeNull();
+});
+
+test("a draft without activities has no activity heading", async () => {
+  showDraft();
+  await (await shownCard()).findByText("Energy: 3 of 5");
+
+  expect(card().queryByRole("heading", { name: "Activity" })).toBeNull();
+});
+
 test("a draft without a period has no period heading", async () => {
   showDraft();
   await (await shownCard()).findByText("Energy: 3 of 5");

@@ -31,6 +31,7 @@ from app.models import (
     Symptom,
     SymptomEntry,
     User,
+    Workout,
 )
 from app.periods import OVERLAPS
 from app.packs.sync import sync
@@ -393,6 +394,56 @@ def test_a_dose_of_a_medicine_that_isnt_theirs_is_refused_and_nothing_is_saved(s
     _assert_nothing_saved(session, user, message)
 
 
+# ---------------------------------------------------------------- activity
+
+
+def test_activities_are_saved_as_said_with_the_check_in(session, user):
+    draft = {**FULL, "activities": [
+        {"what": "evening walk", "minutes": 30, "part_of_day": "evening"},
+        {"what": "yoga"},
+    ]}
+    message = _reply(session, user, draft)
+
+    assert confirm_draft(session, user, message.id, now=NOW) is None
+
+    activities = _all(session, Workout, user)
+    assert {(a.type, a.duration_min, a.part_of_day) for a in activities} == {
+        ("evening walk", 30, "evening"), ("yoga", None, None),
+    }
+    for activity in activities:
+        # Never worked out from the words.
+        assert activity.intensity is None
+        assert (activity.log_date, activity.source, activity.message_id) == (DEC_1, "chat", message.id)
+    assert _day(session, user, DEC_1).checked_in_at == NOW
+
+
+def test_an_activity_at_a_clock_time_is_saved_in_utc(session, user):
+    message = _reply(session, user, {"activities": [{"what": "badminton", "clock_time": "07:00"}]})
+
+    confirm_draft(session, user, message.id, now=NOW)
+
+    [activity] = _all(session, Workout, user)
+    # 7am in Kolkata is 1:30am in UTC.
+    assert activity.occurred_at == datetime(2026, 12, 1, 1, 30, tzinfo=UTC)
+
+
+def test_activities_move_with_the_draft(session, user):
+    message = _reply(session, user, {"activities": [{"what": "walk"}]})
+
+    confirm_draft(session, user, message.id, log_date=DEC_2, now=NOW)
+
+    assert [a.log_date for a in _all(session, Workout, user)] == [DEC_2]
+
+
+def test_a_draft_refused_for_something_else_saves_no_activity(session, user):
+    message = _reply(session, user, {"activities": [{"what": "walk"}], "doses": [{"said": "my tablet", "taken": True}]})
+
+    with pytest.raises(BadDraft, match=NO_MEDICINE):
+        confirm_draft(session, user, message.id, now=NOW)
+
+    _assert_nothing_saved(session, user, message)
+
+
 # ---------------------------------------------------------------- periods
 
 
@@ -570,6 +621,6 @@ def _all(session, model, user) -> list:
 
 def _assert_nothing_saved(session, user, message, status="pending"):
     assert session.scalar(select(func.count()).select_from(DailyLog).where(DailyLog.user_id == user.id)) == 0
-    for model in (SymptomEntry, Meal, BowelEntry):
+    for model in (SymptomEntry, Meal, BowelEntry, MedDose, Workout):
         assert _all(session, model, user) == []
     assert message.status == status
