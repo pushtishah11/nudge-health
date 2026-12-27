@@ -1,6 +1,9 @@
 # Secrets: real values live only in .env on your own machine
 .env
 
+# Uploaded lab report PDFs (LAB_FILES_DIR)
+lab_files/
+
 # Python
 __pycache__/
 *.py[cod]

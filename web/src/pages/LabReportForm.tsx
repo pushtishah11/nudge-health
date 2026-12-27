@@ -1,6 +1,8 @@
-// The form for one lab report, used to add one and to edit one: the day the
-// sample was taken, the lab, then each result in the report's own order.
-// Saving an edit replaces the whole report, so the form is always all of it.
+// The form for one lab report, used to add one, to edit one, and to check an
+// upload: the day the sample was taken, the lab, then each result in the
+// report's own order. Saving an edit replaces the whole report, so the form
+// is always all of it. An upload's form starts from what was read from its
+// PDF, each result with the page it's on, and links to the PDF itself.
 //
 // Problems are checked here, in the page's own words, before anything is
 // sent; the API checks everything again.
@@ -13,6 +15,8 @@ import {
   MAX_RESULTS,
   MAX_UNIT,
   MAX_VALUE,
+  pdfAddress,
+  type LabDraft,
   type LabReport,
   type LabReportIn,
 } from "../api/labs";
@@ -24,13 +28,28 @@ export const needsName = (n: number) => `Result ${n} needs the test's name.`;
 export const needsValue = (n: number) => `Result ${n} needs its value.`;
 export const rangeNotNumber = (n: number) => `Result ${n}: write each end of the range as a plain number, like 0.4.`;
 export const rangeBackwards = (n: number) => `Result ${n}: the range's low end is above its high end.`;
+export const CHECK_AGAINST_PDF =
+  "This was read from your PDF by an AI and may have mistakes. Check every value against the PDF and fix " +
+  "anything that's wrong. Nothing is saved until you do.";
+export const TYPE_FROM_PDF = "Type the results in from your PDF. Nothing is saved until you do.";
+export const onPage = (page: number) => `Page ${page} of the PDF`;
 
 // One result as the form holds it. `key` is a listed test's key, or "" for
-// one that isn't in the list; `id` only keeps React's rows apart.
-type Row = { id: number; key: string; name: string; value: string; unit: string; low: string; high: string };
+// one that isn't in the list; `id` only keeps React's rows apart. `page` is
+// where an uploaded result was read from, to find it in the PDF.
+type Row = {
+  id: number;
+  key: string;
+  name: string;
+  value: string;
+  unit: string;
+  low: string;
+  high: string;
+  page: number | null;
+};
 
 let nextId = 0;
-const blankRow = (): Row => ({ id: nextId++, key: "", name: "", value: "", unit: "", low: "", high: "" });
+const blankRow = (): Row => ({ id: nextId++, key: "", name: "", value: "", unit: "", low: "", high: "", page: null });
 // A row left completely empty is skipped, so an extra one does no harm.
 const isBlank = (row: Row) => !row.key && ![row.name, row.value, row.unit, row.low, row.high].some((f) => f.trim());
 
@@ -53,8 +72,9 @@ function formProblem(collectedOn: string, rows: Row[], today: string): string | 
 
 type Props = {
   catalog: Catalog;
-  // The report being edited, or none for a new one.
+  // The report being edited, the upload being checked, or neither for a new one.
   report?: LabReport;
+  upload?: LabDraft;
   today: string;
   busy: boolean;
   // Why the last save didn't work, from the page.
@@ -63,26 +83,28 @@ type Props = {
   onCancel: () => void;
 };
 
-export function LabReportForm({ catalog, report, today, busy, saveProblem, onSave, onCancel }: Props) {
+export function LabReportForm({ catalog, report, upload, today, busy, saveProblem, onSave, onCancel }: Props) {
   const markers = [...catalog.core_markers, ...catalog.packs.flatMap((pack) => pack.markers)];
   const labelOf = (key: string) => markers.find((m) => m.key === key)?.label;
 
-  const [collectedOn, setCollectedOn] = useState(report?.collected_on ?? "");
-  const [labName, setLabName] = useState(report?.lab_name ?? "");
-  const [rows, setRows] = useState<Row[]>(() =>
-    report
-      ? report.results.map((r) => ({
-          id: nextId++,
-          // A key no longer listed shows as "not in the list", name kept.
-          key: r.marker_key && labelOf(r.marker_key) ? r.marker_key : "",
-          name: r.marker,
-          value: r.value,
-          unit: r.unit ?? "",
-          low: r.low ?? "",
-          high: r.high ?? "",
-        }))
-      : [blankRow()],
-  );
+  const read = upload?.draft;
+  const [collectedOn, setCollectedOn] = useState(report?.collected_on ?? read?.collected_on ?? "");
+  const [labName, setLabName] = useState(report?.lab_name ?? read?.lab_name ?? "");
+  const [rows, setRows] = useState<Row[]>(() => {
+    const results = report?.results ?? read?.results ?? [];
+    if (results.length === 0) return [blankRow()];
+    return results.map((r) => ({
+      id: nextId++,
+      // A key no longer listed shows as "not in the list", name kept.
+      key: r.marker_key && labelOf(r.marker_key) ? r.marker_key : "",
+      name: r.marker,
+      value: r.value,
+      unit: r.unit ?? "",
+      low: r.low ?? "",
+      high: r.high ?? "",
+      page: "page" in r ? r.page : null,
+    }));
+  });
   const [problem, setProblem] = useState<string | null>(null);
 
   const change = (id: number, fields: Partial<Row>) =>
@@ -115,12 +137,29 @@ export function LabReportForm({ catalog, report, today, busy, saveProblem, onSav
     });
   }
 
-  const title = report ? "Edit this report" : "Add a lab report";
+  const checking = Boolean(read?.results.length);
+  const title = report
+    ? "Edit this report"
+    : upload
+      ? checking
+        ? "Check this report"
+        : "Type in this report"
+      : "Add a lab report";
   return (
     // The browser's own checks are off so every problem is said in the
     // same words; max still keeps future days out of the date picker.
     <form onSubmit={save} aria-label={title} className="lab-form" noValidate>
       <h2>{title}</h2>
+      {upload && (
+        <>
+          <p>{checking ? CHECK_AGAINST_PDF : TYPE_FROM_PDF}</p>
+          <p>
+            <a href={pdfAddress(upload.id)} target="_blank" rel="noreferrer">
+              Open the PDF
+            </a>
+          </p>
+        </>
+      )}
       <label>
         Day the sample was taken
         <input type="date" max={today} value={collectedOn} onChange={(e) => setCollectedOn(e.target.value)} />
@@ -133,6 +172,7 @@ export function LabReportForm({ catalog, report, today, busy, saveProblem, onSav
       {rows.map((row, index) => (
         <fieldset key={row.id}>
           <legend>Result {index + 1}</legend>
+          {row.page !== null && <p>{onPage(row.page)}</p>}
           <label>
             Test
             <select value={row.key} onChange={(e) => pick(row, e.target.value)}>

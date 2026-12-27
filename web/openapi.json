@@ -1153,6 +1153,7 @@
           "lab reports"
         ],
         "summary": "Delete Report",
+        "description": "Delete a report, checked or not, with its results and its PDF.",
         "operationId": "delete_report_lab_reports__report_id__delete",
         "parameters": [
           {
@@ -1185,6 +1186,247 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/lab-reports/upload": {
+      "post": {
+        "tags": [
+          "lab reports"
+        ],
+        "summary": "Upload Report",
+        "description": "Upload a lab report PDF. It comes back as a draft to check, or as\nfailed, to type in from the PDF.",
+        "operationId": "upload_report_lab_reports_upload_post",
+        "parameters": [
+          {
+            "name": "nudge_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nudge Session"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabDraftOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/pdf": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/lab-reports/drafts": {
+      "get": {
+        "tags": [
+          "lab reports"
+        ],
+        "summary": "List Drafts",
+        "description": "Uploaded reports not yet checked, newest upload first.",
+        "operationId": "list_drafts_lab_reports_drafts_get",
+        "parameters": [
+          {
+            "name": "nudge_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nudge Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LabDraftOut"
+                  },
+                  "title": "Response List Drafts Lab Reports Drafts Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/lab-reports/{report_id}/file": {
+      "get": {
+        "tags": [
+          "lab reports"
+        ],
+        "summary": "Report File",
+        "description": "The report's PDF, to check a draft against. Any report with one.",
+        "operationId": "report_file_lab_reports__report_id__file_get",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "nudge_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nudge Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/lab-reports/{report_id}/confirm": {
+      "post": {
+        "tags": [
+          "lab reports"
+        ],
+        "summary": "Confirm Report",
+        "description": "Save a report the person has checked: a draft as they corrected it, or\none typed in from a PDF that couldn't be read. It gets the same checks as\na typed-in report, and the draft is cleared.",
+        "operationId": "confirm_report_lab_reports__report_id__confirm_post",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "nudge_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nudge Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabReportIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabReportOut"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -2427,6 +2669,86 @@
         ],
         "title": "DraftMeal"
       },
+      "DraftResult": {
+        "properties": {
+          "marker": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Marker"
+          },
+          "marker_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marker Key"
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Value"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "marker",
+          "marker_key",
+          "value",
+          "unit",
+          "low",
+          "high",
+          "page"
+        ],
+        "title": "DraftResult"
+      },
       "DraftSymptom": {
         "properties": {
           "part_of_day": {
@@ -2557,6 +2879,87 @@
           "counts"
         ],
         "title": "InsightOut"
+      },
+      "LabDraft": {
+        "properties": {
+          "collected_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collected On"
+          },
+          "lab_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lab Name"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/DraftResult"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Results"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "collected_on",
+          "lab_name",
+          "results"
+        ],
+        "title": "LabDraft",
+        "description": "What the model returns. Every field has to be given, even if empty,\nso it decides each one instead of leaving it out."
+      },
+      "LabDraftOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "uploaded_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Uploaded At"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LabDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "uploaded_at",
+          "draft"
+        ],
+        "title": "LabDraftOut"
       },
       "LabReportIn": {
         "properties": {

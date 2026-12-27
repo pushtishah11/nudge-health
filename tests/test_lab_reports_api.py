@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 
 from app.api.deps import get_session
-from app.api.lab_reports import MAX_RESULTS
+from app.labs.limits import MAX_RESULTS
 from app.dates import local_today
 from app.main import app
 from app.models import LabReport, LabResult, User
@@ -233,16 +233,17 @@ def test_a_report_is_deleted_with_its_results(client, auth_headers, session, use
     assert client.delete(f"/lab-reports/{added['id']}", headers=headers).status_code == 404
 
 
-def test_a_report_not_yet_confirmed_is_not_shown_or_changed(client, auth_headers, session, user):
-    # What a PDF upload will be before the person checks it.
-    draft = LabReport(user_id=user.id, status=LabReportStatus.EXTRACTED)
+def test_a_report_not_yet_confirmed_is_not_shown_or_edited(client, auth_headers, session, user):
+    # A PDF upload before the person checks it. Deleting it is discarding it,
+    # tested with the uploads.
+    draft = LabReport(user_id=user.id, status=LabReportStatus.EXTRACTED, file_path="made-up.pdf",
+                      parsed={"collected_on": None, "lab_name": None, "results": []})
     session.add(draft)
     session.flush()
     headers = auth_headers(user)
 
     assert client.get("/lab-reports", headers=headers).json() == []
     assert client.put(f"/lab-reports/{draft.id}", json=_report(), headers=headers).status_code == 404
-    assert client.delete(f"/lab-reports/{draft.id}", headers=headers).status_code == 404
     session.refresh(draft)
     assert (draft.status, draft.collected_on) == ("extracted", None)
 

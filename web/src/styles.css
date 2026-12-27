@@ -278,6 +278,17 @@ form.lab-form {
   margin: 1.5rem 0;
 }
 
+/* Uploads waiting to be checked, kept apart from the saved reports. */
+section.to-check {
+  border: 1px solid #000;
+  margin: 1.5rem 0;
+  padding: 0 1rem;
+}
+
+article.lab-upload {
+  margin: 1rem 0;
+}
+
 /* The two ends of a range side by side. */
 .range-ends {
   display: flex;

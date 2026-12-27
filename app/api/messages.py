@@ -31,7 +31,8 @@ from app.chat.confirm import (
 )
 from app.chat.draft import Draft
 from app.chat.inbox import Drafter, draft_message, save_inbound, send_reply
-from app.chat.parse import DrafterNotConfigured, make_draft
+from app.chat.parse import make_draft
+from app.claude import DrafterNotConfigured
 from app.models import Message, User
 from app.models.chat import Direction, DraftStatus
 from app.models.people import Channel

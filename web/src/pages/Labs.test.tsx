@@ -50,11 +50,13 @@ const OLDER: LabReport = {
 const SAVED_TSH = { marker: "TSH", marker_key: "tsh", value: "2.1", unit: "mIU/L", low: "0.4", high: "4.0", position: "within" };
 
 type Answers = Parameters<typeof fakeApi>[0];
+const NO_DRAFTS = { "GET /lab-reports/drafts": { status: 200, body: [] } };
 function showLabs(answers: Answers = {}) {
   const calls = fakeApi({
     "GET /auth/me": { status: 200, body: USER },
     "GET /catalog": { status: 200, body: CATALOG },
     "GET /lab-reports": { status: 200, body: [RECENT, OLDER] },
+    ...NO_DRAFTS,
     ...answers,
   });
   renderAt("/labs");
@@ -108,7 +110,7 @@ test("a page that can't load says why and can try again", async () => {
   showLabs({ "GET /lab-reports": "offline" });
 
   expect(await screen.findByText(OFFLINE)).toBeDefined();
-  fakeApi({ "GET /lab-reports": { status: 200, body: [] }, "GET /catalog": { status: 200, body: CATALOG } });
+  fakeApi({ "GET /lab-reports": { status: 200, body: [] }, "GET /catalog": { status: 200, body: CATALOG }, ...NO_DRAFTS });
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
   expect(await screen.findByText(NONE_YET)).toBeDefined();
@@ -141,12 +143,15 @@ test("a report is added, a listed test filling in its name, and the list is load
     "POST /lab-reports": { status: 201, body: saved },
     "GET /lab-reports": { status: 200, body: [saved] },
     "GET /catalog": { status: 200, body: CATALOG },
+    ...NO_DRAFTS,
   });
   await userEvent.click(adding.getByRole("button", { name: "Save" }));
 
   expect(await screen.findByRole("article", { name: "Sun 20 Dec 2026, Made-up Labs" })).toBeDefined();
   expect(screen.queryByRole("form")).toBeNull();
-  expect(after.map((c) => `${c.method} ${c.path}`)).toEqual(["POST /lab-reports", "GET /lab-reports", "GET /catalog"]);
+  expect(after.map((c) => `${c.method} ${c.path}`)).toEqual([
+    "POST /lab-reports", "GET /lab-reports", "GET /lab-reports/drafts", "GET /catalog",
+  ]);
   expect(after[0]!.body).toEqual({
     collected_on: "2026-12-20", lab_name: "Made-up Labs",
     results: [
@@ -293,6 +298,7 @@ test("a report is edited in place, starting from what it holds, and a result can
     "PUT /lab-reports/r1": { status: 200, body: edited },
     "GET /lab-reports": { status: 200, body: [edited, OLDER] },
     "GET /catalog": { status: 200, body: CATALOG },
+    ...NO_DRAFTS,
   });
   await userEvent.click(editing.getByRole("button", { name: "Save" }));
 
@@ -324,6 +330,7 @@ test("a report that's gone when it's saved means the page is out of date, so it 
     "PUT /lab-reports/r2": { status: 404 },
     "GET /lab-reports": { status: 200, body: [RECENT] },
     "GET /catalog": { status: 200, body: CATALOG },
+    ...NO_DRAFTS,
   });
 
   await userEvent.click(form("Edit this report").getByRole("button", { name: "Save" }));
@@ -331,7 +338,7 @@ test("a report that's gone when it's saved means the page is out of date, so it 
   await waitFor(() => expect(screen.queryByRole("article", { name: "Tue 10 Jun 2025" })).toBeNull());
   expect(screen.queryByRole("form")).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
-  expect(after.map((c) => c.method)).toEqual(["PUT", "GET", "GET"]);
+  expect(after.map((c) => c.method)).toEqual(["PUT", "GET", "GET", "GET"]);
 });
 
 test("deleting asks first, and Keep keeps the report", async () => {
@@ -410,11 +417,12 @@ test("a report that's already gone when it's deleted means the page is out of da
     "DELETE /lab-reports/r2": { status: 404 },
     "GET /lab-reports": { status: 200, body: [OLDER] },
     "GET /catalog": { status: 200, body: CATALOG },
+    ...NO_DRAFTS,
   });
 
   await userEvent.click(older().getByRole("button", { name: "Delete" }));
 
-  await waitFor(() => expect(after.map((c) => c.method)).toEqual(["DELETE", "GET", "GET"]));
+  await waitFor(() => expect(after.map((c) => c.method)).toEqual(["DELETE", "GET", "GET", "GET"]));
   expect(screen.queryByRole("alert")).toBeNull();
 });
 

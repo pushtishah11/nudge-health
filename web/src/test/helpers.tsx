@@ -8,7 +8,8 @@ import { vi } from "vitest";
 import { AppRoutes } from "../App";
 import { addDays, dateIn } from "../dates";
 
-export type Call = { method: string; path: string; body: unknown };
+// body is the parsed JSON, or, when a file was sent, the file and its type.
+export type Call = { method: string; path: string; body: unknown; type?: string };
 type Answer = { status: number; body?: unknown } | "offline";
 
 // What the home page (Today) asks for when it opens, for tests that land
@@ -41,7 +42,13 @@ export function fakeApi(answers: Record<string, Answer>) {
     vi.fn(async (url: string, init: RequestInit) => {
       const path = url.replace(/^\/api/, "");
       const method = init.method ?? "GET";
-      calls.push({ method, path, body: init.body ? JSON.parse(init.body as string) : undefined });
+      const sent = init.body;
+      if (sent instanceof Blob) {
+        const type = (init.headers as Record<string, string>)["Content-Type"];
+        calls.push({ method, path, body: sent, type });
+      } else {
+        calls.push({ method, path, body: sent ? JSON.parse(sent as string) : undefined });
+      }
       const answer = answers[`${method} ${path}`];
       if (answer === undefined) {
         throw new Error(`No fake answer for ${method} ${path}`);

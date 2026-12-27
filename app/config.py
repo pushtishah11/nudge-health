@@ -4,6 +4,7 @@ If a required setting is missing, the app refuses to start and names it,
 instead of failing later with a confusing error.
 """
 
+from pathlib import Path
 from typing import Literal
 
 from pydantic import SecretStr
@@ -36,6 +37,12 @@ class Settings(BaseSettings):
     # Which Claude model drafts replies. A setting, so switching models is a
     # one-line change with no code edits.
     drafter_model: str = "claude-opus-5-5"
+
+    # Which Claude model reads lab report PDFs into drafts.
+    lab_model: str = "claude-opus-5-5"
+
+    # The folder uploaded lab report PDFs are kept in. Kept out of git.
+    lab_files_dir: Path = Path("lab_files")
 
 
 settings = Settings()

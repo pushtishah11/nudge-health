@@ -15,7 +15,8 @@ from sqlalchemy import func, select
 from app.api.deps import get_session
 from app.api.messages import DAILY_LIMIT, get_drafter
 from app.chat import reply
-from app.chat.parse import DrafterNotConfigured, DraftingFailed
+from app.chat.parse import DraftingFailed
+from app.claude import DrafterNotConfigured
 from app.chat.prompt import LlmReply
 from app.dates import check_in_day
 from app.main import app

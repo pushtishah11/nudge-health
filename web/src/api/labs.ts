@@ -1,16 +1,21 @@
-// Lab reports typed in by hand: the routes in app/api/lab_reports.py.
-import { request, type Schemas } from "./client";
+// Lab reports, typed in or uploaded as a PDF: the routes in
+// app/api/lab_reports.py and app/api/lab_uploads.py.
+import { API_BASE, request, sendFile, type Schemas } from "./client";
 
 export type LabReport = Schemas["LabReportOut"];
 export type LabResult = Schemas["LabResultOut"];
 export type LabReportIn = Schemas["LabReportIn"];
 export type LabResultIn = Schemas["LabResultIn"];
+// An uploaded report waiting to be checked, with what was read from it.
+export type LabDraft = Schemas["LabDraftOut"];
+export type DraftResult = Schemas["DraftResult"];
 
 // The API's limits, so the form stops at the same place.
 export const MAX_RESULTS = 100;
 export const MAX_NAME = 200;
 export const MAX_VALUE = 100;
 export const MAX_UNIT = 50;
+export const MAX_PDF_BYTES = 10 * 1024 * 1024;
 
 // The same rule as plain_number in app/labs/ranges.py: "4.31", "12", "-0.5".
 // Only a range end has to be one; the API checks again either way.
@@ -33,3 +38,21 @@ export function editReport(id: string, report: LabReportIn): Promise<LabReport> 
 export function deleteReport(id: string): Promise<void> {
   return request("DELETE", `/lab-reports/${id}`);
 }
+
+// Sends the PDF, then waits while it's read, which can take a minute or two.
+export function uploadReport(pdf: File): Promise<LabDraft> {
+  return sendFile("/lab-reports/upload", pdf, "application/pdf");
+}
+
+// Uploads not yet checked, newest first.
+export function listDrafts(): Promise<LabDraft[]> {
+  return request("GET", "/lab-reports/drafts");
+}
+
+// Saves an upload as the person checked it; it then joins listReports.
+export function confirmDraft(id: string, report: LabReportIn): Promise<LabReport> {
+  return request("POST", `/lab-reports/${id}/confirm`, report);
+}
+
+// Where the browser opens an upload's PDF.
+export const pdfAddress = (id: string) => `${API_BASE}/lab-reports/${id}/file`;

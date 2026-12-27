@@ -75,6 +75,9 @@ symptoms, trouble swallowing, repeated vomiting.
 - The model is a setting (`DRAFTER_MODEL`, default `claude-opus-5-5`). Effort is
   set explicitly, and where the model offers it, a declined request is re-run on
   another model by the API (`fallbacks: "default"`).
+- What both AI features must do the same way lives in `app/claude.py`, shared
+  with the lab reader: finding the key or sign-in, opting into fallbacks, and
+  reading only the answering model's text.
 - Only a finished reply counts. A refusal, a reply cut off at the token limit, or
   one that fails the Draft checks raises `DraftingFailed`: nothing is logged and
   the person is asked to say it another way. No key or sign-in at all raises
@@ -179,12 +182,45 @@ symptoms, trouble swallowing, repeated vomiting.
 
 ## Labs
 
-- For now reports are typed in by hand, and saved as confirmed straight away,
-  since the values are the person's own. PDF extraction comes later: its
-  draft will be checked by the person in the same form before it's saved.
+- A report is typed in by hand, or uploaded as a PDF and read into a draft.
+  A typed-in report is saved as confirmed straight away, since the values are
+  the person's own. An upload is checked by the person in the same form, and
+  saved through the same `save_report`, so both get the same checks.
 - `/lab-reports` (`app/api/lab_reports.py`): list, add, edit, delete. An edit
-  replaces the whole report. Only confirmed reports are listed or changed, so
-  an unchecked draft never reaches the dashboard or the summary.
+  replaces the whole report. Only confirmed reports are listed or edited, so
+  an unchecked draft never reaches the dashboard or the summary. Deleting
+  works on any report, a draft included, and removes its PDF once the report
+  is gone.
+- Uploads (`app/api/lab_uploads.py`): `POST /lab-reports/upload` takes the PDF
+  as the whole request body (`application/pdf`, so no form library), up to
+  10 MB, and only if it starts `%PDF-`. It's saved and committed before it's
+  read, so the PDF is kept whatever happens next and no transaction stays open
+  during the AI call. Reading gives a draft (`extracted`) or `failed`, to be
+  typed in from the PDF; with no reader set up the answer is 503 and the PDF
+  is kept (`uploaded`). `GET /lab-reports/drafts` lists what's waiting,
+  `GET /lab-reports/{id}/file` serves a PDF (no-store, nosniff, a neutral
+  name), and `POST /lab-reports/{id}/confirm` saves a checked one (409 if
+  it's already saved).
+- Each upload is a paid and slow AI call, so a person can upload 10 in 24
+  hours; after that the answer is 429 and nothing is saved.
+- The database keeps the states honest: a report holds a draft only while
+  it's `extracted`, and one that isn't confirmed always has its PDF.
+- PDFs are kept in `LAB_FILES_DIR` (`app/labs/files.py`), named by report id
+  so the name says nothing about whose it is, readable only by the app, and
+  out of git. Tests point it at their own empty folder.
+- The reader (`read_report` in `app/labs/extract.py`, prompt and draft shape
+  in `app/labs/prompt.py`) sends the whole PDF and one fixed sentence,
+  nothing of ours about the person. It copies what's printed and never
+  interprets: a value as printed, a flag like "H" left out, a range only as
+  printed on the report (several ranges, by age or cycle phase, are left
+  empty for the person), and the page each result is on. It's told never to
+  copy the patient's name, IDs or doctor. A test key we don't have, or a
+  range end that isn't a plain number, is emptied for the person to fill in.
+- The model is a setting (`LAB_MODEL`), at high effort with a 3-minute
+  timeout. As with the drafter, only a finished reply that passes the checks
+  counts; anything else raises `ExtractionFailed`. Logs hold only the outcome,
+  the model and token counts, never a value. Try it on a made-up PDF with
+  `app.labs.try_extract`.
 - A result is compared only with the range printed on its own report, never
   with reference values of ours, and only as below, within or above it
   (`app/labs/ranges.py`). That is worked out each time, never stored. Both
@@ -214,8 +250,8 @@ symptoms, trouble swallowing, repeated vomiting.
 - Types come from the API: `python -m app.export_openapi` writes
   `web/openapi.json`, `npm run types` turns it into `src/api/schema.d.ts`. Both
   are committed; a Python test and the web CI job fail if either is stale.
-- All requests go through `request()` in `web/src/api/client.ts`, and every
-  failure is an `ApiError`. A person only ever reads fixed text from the
+- All requests go through `web/src/api/client.ts` (`request()`, or `sendFile`
+  for a PDF), and every failure is an `ApiError`. A person only ever reads fixed text from the
   dashboard's code (`errors.ts`), never a raw error.
 - `SignedIn.tsx` is the one gate for pages that need a person: signed out goes
   to sign-in, not set up goes to setup (and only setup), set up goes anywhere
@@ -261,9 +297,18 @@ symptoms, trouble swallowing, repeated vomiting.
   checked in the page's own words before sending, and a fully empty result
   row is skipped. After a save the list is loaded again, so its order is
   always the API's. Deleting asks first.
+- A PDF can be uploaded on Labs, with a line saying it's sent to Claude,
+  Anthropic's AI, and checked by the person before anything is saved. The
+  page refuses a file that isn't a PDF or is over 10 MB in its own words,
+  shows "Reading your report…" while it's read, and gives each API answer
+  its own fixed text. Whatever happens the lists are loaded again, since a
+  failed upload may still be saved. Uploads wait under "To check", each
+  saying what was read, with its PDF and Discard. Checking one opens the
+  same form filled in from the draft, each result with its page, and says
+  the draft may have mistakes.
 - A failure that means the page is out of date (a question, pattern or lab
-  report that's gone, a draft dealt with elsewhere) reloads it rather than
-  showing an error.
+  report that's gone, a draft or upload dealt with elsewhere) reloads it
+  rather than showing an error.
 - The same principles as the API: black on white, no colour that reads as
   good or bad, missing shown as missing, counts always shown, no streaks.
 - Tests render the real routes at an address inside StrictMode, against a
@@ -303,7 +348,9 @@ Rules that are easy to get wrong:
 - **Drafts stay out of the real tables.** An unconfirmed reply lives only in
   `messages.parsed` (jsonb). Entries are written after the user confirms
   (`app/chat/confirm.py`, the only place chat writes to them). A draft belongs
-  to one day, which the user can change before confirming.
+  to one day, which the user can change before confirming. A lab report's
+  draft lives only in `lab_reports.parsed` until it's confirmed; only then
+  are `lab_results` written.
 - **Any confirmed draft is a check-in,** even an empty "all fine today". It is
   merged into the day: values it gives replace the old ones, values it leaves
   out are kept, and notes are added to the end.
@@ -343,10 +390,11 @@ app/
   models/     tables, one file per group
   api/        routes, plus deps.py (database session, current user)
   channels/   one adapter per channel, all feeding the same chat brain
+  claude.py   the Claude client both drafters share
   chat/       receiving (inbox), the drafter (prompt, parse), draft shape, confirm, replies
   safety/     red flag rules
   packs/      gut, pcos, thyroid: their symptoms and lab markers
-  labs/       below/within/above, reading confirmed reports (extraction later)
+  labs/       below/within/above, reading confirmed reports, reading PDFs, keeping them
   insights/   check-in days as facts, one file per insight, recounting
   summary/    the doctor summary: sections, putting them together, the printable page
 migrations/   Alembic
@@ -395,6 +443,7 @@ python -m app.packs.sync                          # copy pack definitions into t
 alembic revision --autogenerate -m "message"      # new migration, then read it
 python -m app.users.create --email EMAIL          # local user to sign in with
 python -m app.chat.try_draft "TEXT"               # draft a made-up reply (real, billed call)
+python -m app.labs.try_extract FILE.pdf           # read a made-up lab PDF (real, billed call)
 uvicorn app.main:app --reload --port 8001         # run the API (docs at /docs)
 pytest                                            # run the tests (needs Postgres running)
 python -m app.export_openapi                      # after an API change: refresh web/openapi.json
@@ -412,9 +461,14 @@ Known gaps, deliberately left until there is somewhere real to launch:
 
 - A real privacy policy (health data has legal requirements in India and the US),
   and a `consent_version` column recording which text each person agreed to.
-  It must say that message text is sent to an AI provider (Anthropic) to be
-  drafted. Check the data retention terms of the API account first, including
-  whether zero data retention is needed, before any real person's message is sent.
+  It must say that message text, and the whole of every uploaded lab report
+  PDF, is sent to an AI provider (Anthropic) to be drafted. Check the data
+  retention terms of the API account first, including whether zero data
+  retention is needed, before any real person's message or report is sent.
+- Lab report PDFs encrypted at rest, and backed up, wherever they're kept.
+  For now they're plain files readable only by the app.
+- An upload count that survives deletes. Today deleting a report frees its
+  place in the daily limit, so uploading and deleting over and over isn't capped.
 - An API key for the server. The `ant auth login` sign-in is for developer machines.
 - A real email provider (new dependency), sending from a background job so
   response times don't hint at which emails have accounts.

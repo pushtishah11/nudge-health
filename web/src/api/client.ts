@@ -40,12 +40,26 @@ export async function requestWithStatus<T>(
   path: string,
   body?: unknown,
 ): Promise<{ status: number; body: T }> {
+  return send<T>(method, path, body === undefined ? undefined : { type: "application/json", data: JSON.stringify(body) });
+}
+
+// A file as the whole request body, e.g. a lab report PDF. Its type is said
+// outright: a picked file's own type can be empty.
+export async function sendFile<T>(path: string, file: Blob, type: string): Promise<T> {
+  return (await send<T>("POST", path, { type, data: file })).body;
+}
+
+async function send<T>(
+  method: Method,
+  path: string,
+  body?: { type: string; data: string | Blob },
+): Promise<{ status: number; body: T }> {
   let response: Response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
       method,
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined ? undefined : { "Content-Type": body.type },
+      body: body?.data,
       credentials: "same-origin",
     });
   } catch {
