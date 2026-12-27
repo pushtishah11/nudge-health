@@ -1,6 +1,7 @@
 """The drafter's prompt and the shape it asks for. Nothing here calls the API."""
 
 import inspect
+import re
 from datetime import date
 from typing import get_args
 
@@ -11,7 +12,7 @@ from pydantic import ValidationError
 from app.chat.draft import PeriodSaid
 from app.chat.prompt import SYSTEM_PROMPT, LlmReply, RedFlagKey, user_turn
 from app.packs import CORE_SYMPTOMS, PACKS, MealTag
-from app.safety.red_flags import RULES
+from app.safety.red_flags import RULES, check
 
 
 def test_red_flag_keys_match_the_safety_rules():
@@ -70,6 +71,33 @@ def test_an_activity_is_only_drafted_in_its_own_section():
     notes = SYSTEM_PROMPT.split("## Notes and unclear")[1].split("## Red flags")[0]
     for word in ("walk", "yoga", "gym", "exercise"):
         assert word not in notes
+
+
+def _severity_words():
+    table = SYSTEM_PROMPT.split("\nSeverity (")[1].split("\n\n")[0]
+    words = {}
+    for line in table.splitlines()[1:]:
+        level, said = line.removeprefix("- ").split(": ")
+        words[int(level)] = said.removeprefix("only ").split(", ")
+    return words
+
+
+def test_the_severity_table_has_three_levels_in_both_scripts():
+    words = _severity_words()
+    assert set(words) == {1, 2, 3}
+    for said in words.values():
+        assert any(re.search("[\u0900-\u097f]", word) for word in said)
+
+
+@pytest.mark.parametrize("pain", ["pain", "दर्द"])
+def test_severe_in_the_prompt_is_severe_in_the_safety_rules(pain):
+    # A catalog pain symptom at 3 is a red flag when the draft is confirmed,
+    # so 3 may only use words the rules already flag next to a pain word.
+    # Otherwise "bahut dard", which the rules let through, would come back
+    # from the drafter as a doctor reply.
+    words = _severity_words()
+    assert {word for word in words[3] if check(f"{word} {pain}") != "severe_pain"} == set()
+    assert {word for word in words[1] + words[2] if check(f"{word} {pain}")} == set()
 
 
 def test_system_prompt_names_every_red_flag():

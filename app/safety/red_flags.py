@@ -6,7 +6,12 @@ fired on the message, and stop. This runs on the raw text before the LLM
 sees it, so a flag never depends on the LLM. The LLM is only a backup that
 can add a flag for wording these rules miss, never remove one.
 
-The rules are plain regex patterns over English and Roman-script Hinglish.
+The rules are plain regex patterns over English, and Hinglish typed in
+Roman script or in Devanagari.
+They read the text after normalise(), which leaves only words and single
+spaces, so a word is any run of non-spaces: that works the same for English
+and for Devanagari, whose vowel signs Python's own word rules don't count
+as part of a word.
 They err on the side of flagging: "no blood today" still fires, because
 missing a real red flag is much worse than one unneeded "see a doctor" reply.
 Never loosen a rule or delete its test without an explicit OK.
@@ -29,56 +34,101 @@ DOCTOR_REPLY = (
 )
 
 
+# Where a word starts and ends in normalised text: next to a space, or at
+# either end of it.
+START = r"(?<!\S)"
+END = r"(?!\S)"
+
+
 def _near(a: str, b: str, gap: int) -> str:
     """A pattern for words from `a` and `b` with at most `gap` words between
     them, in either order. Works on normalised text (single spaces)."""
     between = rf"(?: \S+){{0,{gap}}} "
-    return rf"\b(?:{a}){between}(?:{b})\b|\b(?:{b}){between}(?:{a})\b"
+    return rf"{START}(?:{a}){between}(?:{b}){END}|{START}(?:{b}){between}(?:{a}){END}"
 
 
 def _both(a: str, b: str) -> str:
     """A pattern for a word from `a` and a word from `b` anywhere in the
     message. Each lookahead scans the whole text for its group."""
-    return rf"^(?=.*\b(?:{a})\b)(?=.*\b(?:{b})\b)"
+    return rf"^(?=.*{START}(?:{a}){END})(?=.*{START}(?:{b}){END})"
 
 
-# Word groups. Each is a regex alternation matched as whole words.
-BLOOD = r"blood\w*|khoon|khun|lahu"
-STOOL = (
-    r"stools?|poo|poop\w*|potty|potti|latrine|toilet|motions?|bowel\w*|mal|"
-    r"shit|wip\w*"
+# Word groups. Each is a regex alternation matched as whole words; \S*
+# is the rest of a word, whatever its script. Each group starts with
+# English and Roman-script Hinglish and ends with Hindi in Devanagari,
+# written as normalise() leaves it: no nukta (ज not ज़), anusvara not
+# chandrabindu (ं not ँ). A test checks that. नहीं? is नहीं or नही, which
+# is often typed without its dot.
+BLOOD = (
+    r"blood\S*|khoon|khun|lahu|"
+    r"खून|लहू|रक्त|ब्लड"
 )
-DARK = r"black|tarry|kala|kaala|kali|kaali"
-PAIN = r"pain\w*|ache\w*|cramp\w*|dard|dukh\w*"
+STOOL = (
+    r"stools?|poo|poop\S*|potty|potti|latrine|toilet|motions?|bowel\S*|mal|"
+    r"shit|wip\S*|"
+    r"मल|पॉटी|पोटी|टट्टी|पाखान\S*|पखान\S*|लैट्रिन|लेट्रिन|शौच|संडास|मोशन|"
+    r"टॉयलेट|स्टूल|दस्त"
+)
+DARK = (
+    r"black|tarry|kala|kaala|kali|kaali|"
+    r"काला|काली|काले"
+)
+PAIN = (
+    r"pain\S*|ache\S*|cramp\S*|dard|dukh\S*|"
+    r"दर्द|पीडा|दुख\S*|ऐंठन|मरोड\S*"
+)
 SEVERE = (
-    r"severe\w*|unbearable|excruciating|worst|terrible|intense|extreme|"
-    r"agony|agoni\w*|tez|bahut zyada|bohot zyada|bahut jyada|bohot jyada|"
-    r"sehen nahi|sahan nahi|bardasht nahi"
+    r"severe\S*|unbearable|excruciating|worst|terrible|intense|extreme|"
+    r"agony|agoni\S*|tez|bahut zyada|bohot zyada|bahut jyada|bohot jyada|"
+    r"sehen nahi|sahan nahi|bardasht nahi|"
+    r"तेज|असहनीय|भयंकर|भयानक|बहुत ज्यादा|बहुत जादा|बहोत ज्यादा|"
+    r"सहन नहीं?|सहा नहीं?|बर्दाश्त नहीं?"
 )
 WORSENING = (
     r"worse|worsening|increasing|badh(?:ta|ti|te|a|i)?|badh gaya|"
-    r"badh gayi|zyada ho|jyada ho"
+    r"badh gayi|zyada ho|jyada ho|"
+    r"बढ(?:ता|ती|ते|ा|ी)?|ज्यादा हो|जादा हो"
 )
-WEIGHT = r"weight|wazan|wajan|vajan|vazan|kgs?|kilos?|pounds|lbs"
-LOSING = r"los\w*|lost|drop\w*|kam|ghat\w*|down"
-FEVER = r"fever\w*|bukhar|bukhaar|temperature|temp|chills"
+WEIGHT = (
+    r"weight|wazan|wajan|vajan|vazan|kgs?|kilos?|pounds|lbs|"
+    r"वजन|किलो|केजी"
+)
+LOSING = (
+    r"los\S*|lost|drop\S*|kam|ghat\S*|down|"
+    r"कम|घट\S*|गिर\S*"
+)
+FEVER = (
+    r"fever\S*|bukhar|bukhaar|temperature|temp|chills|"
+    r"बुखार|ज्वर|फीवर|तापमान|कंपकंपी"
+)
 GUT = (
-    r"diarrh\w*|loose motions?|dast|vomit\w*|ulti\w*|nause\w*|stomach|tummy|"
-    r"pet|abdomen|abdominal|belly|gut|cramp\w*|bloat\w*|motions?|potty|"
-    r"stools?|constipat\w*|kabz|qabz"
+    r"diarrh\S*|loose motions?|dast|vomit\S*|ulti\S*|nause\S*|stomach|tummy|"
+    r"pet|abdomen|abdominal|belly|gut|cramp\S*|bloat\S*|motions?|potty|"
+    r"stools?|constipat\S*|kabz|qabz|"
+    r"दस्त|उल्टी\S*|उल्टि\S*|उलटी\S*|उलटि\S*|मतली|मितली|जी मिचल\S*|पेट|आंत\S*|"
+    r"कब्ज\S*|मरोड\S*|ऐंठन|मोशन|पॉटी|पोटी|टट्टी"
 )
-SWALLOW = r"swallow\w*|nigal\w*"
+SWALLOW = (
+    r"swallow\S*|nigal\S*|"
+    r"निगल\S*"
+)
 STRUGGLE = (
-    r"trouble|difficult\w*|hard|hurts?|painful|pain|cant|cannot|unable|"
-    r"struggl\w*|problem\w*|stuck|dikkat|takleef|taklif|mushkil|nahi"
+    r"trouble|difficult\S*|hard|hurts?|painful|pain|cant|cannot|unable|"
+    r"struggl\S*|problem\S*|stuck|dikkat|takleef|taklif|mushkil|nahi|"
+    r"दिक्कत|तकलीफ|मुश्किल|परेशानी|दर्द|नहीं?"
 )
-VOMIT = r"vomit\w*|throw\w* up|threw up|puk\w*|ulti\w*"
+VOMIT = (
+    r"vomit\S*|throw\S* up|threw up|puk\S*|ulti\S*|"
+    r"उल्टी\S*|उलटी\S*"
+)
 AGAIN = (
     r"(?:\d+|two|three|four|five|six|many|several|multiple) times|twice|"
-    r"thrice|again|repeated\w*|keep|keeps|kept|constant\w*|non ?stop|"
+    r"thrice|again|repeated\S*|keep|keeps|kept|constant\S*|non ?stop|"
     r"all day|all night|whole day|since morning|wont stop|cant stop|"
     r"baar baar|bar bar|kai baar|kai bar|"
-    r"(?:\d+|do|teen|char|chaar|paanch) (?:baar|bar)|lagatar|subah se"
+    r"(?:\d+|do|teen|char|chaar|paanch) (?:baar|bar)|lagatar|subah se|"
+    r"बार बार|कई बार|(?:\d+|दो|तीन|चार|पांच) बार|लगातार|सुबह से|"
+    r"रुक\S* (?:ही )?नहीं?"
 )
 
 
@@ -98,36 +148,55 @@ RULES: tuple[Rule, ...] = (
         "blood_in_stool",
         _near(BLOOD, STOOL, 4),
         _near(DARK, STOOL, 2),
-        r"\brectal bleed\w*",
-        r"\bbleed\w* from (?:my )?(?:bum|butt|behind|rectum|anus)\b",
+        rf"{START}rectal bleed\S*",
+        rf"{START}bleed\S* from (?:my )?(?:bum|butt|behind|rectum|anus){END}",
     ),
     _rule(
         "severe_pain",
         _near(SEVERE, PAIN, 2),
         _near(PAIN, WORSENING, 4),
-        r"\b(?:stomach|tummy|pet|gut|belly) is killing me\b",
+        rf"{START}(?:stomach|tummy|pet|gut|belly) is killing me{END}",
     ),
     _rule("weight_loss", _near(WEIGHT, LOSING, 3)),
     _rule("fever_with_gut", _both(FEVER, GUT)),
     _rule(
         "trouble_swallowing",
         _near(SWALLOW, STRUGGLE, 3),
-        r"\bfood (?:\S+ ){0,2}stuck in (?:my )?(?:throat|chest)\b",
-        _near(r"atak\w*", r"gale|gala|gal[ae] mein|khana", 3),
+        rf"{START}food (?:\S+ ){{0,2}}stuck in (?:my )?(?:throat|chest){END}",
+        _near(r"atak\S*|अटक\S*", r"gale|gala|gal[ae] mein|khana|गले|गला|खाना", 3),
     ),
     _rule(
         "repeated_vomiting",
         _near(VOMIT, AGAIN, 3),
-        r"\bultiy(?:a|aa)n\b",  # the plural: more than one bout
+        # The plural, more than one bout: ultiyan, उल्टियां and उल्टियों,
+        # each also spelled उलट-, and उल्टीयां, a common misspelling.
+        rf"{START}(?:ultiy(?:a|aa)n|(?:उल्टि|उल्टी|उलटि|उलटी)(?:यां|यों)){END}",
     ),
 )
 
 
+# Devanagari's vowel signs, virama, nasal marks and the rest are part of a
+# word, though Python doesn't count them as word characters. Its full stops
+# (danda, double danda) and abbreviation sign aren't.
+_DEVANAGARI = "\u0900-\u0963\u0966-\u096f\u0971-\u097f"
+_NOT_A_WORD = re.compile(rf"[^\w\s{_DEVANAGARI}]")
+# The same word is typed more than one way, so each is made one: a letter
+# with a nukta (the dot in ज़) becomes the letter, typed as one character or
+# as two, and chandrabindu (ँ) becomes anusvara (ं). Merging sounds this way
+# can only make a rule match more.
+_ONE_SPELLING = str.maketrans({
+    "\u0958": "\u0915", "\u0959": "\u0916", "\u095a": "\u0917", "\u095b": "\u091c",
+    "\u095c": "\u0921", "\u095d": "\u0922", "\u095e": "\u092b", "\u095f": "\u092f",
+    "\u093c": None, "\u0901": "\u0902",
+})
+
+
 def normalise(text: str) -> str:
-    """Lowercase, drop apostrophes ("can't" -> "cant"), turn other
-    punctuation into spaces, and collapse runs of spaces."""
-    text = text.lower().replace("'", "").replace("\u2019", "")
-    text = re.sub(r"[^\w\s]", " ", text)
+    """Lowercase, drop apostrophes ("can't" -> "cant"), give Devanagari one
+    spelling, turn other punctuation into spaces, and collapse runs of
+    spaces. What's left is words, whole, and single spaces."""
+    text = text.lower().replace("'", "").replace("\u2019", "").translate(_ONE_SPELLING)
+    text = _NOT_A_WORD.sub(" ", text)
     return " ".join(text.split())
 
 
