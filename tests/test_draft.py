@@ -44,6 +44,12 @@ def test_an_empty_draft_is_valid():
     draft = Draft.model_validate({})
 
     assert draft.symptoms == [] and draft.day.no_bowel_movement is False
+    assert draft.period is None
+
+
+@pytest.mark.parametrize("said", ["started", "ended"])
+def test_a_period_starting_or_ending_that_day(said):
+    assert Draft.model_validate({"period": said}).period == said
 
 
 @pytest.mark.parametrize(
@@ -68,6 +74,9 @@ def test_an_empty_draft_is_valid():
         # Only the tags we know, and a meal needs a description.
         {"meals": [{"description": "toast", "tags": ["healthy"]}]},
         {"meals": [{"description": ""}]},
+        # A period started or ended that day, nothing else.
+        {"period": "day 3"},
+        {"period": "Started"},
         # "None" and a bowel entry contradict each other.
         {"day": {"no_bowel_movement": True}, "bowel": [{"stool_type": 4}]},
         # Unexpected fields are refused, including a red flag: those never

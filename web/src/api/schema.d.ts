@@ -708,6 +708,8 @@ export interface components {
             meals?: components["schemas"]["DraftMeal"][];
             /** Bowel */
             bowel?: components["schemas"]["DraftBowel"][];
+            /** Period */
+            period?: ("started" | "ended") | null;
             /** Unclear */
             unclear?: string[];
         };
@@ -725,6 +727,8 @@ export interface components {
             meals?: components["schemas"]["DraftMeal"][];
             /** Bowel */
             bowel?: components["schemas"]["DraftBowel"][];
+            /** Period */
+            period?: ("started" | "ended") | null;
             /** Unclear */
             unclear?: string[];
         };

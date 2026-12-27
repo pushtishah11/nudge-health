@@ -14,6 +14,7 @@ Draft.model_validate(message.parsed).
 
 from datetime import time
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
 
@@ -109,6 +110,11 @@ class Draft(_Strict):
     symptoms: list[DraftSymptom] = Field(default_factory=list, max_length=30)
     meals: list[DraftMeal] = Field(default_factory=list, max_length=20)
     bowel: list[DraftBowel] = Field(default_factory=list, max_length=20)
+    # What they said about a period on this day: one started, or the one
+    # still going ended. Left out when they didn't mention one. Anything about
+    # another day ("day 3", "started yesterday") goes in unclear, since
+    # working out its date would be a guess.
+    period: Literal["started", "ended"] | None = None
     # Bits of the message that couldn't be placed (e.g. "yesterday I..."),
     # shown back to the user so nothing they said is lost silently.
     unclear: list[str] = Field(default_factory=list, max_length=20)

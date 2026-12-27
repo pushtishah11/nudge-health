@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.chat.confirm import (
+    NOTHING_TO_END,
     BadDraft,
     MessageNotFound,
     NotPending,
@@ -17,7 +18,8 @@ from app.chat.confirm import (
     not_mentioned,
 )
 from app.chat.draft import Draft
-from app.models import BowelEntry, DailyLog, Meal, Message, Symptom, SymptomEntry, User
+from app.models import BowelEntry, DailyLog, Meal, Message, Period, Symptom, SymptomEntry, User
+from app.periods import OVERLAPS
 from app.packs.sync import sync
 from app.tracking import start_tracking
 
@@ -292,6 +294,135 @@ def test_not_mentioned_lists_the_tracked_symptoms_the_draft_leaves_out(session, 
     assert not_mentioned(session, user, DEC_1, Draft.model_validate(FULL)) == ["fatigue", "headache"]
 
 
+# ---------------------------------------------------------------- periods
+
+
+def test_a_period_that_started_is_saved_still_going_with_the_check_in(session, user):
+    message = _reply(session, user, {**FULL, "period": "started"})
+
+    assert confirm_draft(session, user, message.id, now=NOW) is None
+
+    [period] = _all(session, Period, user)
+    assert (period.start_date, period.end_date, period.source, period.message_id) == (DEC_1, None, "chat", message.id)
+    assert _day(session, user, DEC_1).checked_in_at == NOW
+    assert message.status == "confirmed"
+
+
+def test_a_period_moves_with_the_draft(session, user):
+    message = _reply(session, user, {"period": "started"})
+
+    confirm_draft(session, user, message.id, log_date=DEC_2, now=NOW)
+
+    assert [p.start_date for p in _all(session, Period, user)] == [DEC_2]
+
+
+def test_a_period_already_started_that_day_isnt_added_twice(session, user):
+    _period(session, user, DEC_1)
+    message = _reply(session, user, {"period": "started"})
+
+    assert confirm_draft(session, user, message.id, now=NOW) is None
+
+    [period] = _all(session, Period, user)
+    assert (period.source, period.message_id) == ("dashboard", None)
+    assert message.status == "confirmed"
+
+
+@pytest.mark.parametrize(
+    "existing",
+    [
+        (date(2026, 11, 28), None),  # still going
+        (date(2026, 11, 28), DEC_1),  # ended that day
+        (DEC_2, None),  # started after it, still going
+    ],
+)
+def test_a_period_that_overlaps_is_refused_and_nothing_is_saved(session, user, existing):
+    _period(session, user, *existing)
+    message = _reply(session, user, {**FULL, "period": "started"})
+
+    with pytest.raises(BadDraft, match=OVERLAPS):
+        confirm_draft(session, user, message.id, now=NOW)
+
+    assert [(p.start_date, p.end_date) for p in _all(session, Period, user)] == [existing]
+    _assert_nothing_saved(session, user, message)
+
+
+def test_a_period_that_ended_ends_the_one_still_going(session, user):
+    _period(session, user, date(2026, 11, 28))
+    message = _reply(session, user, {"period": "ended"})
+
+    assert confirm_draft(session, user, message.id, now=NOW) is None
+
+    [period] = _all(session, Period, user)
+    # It keeps where it came from.
+    assert (period.start_date, period.end_date, period.source, period.message_id) == (
+        date(2026, 11, 28), DEC_1, "dashboard", None,
+    )
+
+
+def test_a_period_can_end_the_day_it_started(session, user):
+    _period(session, user, DEC_1)
+    message = _reply(session, user, {"period": "ended"})
+
+    confirm_draft(session, user, message.id, now=NOW)
+
+    assert [(p.start_date, p.end_date) for p in _all(session, Period, user)] == [(DEC_1, DEC_1)]
+
+
+def test_a_period_already_ended_that_day_is_left_as_it_is(session, user):
+    _period(session, user, date(2026, 11, 28), DEC_1)
+    message = _reply(session, user, {"period": "ended"})
+
+    assert confirm_draft(session, user, message.id, now=NOW) is None
+
+    assert [(p.start_date, p.end_date) for p in _all(session, Period, user)] == [(date(2026, 11, 28), DEC_1)]
+
+
+@pytest.mark.parametrize(
+    "existing",
+    [
+        [],
+        [(date(2026, 11, 20), date(2026, 11, 24))],  # ended before
+        [(DEC_2, None)],  # still going, but started after that day
+    ],
+)
+def test_ending_a_period_with_none_going_is_refused_and_nothing_is_saved(session, user, existing):
+    for start, end in existing:
+        _period(session, user, start, end)
+    message = _reply(session, user, {**FULL, "period": "ended"})
+
+    with pytest.raises(BadDraft, match=NOTHING_TO_END):
+        confirm_draft(session, user, message.id, now=NOW)
+
+    assert [(p.start_date, p.end_date) for p in _all(session, Period, user)] == existing
+    _assert_nothing_saved(session, user, message)
+
+
+def test_another_users_periods_dont_count(session, user, other_user):
+    # One that ended, and one that started that day and is still going.
+    _period(session, other_user, date(2026, 11, 2), date(2026, 11, 6))
+    _period(session, other_user, DEC_1)
+    ending = _reply(session, user, {"period": "ended"})
+
+    with pytest.raises(BadDraft, match=NOTHING_TO_END):
+        confirm_draft(session, user, ending.id, now=NOW)
+
+    starting = _reply(session, user, {"period": "started"})
+    assert confirm_draft(session, user, starting.id, now=NOW) is None
+    assert [p.start_date for p in _all(session, Period, user)] == [DEC_1]
+    assert {(p.start_date, p.end_date) for p in _all(session, Period, other_user)} == {
+        (date(2026, 11, 2), date(2026, 11, 6)), (DEC_1, None),
+    }
+
+
+def test_a_draft_without_a_period_leaves_periods_alone(session, user):
+    _period(session, user, date(2026, 11, 28))
+    message = _reply(session, user, FULL)
+
+    confirm_draft(session, user, message.id, now=NOW)
+
+    assert [(p.start_date, p.end_date) for p in _all(session, Period, user)] == [(date(2026, 11, 28), None)]
+
+
 # ---------------------------------------------------------------- helpers
 
 
@@ -314,6 +445,13 @@ def _reply(session, user, parsed, *, red_flag=None) -> Message:
     session.add(message)
     session.flush()
     return message
+
+
+def _period(session, user, start, end=None) -> Period:
+    period = Period(user_id=user.id, start_date=start, end_date=end, source="dashboard")
+    session.add(period)
+    session.flush()
+    return period
 
 
 def _day(session, user, day) -> DailyLog | None:

@@ -62,6 +62,13 @@ def recorded_periods(session: Session, user_id: uuid.UUID, today: date) -> list[
     return out[::-1]
 
 
+def lock(session: Session, user: User) -> None:
+    """Lock the person's row until the caller commits, so two changes to
+    their periods at once wait for each other instead of both passing the
+    checks. Taking it again in the same transaction is free."""
+    session.execute(select(User.id).where(User.id == user.id).with_for_update())
+
+
 def check_fits(
     session: Session,
     user: User,
@@ -80,7 +87,7 @@ def check_fits(
     """
     if start > today or (end is not None and end > today):
         raise PeriodProblem(AFTER_TODAY)
-    session.execute(select(User.id).where(User.id == user.id).with_for_update())
+    lock(session, user)
     # Another period overlaps if it starts by this one's end and ends (or,
     # still going, never ends) on or after this one's start.
     clash = select(Period.id).where(

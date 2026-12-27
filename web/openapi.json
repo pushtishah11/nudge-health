@@ -2601,6 +2601,21 @@
             "maxItems": 20,
             "title": "Bowel"
           },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "started",
+                  "ended"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
           "unclear": {
             "items": {
               "type": "string"
@@ -2643,6 +2658,21 @@
             "type": "array",
             "maxItems": 20,
             "title": "Bowel"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "started",
+                  "ended"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
           },
           "unclear": {
             "items": {

@@ -1,7 +1,7 @@
 """Confirming or discarding a draft: the only place chat writes to the real tables.
 
-A reply becomes a draft in messages.parsed. Nothing reaches daily_logs or
-the moment tables until the user confirms it here. Everything is checked
+A reply becomes a draft in messages.parsed. Nothing reaches daily_logs,
+the moment tables or periods until the user confirms it here. Everything is checked
 before anything is written, so a refused confirm leaves the database as it
 was. The one exception is a red flag, which is recorded on the message.
 
@@ -17,10 +17,11 @@ from sqlalchemy.orm import Session
 
 from app.chat.draft import Draft, DraftBowel, DraftMeal, DraftSymptom
 from app.dates import local_today
-from app.models import BowelEntry, DailyLog, Meal, Message, Symptom, SymptomEntry, User
+from app.models import BowelEntry, DailyLog, Meal, Message, Period, Symptom, SymptomEntry, User
 from app.models.chat import Direction, DraftStatus, RedFlagBy
 from app.models.daily import CheckInSource
 from app.models.moments import EntrySource
+from app.periods import PeriodProblem, check_fits, lock
 from app.safety.red_flags import check_draft
 from app.tracking import tracked_on
 
@@ -36,6 +37,9 @@ class NotPending(Exception):
 
 class BadDraft(ValueError):
     """The draft can't be saved as it is (unknown symptom, a future day, ...)."""
+
+
+NOTHING_TO_END = "There's no period still going to end on that day."
 
 
 def confirm_draft(
@@ -69,15 +73,19 @@ def confirm_draft(
         return flag
 
     day = log_date or message.log_date
-    if day > local_today(user.timezone, now):
+    today = local_today(user.timezone, now)
+    if day > today:
         raise BadDraft("That day hasn't happened yet")
     symptom_ids = _symptom_ids(session, draft)
     if draft.day.no_bowel_movement and _has_bowel_entries(session, user.id, day):
         raise BadDraft("That day already has a bowel movement logged")
+    period = _period_to_change(session, user, day, draft.period, today)
 
     edited = day != message.log_date or draft != stored
     _save_day(session, user, message, day, draft, now)
     _save_entries(session, user, message, day, draft, symptom_ids)
+    if period is not None:
+        _save_period(session, message, day, draft.period, period)
     message.log_date = day
     message.parsed = draft.model_dump(mode="json")
     message.status = DraftStatus.CONFIRMED
@@ -139,6 +147,49 @@ def _has_bowel_entries(session: Session, user_id: uuid.UUID, day: date) -> bool:
         .limit(1)
     )
     return found is not None
+
+
+def _period_to_change(
+    session: Session, user: User, day: date, said: str | None, today: date
+) -> Period | None:
+    """The period confirming will change, checked with the same rules as the
+    Periods page: a new one starting on `day`, or the one still going, to end
+    on it. None when there's nothing to do: no period mentioned, or the same
+    start or end already recorded (a repeated message). Writes nothing."""
+    if said is None:
+        return None
+    # Held until the route commits, so a change on the Periods page at the
+    # same time waits instead of slipping in between the check and the write.
+    lock(session, user)
+    on_day = Period.start_date if said == "started" else Period.end_date
+    if session.scalar(select(Period.id).where(Period.user_id == user.id, on_day == day)):
+        return None
+    if said == "started":
+        period = Period(user_id=user.id, start_date=day, end_date=None, source=EntrySource.CHAT)
+        start, replacing = day, None
+    else:
+        period = session.scalar(
+            select(Period).where(
+                Period.user_id == user.id, Period.end_date.is_(None), Period.start_date <= day
+            )
+        )
+        if period is None:
+            raise BadDraft(NOTHING_TO_END)
+        start, replacing = period.start_date, period.id
+    try:
+        check_fits(session, user, start, None if said == "started" else day, today, replacing=replacing)
+    except PeriodProblem as problem:
+        raise BadDraft(str(problem)) from None
+    return period
+
+
+def _save_period(session: Session, message: Message, day: date, said: str, period: Period) -> None:
+    if said == "started":
+        period.message_id = message.id
+        session.add(period)
+    else:
+        # The one still going ends; it keeps where it came from.
+        period.end_date = day
 
 
 def _save_day(
