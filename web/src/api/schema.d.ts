@@ -402,6 +402,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trends
+         * @description Every day from `from` to `to`, both included, checked in or not. `to`
+         *     defaults to today and `from` to 30 days ending on `to`.
+         */
+        get: operations["get_trends_trends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -857,6 +878,18 @@ export interface components {
             /** Questions */
             questions: components["schemas"]["QuestionLine"][];
         };
+        /** SymptomDay */
+        SymptomDay: {
+            /**
+             * Log Date
+             * Format: date
+             */
+            log_date: string;
+            /** Present */
+            present: boolean | null;
+            /** Worst */
+            worst: number | null;
+        };
         /** SymptomLine */
         SymptomLine: {
             /** Label */
@@ -876,6 +909,54 @@ export interface components {
             key: string;
             /** Label */
             label: string;
+        };
+        /** SymptomTrend */
+        SymptomTrend: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Days */
+            days: components["schemas"]["SymptomDay"][];
+        };
+        /** TrendDay */
+        TrendDay: {
+            /**
+             * Log Date
+             * Format: date
+             */
+            log_date: string;
+            /** Checked In */
+            checked_in: boolean;
+            /** Energy */
+            energy: number | null;
+            /** Mood */
+            mood: number | null;
+            /** Stress */
+            stress: number | null;
+            /** Sleep Hours */
+            sleep_hours: number | null;
+            /** No Bowel Movement */
+            no_bowel_movement: boolean;
+            /** Bowel Types */
+            bowel_types: (number | null)[];
+        };
+        /** Trends */
+        Trends: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Days */
+            days: components["schemas"]["TrendDay"][];
+            /** Symptoms */
+            symptoms: components["schemas"]["SymptomTrend"][];
         };
         /** UserOut */
         UserOut: {
@@ -1736,6 +1817,40 @@ export interface operations {
                 };
                 content: {
                     "text/html": string;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trends_trends_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                nudge_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Trends"];
                 };
             };
             /** @description Validation Error */
