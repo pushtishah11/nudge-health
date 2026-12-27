@@ -20,6 +20,12 @@ export const EMPTY_TODAY: Record<string, Answer> = {
   "GET /medications": { status: 200, body: [] },
 };
 
+// What the doctor page's visits ask for when it opens, for tests that land
+// there without being about them: none recorded.
+export const NO_VISITS: Record<string, Answer> = {
+  "GET /doctor-visits": { status: 200, body: { upcoming: [], past: [] } },
+};
+
 // What the doctor page's summary asks for when it opens (the last 90 days in
 // the person's zone, as of the real clock), answered with nothing logged.
 export function emptySummary(timezone: string): Record<string, Answer> {

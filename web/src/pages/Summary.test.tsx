@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { OFFLINE } from "../errors";
-import { emptySummary, fakeApi, renderAt } from "../test/helpers";
+import { emptySummary, fakeApi, NO_VISITS, renderAt } from "../test/helpers";
 import { AT_MOST_A_YEAR, BOTH_DATES, NOT_AFTER_TODAY, REFUSED, START_FIRST } from "./Summary";
 
 beforeEach(() => {
@@ -22,6 +22,7 @@ const base = () => ({
   "GET /auth/me": { status: 200, body: USER },
   "GET /doctor-questions": { status: 200, body: [] },
   ...emptySummary(USER.timezone),
+  ...NO_VISITS,
 });
 // The empty summary, with some check-ins.
 const withCheckIns = (days: number, inRange: number) => {
@@ -155,7 +156,9 @@ test("while the first one loads, it says so", async () => {
   vi.stubGlobal("fetch", vi.fn((url: string) =>
     url.startsWith("/api/summary")
       ? new Promise<Response>(() => {})
-      : Promise.resolve(new Response(JSON.stringify(url === "/api/auth/me" ? USER : []))),
+      : Promise.resolve(new Response(JSON.stringify(
+        url === "/api/auth/me" ? USER : url === "/api/doctor-visits" ? { upcoming: [], past: [] } : [],
+      ))),
   ));
   renderAt("/doctor");
 
