@@ -56,6 +56,45 @@ def stop_tracking(
     )
 
 
+def change_tracking(
+    session: Session, user_id: uuid.UUID, symptom_keys: set[str], today: date, *, checked_in_today: bool
+) -> None:
+    """Track exactly these symptoms from here on, keeping the history.
+
+    One added starts today, or tomorrow if today already has a check-in:
+    that check-in never asked about it, so it mustn't count it as not there.
+    One taken off stops from tomorrow, so an answer already given today is
+    kept. Changing either back before it takes effect undoes it, so no stretch
+    is left that never covered a day.
+    """
+    tomorrow = today + timedelta(days=1)
+    wanted = set(_symptom_ids(session, sorted(symptom_keys)))
+    # The stretch of each symptom that hasn't ended by today: still open, or
+    # stopping from tomorrow (later, after a change of timezone). There's at
+    # most one, since a new one is only added when there's none.
+    current = {
+        row.symptom_id: row
+        for row in session.scalars(
+            select(UserSymptom).where(
+                UserSymptom.user_id == user_id,
+                or_(UserSymptom.stopped_on.is_(None), UserSymptom.stopped_on > today),
+            )
+        )
+    }
+    for symptom_id, row in current.items():
+        if row.stopped_on is None and symptom_id not in wanted:
+            if row.started_on > today:
+                session.delete(row)
+            else:
+                row.stopped_on = tomorrow
+        elif row.stopped_on is not None and symptom_id in wanted:
+            row.stopped_on = None
+    for symptom_id in wanted - current.keys():
+        session.add(UserSymptom(
+            user_id=user_id, symptom_id=symptom_id, started_on=tomorrow if checked_in_today else today
+        ))
+
+
 def tracked_on(session: Session, user_id: uuid.UUID, day: date) -> set[str]:
     """The keys of the symptoms this user was tracking on `day`."""
     keys = session.scalars(

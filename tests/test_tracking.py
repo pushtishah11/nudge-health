@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 
 from app.models import User, UserSymptom
 from app.packs.sync import sync
-from app.tracking import start_tracking, stop_tracking, tracked_between, tracked_on
+from app.tracking import change_tracking, start_tracking, stop_tracking, tracked_between, tracked_on
 
 DEC_1 = date(2026, 12, 1)
 DEC_9 = date(2026, 12, 9)
@@ -70,6 +70,104 @@ def test_one_users_tracking_never_shows_for_another(session, user):
 
     assert tracked_on(session, user.id, DEC_10) == {"bloating"}
     assert tracked_on(session, other_user.id, DEC_10) == {"acne"}
+
+
+def _stretches(session, user) -> list[tuple[date, date | None]]:
+    return [
+        (row.started_on, row.stopped_on)
+        for row in session.scalars(
+            select(UserSymptom).where(UserSymptom.user_id == user.id).order_by(UserSymptom.started_on)
+        )
+    ]
+
+
+@pytest.mark.parametrize(("checked_in_today", "starts"), [(False, DEC_10), (True, DEC_11)])
+def test_a_symptom_added_starts_today_or_tomorrow_after_a_check_in(session, user, checked_in_today, starts):
+    change_tracking(session, user.id, {"bloating"}, DEC_10, checked_in_today=checked_in_today)
+
+    assert _stretches(session, user) == [(starts, None)]
+
+
+def test_a_symptom_taken_off_stops_from_tomorrow(session, user):
+    start_tracking(session, user.id, ["bloating"], on=DEC_1)
+
+    change_tracking(session, user.id, set(), DEC_10, checked_in_today=False)
+
+    assert tracked_on(session, user.id, DEC_10) == {"bloating"}
+    assert tracked_on(session, user.id, DEC_11) == set()
+    assert _stretches(session, user) == [(DEC_1, DEC_11)]
+
+
+def test_one_added_and_taken_off_on_its_first_day_still_covers_that_day(session, user):
+    change_tracking(session, user.id, {"bloating"}, DEC_10, checked_in_today=False)
+
+    change_tracking(session, user.id, set(), DEC_10, checked_in_today=False)
+
+    assert _stretches(session, user) == [(DEC_10, DEC_11)]
+
+
+def test_one_taken_off_before_it_starts_leaves_nothing(session, user):
+    change_tracking(session, user.id, {"bloating"}, DEC_10, checked_in_today=True)
+
+    change_tracking(session, user.id, set(), DEC_10, checked_in_today=True)
+
+    assert _stretches(session, user) == []
+
+
+@pytest.mark.parametrize("checked_in_today", [False, True])
+def test_one_put_back_before_it_stops_carries_on_with_no_gap(session, user, checked_in_today):
+    start_tracking(session, user.id, ["bloating"], on=DEC_1)
+    change_tracking(session, user.id, set(), DEC_10, checked_in_today=checked_in_today)
+
+    change_tracking(session, user.id, {"bloating"}, DEC_10, checked_in_today=checked_in_today)
+
+    assert _stretches(session, user) == [(DEC_1, None)]
+
+
+def test_one_put_back_after_it_stopped_starts_a_new_stretch(session, user):
+    start_tracking(session, user.id, ["bloating"], on=DEC_1)
+    change_tracking(session, user.id, set(), DEC_9, checked_in_today=False)
+
+    change_tracking(session, user.id, {"bloating"}, DEC_11, checked_in_today=False)
+
+    assert _stretches(session, user) == [(DEC_1, DEC_10), (DEC_11, None)]
+
+
+def test_one_taken_off_yesterday_and_put_back_after_todays_check_in_starts_tomorrow(session, user):
+    start_tracking(session, user.id, ["bloating"], on=DEC_1)
+    change_tracking(session, user.id, set(), DEC_9, checked_in_today=False)
+
+    change_tracking(session, user.id, {"bloating"}, DEC_10, checked_in_today=True)
+
+    # Today's check-in was made while it wasn't tracked, so today stays out.
+    assert tracked_on(session, user.id, DEC_10) == set()
+    assert _stretches(session, user) == [(DEC_1, DEC_10), (DEC_11, None)]
+
+
+def test_symptoms_kept_are_left_as_they_were(session, user):
+    start_tracking(session, user.id, ["bloating", "gas"], on=DEC_1)
+
+    change_tracking(session, user.id, {"bloating", "gas", "acne"}, DEC_10, checked_in_today=False)
+
+    assert _stretches(session, user) == [(DEC_1, None), (DEC_1, None), (DEC_10, None)]
+    assert tracked_on(session, user.id, DEC_10) == {"bloating", "gas", "acne"}
+
+
+def test_changing_tracking_leaves_other_users_alone(session, user):
+    other_user = _new_user(session)
+    start_tracking(session, other_user.id, ["bloating"], on=DEC_1)
+    change_tracking(session, other_user.id, {"bloating"}, DEC_9, checked_in_today=True)
+    start_tracking(session, user.id, ["bloating"], on=DEC_1)
+
+    change_tracking(session, user.id, {"gas"}, DEC_10, checked_in_today=False)
+
+    assert _stretches(session, other_user) == [(DEC_1, None)]
+    assert tracked_on(session, other_user.id, DEC_11) == {"bloating"}
+
+
+def test_changing_to_an_unknown_symptom_is_refused(session, user):
+    with pytest.raises(ValueError, match="made_up_symptom"):
+        change_tracking(session, user.id, {"bloating", "made_up_symptom"}, DEC_10, checked_in_today=False)
 
 
 def _new_user(session) -> User:

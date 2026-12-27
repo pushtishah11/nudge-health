@@ -2,7 +2,7 @@
 
 Consent is recorded here, not on the sign-up form, because only now do we
 know the person agreeing owns the email address. It can only happen once;
-changing packs or symptoms later is a separate settings feature.
+changing packs or symptoms later goes through /settings.
 """
 
 from datetime import UTC, datetime
@@ -15,7 +15,8 @@ from app.api.auth import UserOut
 from app.api.deps import SessionDep, SignedInUser
 from app.models import User
 from app.models.people import PackStatus
-from app.users.onboarding import AlreadySetUp, OnboardingError, PackChoice, complete_onboarding
+from app.users.choices import ChoiceError, PackChoice
+from app.users.onboarding import AlreadySetUp, complete_onboarding
 
 router = APIRouter(tags=["onboarding"])
 
@@ -51,7 +52,7 @@ def onboard(body: OnboardingIn, user: SignedInUser, session: SessionDep) -> User
         )
     except AlreadySetUp:
         raise HTTPException(status.HTTP_409_CONFLICT, "Setup is already done") from None
-    except OnboardingError as error:
+    except ChoiceError as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
     session.commit()
     return user

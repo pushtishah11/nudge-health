@@ -615,6 +615,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Settings */
+        get: operations["get_settings_settings_get"];
+        /** Put Settings */
+        put: operations["put_settings_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/summary": {
         parameters: {
             query?: never;
@@ -1205,6 +1223,12 @@ export interface components {
             key: string;
             status: components["schemas"]["PackStatus"];
         };
+        /** PackChoiceModel */
+        PackChoiceModel: {
+            /** Key */
+            key: string;
+            status: components["schemas"]["PackStatus"];
+        };
         /** PackOut */
         PackOut: {
             /** Key */
@@ -1338,6 +1362,28 @@ export interface components {
         SentOut: {
             message: components["schemas"]["MessageOut"];
             reply: components["schemas"]["MessageOut"];
+        };
+        /** SettingsIn */
+        SettingsIn: {
+            /** Name */
+            name: string | null;
+            /** Timezone */
+            timezone: string;
+            /** Packs */
+            packs: components["schemas"]["PackChoiceModel"][];
+            /** Symptoms */
+            symptoms: string[];
+        };
+        /** SettingsOut */
+        SettingsOut: {
+            /** Name */
+            name: string | null;
+            /** Timezone */
+            timezone: string;
+            /** Packs */
+            packs: components["schemas"]["PackChoiceModel"][];
+            /** Symptoms */
+            symptoms: string[];
         };
         /** SignInRequest */
         SignInRequest: {
@@ -2980,6 +3026,72 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                nudge_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_settings_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                nudge_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsOut"];
+                };
             };
             /** @description Validation Error */
             422: {
