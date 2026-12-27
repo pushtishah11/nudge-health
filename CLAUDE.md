@@ -159,6 +159,11 @@ symptoms, trouble swallowing, repeated vomiting.
 - Lab reports whose sample was taken in the range appear oldest first, each
   result with its report's own range and where it sits against it, read with
   `confirmed_reports` like the Labs page. The section is left out when empty.
+- Periods that started in the range appear oldest first: how long each
+  lasted (one still going, so far, up to today), the days since the start of
+  the one before, and the shortest and longest of those gaps. "Only the
+  periods I recorded", since a missed one makes a gap look longer. Left out
+  when empty.
 - The page is in the person's voice and has no colours or judging words. Every
   piece of text is escaped, and it is sent with `Cache-Control: no-store` and a
   Content-Security-Policy that allows no scripts. Standard library only.
@@ -177,8 +182,29 @@ symptoms, trouble swallowing, repeated vomiting.
   insights. Its worst severity comes from `worst_severity`, which the summary
   uses too, so "worst that day" is counted once. Free text has no key to line
   up across days, so it isn't charted.
+- Every day also says whether it's inside a recorded period, check-in or
+  not, since periods aren't part of check-ins. False only means none was
+  recorded.
 - Facts per day only: no averages, trend lines or predictions. It only reads,
   so the route doesn't commit.
+
+## Periods
+
+- A period is a start date and, once it ends, an end date. One with no end
+  is still going and counts up to today. It's only a record: nothing
+  predicts a period, says one is late, or says how regular they are.
+- `/periods` (`app/api/periods.py`): list, add, edit, delete. Everyone can
+  record them, since a condition can be undiagnosed; nothing asks who gets
+  periods. From the dashboard for now; chat comes later.
+- `check_fits` in `app/periods.py` refuses a period that starts or ends after
+  today, or overlaps another, so only the latest can still be going. The
+  refusal is a 422 with fixed text. It locks the person's row first, so two
+  saves at once can't both pass and then overlap.
+- Read with `recorded_periods`, which the Periods page, the summary and trends
+  share, so they can't count one differently: newest first, how many days it
+  lasted (both ends counted), and the days since the start of the one
+  recorded before it. Only recorded periods count, so a missed one makes
+  that gap longer, and every place showing it says so.
 
 ## Labs
 
@@ -306,9 +332,17 @@ symptoms, trouble swallowing, repeated vomiting.
   saying what was read, with its PDF and Discard. Checking one opens the
   same form filled in from the draft, each result with its page, and says
   the draft may have mistakes.
-- A failure that means the page is out of date (a question, pattern or lab
-  report that's gone, a draft or upload dealt with elsewhere) reloads it
-  rather than showing an error.
+- Periods (`/periods`) lists them newest first: "Started" a day, how many
+  days or "Still going: N days so far", and the days after the one recorded
+  before it. A period still going has "It ended today". One form adds or
+  edits: the first day, and the last day left empty while it's still going,
+  checked in the page's own words. An overlap the API refuses has its own
+  text. Deleting asks first.
+- Trends has a Periods chart, a mark on each day inside a recorded period,
+  shown only when the range has one, since not everyone gets periods.
+- A failure that means the page is out of date (a question, pattern, lab
+  report or period that's gone, a draft or upload dealt with elsewhere)
+  reloads it rather than showing an error.
 - The same principles as the API: black on white, no colour that reads as
   good or bad, missing shown as missing, counts always shown, no streaks.
 - Tests render the real routes at an address inside StrictMode, against a
@@ -384,6 +418,7 @@ app/
   auth.py     sign-in link tokens and sessions (hashing, expiry, revoking)
   email.py    sending emails; EMAIL_BACKEND decides how
   dates.py    the user's local day (never use UTC's date for a "day")
+  periods.py  reading recorded periods, and the rules a new one must fit
   tracking.py which symptoms each user tracks, on which days
   trends.py   day-by-day facts for the trends charts
   users/      accounts, onboarding, and the local create-user command
