@@ -9,7 +9,8 @@ from sqlalchemy import select
 
 from app.chat import reply
 from app.chat.inbox import draft_message, save_inbound
-from app.chat.parse import DrafterNotConfigured, DraftingFailed
+from app.chat.parse import DraftingFailed
+from app.claude import DrafterNotConfigured
 from app.chat.prompt import LlmReply
 from app.models import Message, User
 from app.packs.sync import sync

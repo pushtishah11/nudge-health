@@ -18,7 +18,8 @@ import logging
 import sys
 from datetime import date
 
-from app.chat.parse import DrafterNotConfigured, DraftingFailed, make_draft
+from app.chat.parse import DraftingFailed, make_draft
+from app.claude import DrafterNotConfigured
 from app.config import settings
 from app.dates import local_today
 from app.packs import ALL_SYMPTOMS

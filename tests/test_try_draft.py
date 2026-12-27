@@ -7,7 +7,8 @@ from datetime import date
 import pytest
 
 from app.chat import try_draft
-from app.chat.parse import DrafterNotConfigured, DraftingFailed
+from app.chat.parse import DraftingFailed
+from app.claude import DrafterNotConfigured
 from app.chat.prompt import LlmReply
 from app.config import settings
 
