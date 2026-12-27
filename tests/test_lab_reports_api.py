@@ -235,7 +235,8 @@ def test_a_report_is_deleted_with_its_results(client, auth_headers, session, use
 
 def test_a_report_not_yet_confirmed_is_not_shown_or_changed(client, auth_headers, session, user):
     # What a PDF upload will be before the person checks it.
-    draft = LabReport(user_id=user.id, status=LabReportStatus.EXTRACTED)
+    draft = LabReport(user_id=user.id, status=LabReportStatus.EXTRACTED, file_path="made-up.pdf",
+                      parsed={"collected_on": None, "lab_name": None, "results": []})
     session.add(draft)
     session.flush()
     headers = auth_headers(user)

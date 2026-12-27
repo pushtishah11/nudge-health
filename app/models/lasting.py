@@ -93,6 +93,17 @@ class LabReport(Base):
             "status <> 'confirmed' OR collected_on IS NOT NULL",
             name="confirmed_has_date",
         ),
+        # A draft exists only while it waits to be checked: confirming clears
+        # it, and a report that couldn't be read has none.
+        CheckConstraint(
+            "(status = 'extracted') = (parsed IS NOT NULL)",
+            name="draft_only_when_extracted",
+        ),
+        # Only a typed-in report has no PDF, and typing one in confirms it.
+        CheckConstraint(
+            "status = 'confirmed' OR file_path IS NOT NULL",
+            name="unconfirmed_has_file",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -108,8 +119,10 @@ class LabReport(Base):
     # The name the file was uploaded with, only for showing it back to the user.
     original_filename: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str]
-    # The extracted draft: each result with its page and printed line, for review.
-    parsed: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # The extracted draft (app/labs/prompt.py's LabDraft), until it's confirmed.
+    # none_as_null: Python's None must be an empty column, not the JSON value
+    # null, or the CHECK above would see a draft.
+    parsed: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

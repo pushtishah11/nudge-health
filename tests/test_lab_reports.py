@@ -23,7 +23,8 @@ def test_only_reports_taken_in_the_range_are_read_both_ends_included(session):
 def test_drafts_and_other_peoples_reports_are_never_read(session):
     user, other = _new_user(session), _new_user(session)
     _report(session, other, date(2026, 12, 1))
-    session.add(LabReport(user_id=user.id, status=LabReportStatus.EXTRACTED))
+    session.add(LabReport(user_id=user.id, status=LabReportStatus.EXTRACTED, file_path="made-up.pdf",
+                          parsed={"collected_on": "2026-12-03", "lab_name": None, "results": []}))
     session.flush()
 
     assert confirmed_reports(session, user.id) == []
