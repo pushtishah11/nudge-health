@@ -3768,6 +3768,46 @@
         ],
         "title": "PeriodOut"
       },
+      "PeriodSection": {
+        "properties": {
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodOut"
+            },
+            "type": "array",
+            "title": "Periods"
+          },
+          "shortest_gap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shortest Gap"
+          },
+          "longest_gap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longest Gap"
+          }
+        },
+        "type": "object",
+        "required": [
+          "periods",
+          "shortest_gap",
+          "longest_gap"
+        ],
+        "title": "PeriodSection"
+      },
       "Position": {
         "type": "string",
         "enum": [
@@ -4064,6 +4104,9 @@
             "type": "array",
             "title": "Labs"
           },
+          "periods": {
+            "$ref": "#/components/schemas/PeriodSection"
+          },
           "red_flags": {
             "items": {
               "$ref": "#/components/schemas/RedFlagLine"
@@ -4098,6 +4141,7 @@
           "sleep",
           "bowel",
           "labs",
+          "periods",
           "red_flags",
           "insights",
           "questions"

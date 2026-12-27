@@ -1078,6 +1078,15 @@ export interface components {
             /** Days After Previous */
             days_after_previous: number | null;
         };
+        /** PeriodSection */
+        PeriodSection: {
+            /** Periods */
+            periods: components["schemas"]["PeriodOut"][];
+            /** Shortest Gap */
+            shortest_gap: number | null;
+            /** Longest Gap */
+            longest_gap: number | null;
+        };
         /**
          * Position
          * @enum {string}
@@ -1194,6 +1203,7 @@ export interface components {
             bowel: components["schemas"]["BowelSection"];
             /** Labs */
             labs: components["schemas"]["LabReportOut"][];
+            periods: components["schemas"]["PeriodSection"];
             /** Red Flags */
             red_flags: components["schemas"]["RedFlagLine"][];
             /** Insights */

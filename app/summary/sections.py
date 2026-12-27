@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.insights.days import FREE_TEXT, Day, worst_severity
 from app.models import BowelEntry, DailyLog, DoctorQuestion, Message
 from app.packs import SYMPTOM_LABELS
+from app.periods import PeriodOut, recorded_periods
 
 SEVERITY_NAMES = {1: "mild", 2: "moderate", 3: "severe", None: "not said"}
 # What each red-flag rule (app/safety/red_flags.py) is called on the page. It
@@ -80,6 +81,16 @@ class RedFlagLine(BaseModel):
 class QuestionLine(BaseModel):
     id: uuid.UUID
     text: str
+
+
+class PeriodSection(BaseModel):
+    # Periods that started in the range, oldest first, counted as the Periods
+    # page counts them.
+    periods: list[PeriodOut]
+    # The fewest and most days from one recorded start to the next, among
+    # those periods: real gaps, never an average. Empty with none to count.
+    shortest_gap: int | None
+    longest_gap: int | None
 
 
 def symptoms(session: Session, user_id: uuid.UUID, days: list[Day]) -> list[SymptomLine]:
@@ -174,6 +185,15 @@ def open_questions(session: Session, user_id: uuid.UUID) -> list[QuestionLine]:
         .order_by(DoctorQuestion.created_at, DoctorQuestion.id)
     )
     return [QuestionLine(id=row.id, text=row.text) for row in rows]
+
+
+def periods(session: Session, user_id: uuid.UUID, start: date, end: date, today: date) -> PeriodSection:
+    """The periods that started from start to end. All of them are read, not
+    only those, so the first one's gap counts from the period before it even
+    when that one started before the range."""
+    shown = [p for p in recorded_periods(session, user_id, today) if start <= p.start_date <= end][::-1]
+    gaps = [p.days_after_previous for p in shown if p.days_after_previous is not None]
+    return PeriodSection(periods=shown, shortest_gap=min(gaps, default=None), longest_gap=max(gaps, default=None))
 
 
 def _line(label: str, present: list[date], out_of: int | None, worst: dict, name: str) -> SymptomLine:

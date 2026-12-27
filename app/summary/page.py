@@ -15,7 +15,7 @@ from html import escape
 
 from app.labs.reports import LabReportOut, LabResultOut
 from app.summary.build import Summary
-from app.summary.sections import BowelSection, RatingLine, SleepLine, SymptomLine
+from app.summary.sections import BowelSection, PeriodSection, RatingLine, SleepLine, SymptomLine
 
 # What the ends of each 1-5 scale mean, from the words people use for them.
 SCALE_ENDS = {
@@ -50,6 +50,8 @@ def render(summary: Summary) -> str:
         _ratings(summary.ratings, summary.sleep),
         _bowel(summary.bowel),
     ]
+    if summary.periods.periods:
+        parts.append(_periods(summary.periods))
     if summary.labs:
         parts.append(_labs(summary.labs))
     if summary.red_flags:
@@ -126,6 +128,29 @@ def _bowel(section: BowelSection) -> str:
     if section.no_movement_days:
         items.append(f"No bowel movement: {_days(section.no_movement_days)}")
     return _section("Bowel movements", _list(items) if items else "<p>Nothing logged.</p>")
+
+
+def _periods(section: PeriodSection) -> str:
+    """Each start with how long it lasted and the days since the start
+    before it. Only what was recorded: nothing says late, regular or next."""
+    items = []
+    for period in section.periods:
+        length = _days(period.days) if period.end_date else f"still going, {_days(period.days)} so far"
+        text = f"Started {_day(period.start_date)}: {length}"
+        if period.days_after_previous is not None:
+            text += f", {_days(period.days_after_previous)} after the start of the one before"
+        items.append(text)
+    body = (
+        "<p>Only the periods I recorded: if I missed one, the days between starts"
+        " look longer than they were.</p>" + _list(items)
+    )
+    # Said only when it's a range: with one gap, or all the same, each line has it.
+    if section.shortest_gap != section.longest_gap:
+        body += (
+            f"<p>From one start to the next: shortest {_days(section.shortest_gap)},"
+            f" longest {_days(section.longest_gap)}.</p>"
+        )
+    return _section("Periods", body)
 
 
 def _labs(reports: list[LabReportOut]) -> str:

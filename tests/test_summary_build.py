@@ -14,6 +14,7 @@ from app.models import (
     LabResult,
     Meal,
     Message,
+    Period,
     Symptom,
     SymptomEntry,
     User,
@@ -103,6 +104,54 @@ def test_lab_reports_taken_in_the_range_are_shown_oldest_first(session, user):
 
     assert [r.lab_name for r in labs] == ["first day", "last day"]
     assert [r.marker for r in labs[0].results] == ["TSH"]
+
+
+def _period(session, user, start, end=None):
+    session.add(Period(user_id=user.id, start_date=start, end_date=end, source="dashboard"))
+    session.flush()
+
+
+def test_periods_that_started_in_the_range_are_shown_oldest_first(session, user):
+    _period(session, user, date(2026, 11, 5), date(2026, 11, 9))
+    # It runs into the range but started before it, so it isn't shown.
+    _period(session, user, date(2026, 11, 30), START)
+    _period(session, user, START + timedelta(days=1), START + timedelta(days=2))
+    _period(session, user, END, END)
+    # Started after the range.
+    _period(session, user, TODAY)
+
+    section = build_summary(session, user, START, END, today=TODAY).periods
+
+    assert [(p.start_date, p.days, p.days_after_previous) for p in section.periods] == [
+        # The first one's gap counts from the one before the range.
+        (date(2026, 12, 4), 2, 4),
+        (END, 1, 5),
+    ]
+    assert (section.shortest_gap, section.longest_gap) == (4, 5)
+
+
+def test_a_period_still_going_counts_up_to_today_not_the_end_of_the_range(session, user):
+    _period(session, user, END)
+
+    [period] = build_summary(session, user, START, END, today=TODAY).periods.periods
+
+    # Dec 9 and 10.
+    assert (period.end_date, period.days) == (None, 2)
+
+
+def test_with_no_gap_to_count_there_is_no_shortest_or_longest(session, user):
+    _period(session, user, START, START)
+
+    section = build_summary(session, user, START, END, today=TODAY).periods
+
+    assert [p.days_after_previous for p in section.periods] == [None]
+    assert (section.shortest_gap, section.longest_gap) == (None, None)
+
+
+def test_with_no_periods_the_section_is_empty(session, user):
+    section = build_summary(session, user, START, END, today=TODAY).periods
+
+    assert (section.periods, section.shortest_gap, section.longest_gap) == ([], None, None)
 
 
 def test_a_one_day_range(session, user):
