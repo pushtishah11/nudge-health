@@ -6,7 +6,19 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-from app.models import DailyLog, DoctorQuestion, Insight, Meal, Message, Symptom, SymptomEntry, User
+from app.models import (
+    DailyLog,
+    DoctorQuestion,
+    Insight,
+    LabReport,
+    LabResult,
+    Meal,
+    Message,
+    Symptom,
+    SymptomEntry,
+    User,
+)
+from app.models.lasting import LabReportStatus
 from app.packs.sync import sync
 from app.summary.build import NOT_A_DIAGNOSIS, build_summary
 from app.tracking import start_tracking
@@ -76,6 +88,21 @@ def test_a_dismissed_insight_is_left_out(session, user):
                     .values(dismissed_at=datetime.now(UTC)))
 
     assert build_summary(session, user, START, END, today=TODAY).insights == []
+
+
+def test_lab_reports_taken_in_the_range_are_shown_oldest_first(session, user):
+    for day, lab in [(START - timedelta(days=1), "before"), (END, "last day"), (START, "first day"),
+                     (END + timedelta(days=1), "after")]:
+        report = LabReport(user_id=user.id, status=LabReportStatus.CONFIRMED, collected_on=day, lab_name=lab)
+        session.add(report)
+        session.flush()
+        session.add(LabResult(user_id=user.id, report_id=report.id, line=0, marker="TSH", value_text="2.0"))
+    session.flush()
+
+    labs = build_summary(session, user, START, END, today=TODAY).labs
+
+    assert [r.lab_name for r in labs] == ["first day", "last day"]
+    assert [r.marker for r in labs[0].results] == ["TSH"]
 
 
 def test_a_one_day_range(session, user):

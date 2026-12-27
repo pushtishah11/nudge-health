@@ -3346,6 +3346,13 @@
           "bowel": {
             "$ref": "#/components/schemas/BowelSection"
           },
+          "labs": {
+            "items": {
+              "$ref": "#/components/schemas/LabReportOut"
+            },
+            "type": "array",
+            "title": "Labs"
+          },
           "red_flags": {
             "items": {
               "$ref": "#/components/schemas/RedFlagLine"
@@ -3379,6 +3386,7 @@
           "ratings",
           "sleep",
           "bowel",
+          "labs",
           "red_flags",
           "insights",
           "questions"

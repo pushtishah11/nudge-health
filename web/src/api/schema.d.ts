@@ -989,6 +989,8 @@ export interface components {
             ratings: components["schemas"]["RatingLine"][];
             sleep: components["schemas"]["SleepLine"];
             bowel: components["schemas"]["BowelSection"];
+            /** Labs */
+            labs: components["schemas"]["LabReportOut"][];
             /** Red Flags */
             red_flags: components["schemas"]["RedFlagLine"][];
             /** Insights */
