@@ -1,21 +1,25 @@
-"""A person's whole account: DELETE /account.
+"""A person's whole account: GET /account/export and DELETE /account.
 
-Deleting takes everything with it (app/users/accounts.py) and can't be
-undone, so the request must say so in words, and the page asks for them.
-Anyone signed in can delete, set up or not: someone who signed up and
-never finished setup can leave too.
+The export is a copy of everything stored about them (app/users/export.py),
+sent as a file to download and never cached. Deleting takes everything
+with it (app/users/accounts.py) and can't be undone, so the request must
+say so in words, and the page asks for them. Anyone signed in can do both,
+set up or not: someone who signed up and never finished setup can leave too.
 """
 
 import logging
+from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Response, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
 from app.api.auth import clear_session_cookie
 from app.api.deps import SessionDep, SignedInUser
 from app.labs import files
 from app.users.accounts import delete_account
+from app.users.export import export_account
 
 log = logging.getLogger(__name__)
 
@@ -29,6 +33,19 @@ class DeleteAccountIn(BaseModel):
 
     # Must be exactly these words: anything else is refused before any code runs.
     confirm: Literal["delete my account"]
+
+
+@router.get("/export")
+def export_my_account(user: SignedInUser, session: SessionDep) -> JSONResponse:
+    return JSONResponse(
+        export_account(session, user, datetime.now(UTC)),
+        headers={
+            # A neutral name: it says nothing about whose data it is.
+            "Content-Disposition": 'attachment; filename="nudge-data.json"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.delete("", status_code=status.HTTP_204_NO_CONTENT)

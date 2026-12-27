@@ -5,6 +5,53 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/account/export": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Export My Account",
+        "operationId": "export_my_account_account_export_get",
+        "parameters": [
+          {
+            "name": "nudge_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nudge Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/account": {
       "delete": {
         "tags": [

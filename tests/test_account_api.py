@@ -3,46 +3,21 @@ rolled-back transaction. Two people each have a row in every table that
 holds a person's data; deleting one account must leave nothing of theirs
 and everything of the other's."""
 
-import uuid
-from datetime import UTC, date, datetime
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 from app.api.account import CONFIRM
 from app.api.deps import get_session
-from app.auth import SESSION_COOKIE, create_sign_in_token, start_session
+from app.auth import SESSION_COOKIE
 from app.db import Base
 from app.labs import files
 from app.main import app
-from app.models import (
-    BowelEntry,
-    DailyLog,
-    DoctorQuestion,
-    DoctorVisit,
-    Insight,
-    LabReport,
-    LabResult,
-    Meal,
-    MedDose,
-    Medication,
-    Message,
-    Pack,
-    Period,
-    Symptom,
-    SymptomEntry,
-    User,
-    UserPack,
-    Workout,
-)
-from app.models.lasting import LabReportStatus
+from app.models import LabReport, User
 from app.packs.sync import sync
-from app.tracking import start_tracking
 from app.users.accounts import find_user_by_email
+from tests.everything import everything
 
-DEC_1 = date(2026, 12, 1)
-NOW = datetime(2026, 12, 2, tzinfo=UTC)
 # Every table with a user_id, each holding a person's own data.
 PERSONS_TABLES = sorted(table.name for table in Base.metadata.sorted_tables if "user_id" in table.columns)
 
@@ -57,11 +32,11 @@ def client(session):
 
 @pytest.fixture
 def people(client, session, lab_files):
-    return _everything(session, "asha@example.com"), _everything(session, "made-up@example.com")
+    return everything(session, "asha@example.com"), everything(session, "made-up@example.com")
 
 
 def test_every_table_with_a_persons_data_is_filled_in_here(session, people):
-    # A new table with a user_id must be given a row in _everything, so the
+    # A new table with a user_id must be given a row in tests/everything.py, so the
     # test below proves it's deleted with the account too.
     for person in people:
         assert {name for name in PERSONS_TABLES if _rows(session, name, person) == 0} == set()
@@ -148,47 +123,3 @@ def test_signed_out_is_refused(client, session, people):
 def _rows(session, table_name: str, user: User) -> int:
     table = Base.metadata.tables[table_name]
     return session.scalar(select(func.count()).select_from(table).where(table.c.user_id == user.id))
-
-
-def _everything(session, email: str) -> User:
-    """A person with one row in every table holding their data, and a PDF."""
-    user = User(channel="in_app", name="Asha", timezone="Asia/Kolkata", email=email, consent_at=NOW)
-    session.add(user)
-    session.flush()
-    bloating = session.scalar(select(Symptom.id).where(Symptom.key == "bloating"))
-    pcos = session.scalar(select(Pack.id).where(Pack.key == "pcos"))
-    session.add(UserPack(user_id=user.id, pack_id=pcos, status="suspected"))
-    start_tracking(session, user.id, ["bloating"], on=DEC_1)
-    message = Message(user_id=user.id, direction="inbound", channel="in_app", body="Bloated after lunch", log_date=DEC_1)
-    session.add(message)
-    session.flush()
-    session.add_all([
-        DailyLog(user_id=user.id, log_date=DEC_1, checked_in_at=NOW, source="chat", message_id=message.id),
-        SymptomEntry(user_id=user.id, log_date=DEC_1, symptom_id=bloating, source="chat", message_id=message.id),
-        Meal(user_id=user.id, log_date=DEC_1, description="rajma chawal", source="chat"),
-        BowelEntry(user_id=user.id, log_date=DEC_1, stool_type=4, source="chat"),
-        Workout(user_id=user.id, log_date=DEC_1, type="evening walk", source="chat"),
-        Period(user_id=user.id, start_date=DEC_1, source="dashboard"),
-        DoctorVisit(user_id=user.id, visit_date=DEC_1, notes="Asked about TSH"),
-    ])
-    medicine = Medication(user_id=user.id, name="Thyronorm", dose="50 mcg")
-    insight = Insight(user_id=user.id, type="symptom_with_meal_tag", subject="bloating+legumes", text="A possible pattern, not proof.", counts={})
-    session.add_all([medicine, insight])
-    session.flush()
-    session.add_all([
-        MedDose(user_id=user.id, log_date=DEC_1, medication_id=medicine.id, taken=True, source="chat"),
-        DoctorQuestion(user_id=user.id, text="Could they be related?", insight_id=insight.id),
-    ])
-    report_id = uuid.uuid4()
-    session.add(LabReport(
-        id=report_id, user_id=user.id, status=LabReportStatus.UPLOADED,
-        file_path=files.save(report_id, b"%PDF-1.4 made up"),
-    ))
-    confirmed = LabReport(user_id=user.id, status=LabReportStatus.CONFIRMED, collected_on=DEC_1)
-    session.add(confirmed)
-    session.flush()
-    session.add(LabResult(user_id=user.id, report_id=confirmed.id, marker="TSH", value_text="4.1", line=0))
-    create_sign_in_token(session, user, NOW)
-    start_session(session, user, NOW)
-    session.flush()
-    return user
