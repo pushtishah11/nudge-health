@@ -6,14 +6,14 @@ is saved as confirmed straight away; only what the AI extracts from a PDF
 changed here, so unchecked numbers never reach the dashboard.
 
 Each result comes back with its position against its own report's range,
-worked out by app/labs/ranges.py every time and never stored.
+worked out every time and never stored. Reports are read in app/labs/reports.py,
+which the doctor summary uses too.
 
 Every query filters by the signed-in user, and another user's report is
 answered with 404, never 403.
 """
 
 import uuid
-from collections import defaultdict
 from datetime import date
 from decimal import Decimal
 
@@ -24,7 +24,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, SessionDep
 from app.dates import local_today
-from app.labs.ranges import Position, plain_number, position
+from app.labs.ranges import plain_number
+from app.labs.reports import LabReportOut, confirmed_reports, report_out
 from app.models import LabReport, LabResult, User
 from app.models.lasting import LabReportStatus
 from app.packs import ALL_MARKERS
@@ -112,46 +113,10 @@ class LabReportIn(BaseModel):
         return _optional(name)
 
 
-class LabResultOut(BaseModel):
-    marker: str
-    marker_key: str | None
-    value: str
-    unit: str | None
-    low: str | None
-    high: str | None
-    # Against this report's range. Empty when the value isn't a plain number
-    # or the report printed no range.
-    position: Position | None
-
-
-class LabReportOut(BaseModel):
-    id: uuid.UUID
-    collected_on: date
-    lab_name: str | None
-    results: list[LabResultOut]
-
-
 @router.get("", response_model=list[LabReportOut])
 def list_reports(user: CurrentUser, session: SessionDep) -> list[LabReportOut]:
     """Newest first, by the day the sample was taken."""
-    reports = session.scalars(
-        select(LabReport)
-        .where(LabReport.user_id == user.id, LabReport.status == LabReportStatus.CONFIRMED)
-        .order_by(
-            LabReport.collected_on.desc(), LabReport.created_at.desc(), LabReport.id.desc()
-        )
-    ).all()
-    results_of = defaultdict(list)
-    for result in session.scalars(
-        select(LabResult)
-        .where(
-            LabResult.user_id == user.id,
-            LabResult.report_id.in_([report.id for report in reports]),
-        )
-        .order_by(LabResult.line)
-    ):
-        results_of[result.report_id].append(result)
-    return [_out(report, results_of[report.id]) for report in reports]
+    return confirmed_reports(session, user.id)
 
 
 @router.post("", response_model=LabReportOut, status_code=status.HTTP_201_CREATED)
@@ -213,27 +178,7 @@ def _save(session: Session, user: User, report: LabReport, body: LabReportIn) ->
     ]
     session.add_all(results)
     session.flush()
-    return _out(report, results)
-
-
-def _out(report: LabReport, results: list[LabResult]) -> LabReportOut:
-    return LabReportOut(
-        id=report.id,
-        collected_on=report.collected_on,
-        lab_name=report.lab_name,
-        results=[
-            LabResultOut(
-                marker=r.marker,
-                marker_key=r.marker_key,
-                value=r.value_text,
-                unit=r.unit,
-                low=_text(r.ref_low),
-                high=_text(r.ref_high),
-                position=position(r.value, r.ref_low, r.ref_high),
-            )
-            for r in results
-        ],
-    )
+    return report_out(report, results)
 
 
 def _find(session: Session, user: User, report_id: uuid.UUID) -> LabReport:
@@ -253,7 +198,3 @@ def _find(session: Session, user: User, report_id: uuid.UUID) -> LabReport:
 def _number(text: str | None) -> Decimal | None:
     return None if text is None else plain_number(text)
 
-
-def _text(number: Decimal | None) -> str | None:
-    # "f" keeps the digits as stored: str() would write 0.0000001 as 1E-7.
-    return None if number is None else format(number, "f")
