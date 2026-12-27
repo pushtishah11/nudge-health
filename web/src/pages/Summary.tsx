@@ -9,7 +9,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { ApiError } from "../api/client";
 import { DEFAULT_DAYS, getSummary, MAX_DAYS, printAddress, type Summary as SummaryData } from "../api/summary";
-import { addDays, dateIn, daysFrom } from "../dates";
+import { addDays, dateIn, daysFrom, dayWithYear } from "../dates";
 import { errorText } from "../errors";
 import { useSignedIn } from "../SignedIn";
 
@@ -18,6 +18,10 @@ export const NOT_AFTER_TODAY = "The summary can't go past today.";
 export const START_FIRST = "The start has to be on or before the end.";
 export const AT_MOST_A_YEAR = `Choose at most ${MAX_DAYS} days.`;
 export const REFUSED = "Nudge couldn't make a summary for those dates. Choose at most a year, ending by today.";
+
+export const SINCE_A_YEAR_AGO =
+  `Your last visit was more than ${MAX_DAYS} days ago, so this starts ${MAX_DAYS} days back, as far as a ` +
+  "summary goes.";
 
 type Shown = { from: string; to: string; summary: SummaryData };
 
@@ -31,8 +35,9 @@ function rangeProblem(from: string, to: string, today: string): string | null {
 }
 
 // `version` goes up whenever the questions change, since the open ones are
-// on the page: the frame loads it again.
-export function Summary({ version }: { version: number }) {
+// on the page: the frame loads it again. `lastVisit` is the day of the last
+// visit had, if there is one.
+export function Summary({ version, lastVisit }: { version: number; lastVisit: string | null }) {
   const { user } = useSignedIn();
   const today = dateIn(user.timezone);
   const [from, setFrom] = useState(addDays(today, -(DEFAULT_DAYS - 1)));
@@ -40,6 +45,7 @@ export function Summary({ version }: { version: number }) {
   const [shown, setShown] = useState<Shown | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [capped, setCapped] = useState(false);
 
   async function show(start: string, end: string) {
     // A range that doesn't work hides the last one, so the dates chosen and
@@ -67,7 +73,19 @@ export function Summary({ version }: { version: number }) {
 
   function update(event: FormEvent) {
     event.preventDefault();
+    setCapped(false);
     void show(from, to);
+  }
+
+  // From the visit day itself, so whatever was logged after the appointment
+  // that day is in, up to today, and never more than a summary can hold.
+  function sinceLastVisit(visit: string) {
+    const furthest = addDays(today, -(MAX_DAYS - 1));
+    const start = visit < furthest ? furthest : visit;
+    setFrom(start);
+    setTo(today);
+    setCapped(start !== visit);
+    void show(start, today);
   }
 
   return (
@@ -89,6 +107,12 @@ export function Summary({ version }: { version: number }) {
           Update
         </button>
       </form>
+      {lastVisit && (
+        <button type="button" disabled={busy} onClick={() => sinceLastVisit(lastVisit)}>
+          Since my last visit ({dayWithYear(lastVisit)})
+        </button>
+      )}
+      {capped && <p>{SINCE_A_YEAR_AGO}</p>}
       {problem && <p role="alert">{problem}</p>}
       {busy && !shown && <p role="status">Loading…</p>}
       {shown && (

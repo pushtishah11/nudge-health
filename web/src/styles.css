@@ -287,6 +287,24 @@ form.period-form {
   margin: 1.5rem 0;
 }
 
+/* Doctor visits: notes as typed, line breaks kept. */
+ul.visits {
+  padding-left: 1.5rem;
+}
+
+ul.visits li,
+form.visit-form {
+  margin: 0 0 1rem;
+}
+
+p.visit-day {
+  margin: 0 0 0.25rem;
+}
+
+p.notes {
+  white-space: pre-wrap;
+}
+
 /* Medicines: as typed, nothing marking one out. */
 article.medication,
 form.medication-form {

@@ -181,6 +181,10 @@ symptoms, trouble swallowing, repeated vomiting.
 - Questions live at `/doctor-questions`: list, add, edit, mark as asked, delete.
   Making one from an insight whose question is still open returns that one
   instead of a second copy.
+- The doctor page can make it "since my last visit": from the day of the
+  last visit had, so what was logged after the appointment that day is in,
+  up to today. It starts at most 366 days back, and says so when that's
+  later than the visit. The page itself is unchanged and never shows notes.
 
 ## Trends
 
@@ -249,6 +253,20 @@ symptoms, trouble swallowing, repeated vomiting.
   of the person's own medicines: a dose with none, or with someone else's,
   refuses the whole confirm, so nothing is saved. The words are neutral:
   "not taken", never "missed".
+
+## Doctor visits
+
+- A visit is a day, one already had or one booked up to a year ahead (366
+  days, so a leap year fits), and optional notes exactly as typed. Nothing
+  reads the notes and they're never on the summary, since the summary is
+  handed to a doctor. Nothing reminds anyone of a visit.
+- `/doctor-visits` (`app/api/doctor_visits.py`): list, add, edit, delete.
+  Two on one day are fine.
+- Read with `recorded_visits` in `app/doctor_visits.py`, split at the
+  person's own today: still to come, soonest first, and had, most recent
+  first. A visit today is still to come, so on the day of an appointment
+  "since my last visit" runs from the one before.
+- Questions aren't linked to a visit: "mark as asked" is enough for now.
 
 ## Labs
 
@@ -349,7 +367,11 @@ symptoms, trouble swallowing, repeated vomiting.
   `requestWithStatus`) or hidden for good, which asks first since nothing
   undoes it. The empty state names no thresholds, so it can't drift from the
   Python constants.
-- For my doctor (`/doctor`) holds the questions and the summary. The summary
+- For my doctor (`/doctor`) holds the visits, the questions and the summary.
+  Visits are listed "Coming up" and "Had", notes as typed; one form records
+  or edits, checked in the page's own words, and deleting asks first. The
+  summary's "Since my last visit" takes the last visit from that list
+  rather than asking again, so the two can't disagree. The summary
   is the printable page itself in a frame, so it is worded only in
   `app/summary/page.py`. `GET /summary` is asked for first, to check the range
   and give "Check-ins on X of Y days", and the frame loads only once that
@@ -396,8 +418,8 @@ symptoms, trouble swallowing, repeated vomiting.
   has a chart for each medicine with a dose said in the range, too: a dot
   where taken, a ring where not taken, blank where not mentioned.
 - A failure that means the page is out of date (a question, pattern, lab
-  report, period or medicine that's gone, a draft or upload dealt with
-  elsewhere) reloads it rather than showing an error.
+  report, period, medicine or visit that's gone, a draft or upload dealt
+  with elsewhere) reloads it rather than showing an error.
 - The same principles as the API: black on white, no colour that reads as
   good or bad, missing shown as missing, counts always shown, no streaks.
 - Tests render the real routes at an address inside StrictMode, against a
@@ -473,6 +495,7 @@ app/
   auth.py     sign-in link tokens and sessions (hashing, expiry, revoking)
   email.py    sending emails; EMAIL_BACKEND decides how
   dates.py    the user's local day (never use UTC's date for a "day")
+  doctor_visits.py reading doctor visits, split into still to come and had
   medications.py reading medicines, and which were taken during a range
   periods.py  reading recorded periods, and the rules a new one must fit
   tracking.py which symptoms each user tracks, on which days

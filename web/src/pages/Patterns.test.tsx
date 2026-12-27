@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import type { Insight } from "../api/insights";
 import { OFFLINE } from "../errors";
-import { emptySummary, fakeApi, renderAt } from "../test/helpers";
+import { emptySummary, fakeApi, NO_VISITS, renderAt } from "../test/helpers";
 import { ABOUT, ADDED, ALREADY_THERE, NONE_YET } from "./Patterns";
 
 afterEach(() => {
@@ -66,6 +66,7 @@ test("a pattern added to the questions says so, with the way to them", async () 
     "POST /insights/i1/question": { status: 201, body: question },
     "GET /doctor-questions": { status: 200, body: [question] },
     ...emptySummary(USER.timezone),
+    ...NO_VISITS,
   });
   await screen.findByText(dairy.text);
 

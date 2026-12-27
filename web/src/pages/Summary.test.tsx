@@ -1,10 +1,10 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { OFFLINE } from "../errors";
-import { emptySummary, fakeApi, renderAt } from "../test/helpers";
-import { AT_MOST_A_YEAR, BOTH_DATES, NOT_AFTER_TODAY, REFUSED, START_FIRST } from "./Summary";
+import { emptySummary, fakeApi, NO_VISITS, renderAt } from "../test/helpers";
+import { AT_MOST_A_YEAR, BOTH_DATES, NOT_AFTER_TODAY, REFUSED, SINCE_A_YEAR_AGO, START_FIRST } from "./Summary";
 
 beforeEach(() => {
   // Evening of the 21st in UTC is already the 22nd in Kolkata.
@@ -22,6 +22,7 @@ const base = () => ({
   "GET /auth/me": { status: 200, body: USER },
   "GET /doctor-questions": { status: 200, body: [] },
   ...emptySummary(USER.timezone),
+  ...NO_VISITS,
 });
 // The empty summary, with some check-ins.
 const withCheckIns = (days: number, inRange: number) => {
@@ -155,7 +156,9 @@ test("while the first one loads, it says so", async () => {
   vi.stubGlobal("fetch", vi.fn((url: string) =>
     url.startsWith("/api/summary")
       ? new Promise<Response>(() => {})
-      : Promise.resolve(new Response(JSON.stringify(url === "/api/auth/me" ? USER : []))),
+      : Promise.resolve(new Response(JSON.stringify(
+        url === "/api/auth/me" ? USER : url === "/api/doctor-visits" ? { upcoming: [], past: [] } : [],
+      ))),
   ));
   renderAt("/doctor");
 
@@ -176,4 +179,88 @@ test("changing a question loads the page in the frame again, without asking for 
   await waitFor(() => expect(frame()).not.toBe(before));
   expect(frame()!.getAttribute("src")).toBe(`/api/summary/print?${DEFAULT}`);
   expect(summaryCalls(calls).length).toBe(asked);
+});
+
+const visits = (past: string[], upcoming: string[] = []) => ({
+  "GET /doctor-visits": {
+    status: 200,
+    body: {
+      upcoming: upcoming.map((visit_date, n) => ({ id: `u${n}`, visit_date, notes: null })),
+      past: past.map((visit_date, n) => ({ id: `p${n}`, visit_date, notes: "Private jottings" })),
+    },
+  },
+});
+const sinceButton = () => screen.queryByRole("button", { name: /^Since my last visit/ });
+
+test.each([
+  ["no visits", visits([])],
+  ["only visits to come, today's included", visits([], ["2026-12-22", "2027-01-08"])],
+])("with %s, there's no 'since my last visit'", async (_, answers) => {
+  showDoctor(answers);
+  await screen.findByText("Check-ins on 52 of 90 days.");
+  await screen.findByRole("region", { name: "Visits" });
+
+  expect(sinceButton()).toBeNull();
+});
+
+test("'since my last visit' runs from the last visit had, its own day included, up to today", async () => {
+  const calls = showDoctor({
+    ...visits(["2026-10-14", "2026-07-01"], ["2026-12-22"]),
+    "GET /summary?from=2026-10-14&to=2026-12-22": withCheckIns(40, 70),
+  });
+  await screen.findByText("Check-ins on 52 of 90 days.");
+  // An end chosen but not used yet: the button still ends today.
+  fireEvent.change(to(), { target: { value: "2026-12-01" } });
+
+  await userEvent.click(await screen.findByRole("button", { name: "Since my last visit (Wed 14 Oct 2026)" }));
+
+  expect(await screen.findByText("Check-ins on 40 of 70 days.")).toBeDefined();
+  expect(from()).toHaveProperty("value", "2026-10-14");
+  expect(to()).toHaveProperty("value", "2026-12-22");
+  expect(frame()!.getAttribute("src")).toBe("/api/summary/print?from=2026-10-14&to=2026-12-22");
+  expect(summaryCalls(calls).at(-1)!.path).toBe("/summary?from=2026-10-14&to=2026-12-22");
+  expect(screen.queryByText(SINCE_A_YEAR_AGO)).toBeNull();
+});
+
+test.each([
+  ["exactly a year ago, it starts on the visit", "2025-12-22", "2025-12-22", false],
+  ["more than a year ago, it starts a year back and says so", "2025-12-21", "2025-12-22", true],
+  ["long before, it starts a year back too", "2024-03-05", "2025-12-22", true],
+])("with the last visit %s", async (_, visit, start, capped) => {
+  const calls = showDoctor({
+    ...visits([visit]),
+    [`GET /summary?from=${start}&to=2026-12-22`]: withCheckIns(100, 366),
+  });
+  await screen.findByText("Check-ins on 52 of 90 days.");
+
+  await userEvent.click(await screen.findByRole("button", { name: /^Since my last visit/ }));
+
+  expect(await screen.findByText("Check-ins on 100 of 366 days.")).toBeDefined();
+  expect(from()).toHaveProperty("value", start);
+  expect(summaryCalls(calls).at(-1)!.path).toBe(`/summary?from=${start}&to=2026-12-22`);
+  expect(screen.queryByText(SINCE_A_YEAR_AGO) !== null).toBe(capped);
+});
+
+test("choosing other dates afterwards takes away the 'a year back' note", async () => {
+  showDoctor({ ...visits(["2024-03-05"]), "GET /summary?from=2025-12-22&to=2026-12-22": withCheckIns(100, 366) });
+  await userEvent.click(await screen.findByRole("button", { name: /^Since my last visit/ }));
+  await screen.findByText(SINCE_A_YEAR_AGO);
+
+  await choose("2026-09-24", "2026-12-22");
+
+  expect(await screen.findByText("Check-ins on 52 of 90 days.")).toBeDefined();
+  expect(screen.queryByText(SINCE_A_YEAR_AGO)).toBeNull();
+});
+
+test("the button follows the visits: deleting the last one had takes it away", async () => {
+  showDoctor(visits(["2026-10-14"]));
+  const button = await screen.findByRole("button", { name: "Since my last visit (Wed 14 Oct 2026)" });
+  expect(button).toBeDefined();
+  fakeApi({ ...base(), "DELETE /doctor-visits/p0": { status: 204 } });
+
+  const visit = screen.getByText("Wed 14 Oct 2026").closest("li")!;
+  await userEvent.click(within(visit).getByRole("button", { name: "Delete" }));
+  await userEvent.click(within(visit).getByRole("button", { name: "Delete" }));
+
+  await waitFor(() => expect(sinceButton()).toBeNull());
 });
