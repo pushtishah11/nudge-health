@@ -461,6 +461,8 @@ export interface components {
         CatalogOut: {
             /** Core */
             core: components["schemas"]["SymptomOut"][];
+            /** Core Markers */
+            core_markers: components["schemas"]["MarkerOut"][];
             /** Packs */
             packs: components["schemas"]["PackOut"][];
             /** Meal Tags */
@@ -662,6 +664,13 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** MarkerOut */
+        MarkerOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
         /**
          * MealTag
          * @description Labels for what was in a meal, so insights can count things like
@@ -750,6 +759,8 @@ export interface components {
             name: string;
             /** Symptoms */
             symptoms: components["schemas"]["SymptomOut"][];
+            /** Markers */
+            markers: components["schemas"]["MarkerOut"][];
         };
         /**
          * PackStatus

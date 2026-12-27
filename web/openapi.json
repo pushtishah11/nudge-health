@@ -1608,6 +1608,13 @@
             "type": "array",
             "title": "Core"
           },
+          "core_markers": {
+            "items": {
+              "$ref": "#/components/schemas/MarkerOut"
+            },
+            "type": "array",
+            "title": "Core Markers"
+          },
           "packs": {
             "items": {
               "$ref": "#/components/schemas/PackOut"
@@ -1626,6 +1633,7 @@
         "type": "object",
         "required": [
           "core",
+          "core_markers",
           "packs",
           "meal_tags"
         ],
@@ -2319,6 +2327,24 @@
         ],
         "title": "InsightOut"
       },
+      "MarkerOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "MarkerOut"
+      },
       "MealTag": {
         "type": "string",
         "enum": [
@@ -2541,13 +2567,21 @@
             },
             "type": "array",
             "title": "Symptoms"
+          },
+          "markers": {
+            "items": {
+              "$ref": "#/components/schemas/MarkerOut"
+            },
+            "type": "array",
+            "title": "Markers"
           }
         },
         "type": "object",
         "required": [
           "key",
           "name",
-          "symptoms"
+          "symptoms",
+          "markers"
         ],
         "title": "PackOut"
       },

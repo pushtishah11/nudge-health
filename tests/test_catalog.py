@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.api.deps import get_session
 from app.main import app
-from app.packs import CORE_SYMPTOMS, PACKS, MealTag
+from app.packs import CORE_MARKERS, CORE_SYMPTOMS, PACKS, MealTag
 from app.packs.sync import sync
 
 
@@ -39,3 +39,12 @@ def test_meal_tags_come_with_their_names(client):
 
     assert [t["value"] for t in tags] == [tag.value for tag in MealTag]
     assert {"value": "legumes", "name": "legumes (like rajma, chana or dal)"} in tags
+
+
+def test_lab_markers_come_in_the_order_they_are_defined(client):
+    catalog = client.get("/catalog").json()
+
+    assert catalog["core_markers"] == [{"key": m.key, "label": m.label} for m in CORE_MARKERS]
+    assert {p["key"]: [m["key"] for m in p["markers"]] for p in catalog["packs"]} == {
+        pack.key: [m.key for m in pack.markers] for pack in PACKS
+    }
