@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime
 import pytest
 from sqlalchemy import select
 
-from app.models import BowelEntry, DailyLog, Period, Symptom, SymptomEntry, User
+from app.models import BowelEntry, DailyLog, MedDose, Medication, Period, Symptom, SymptomEntry, User
 from app.packs.sync import sync
 from app.tracking import start_tracking, stop_tracking
 from app.trends import build_trends
@@ -118,6 +118,45 @@ def test_only_symptoms_tracked_on_a_check_in_day_have_a_row(session, user, week)
     assert keys == ["bloating", "burping", "gas"]
 
 
+def test_a_medicines_days_are_taken_not_taken_or_unknown(session, user, week):
+    thyronorm = _medicine(session, user, "Thyronorm", dose="50 mcg")
+    _dose(session, user, thyronorm, DEC[1], taken=True)
+    # Two said that day, one taken and one not.
+    _dose(session, user, thyronorm, DEC[2], taken=True)
+    _dose(session, user, thyronorm, DEC[2], taken=False)
+    _dose(session, user, thyronorm, DEC[2], taken=True)
+    # A dose on a day without a check-in isn't counted, like everything else.
+    _dose(session, user, thyronorm, DEC[3], taken=True)
+    _dose(session, user, thyronorm, DEC[5], taken=False)
+
+    [row] = build_trends(session, user, DEC[1], DEC[5]).medicines
+
+    assert (row.id, row.name, row.dose) == (thyronorm.id, "Thyronorm", "50 mcg")
+    assert [(d.log_date, d.taken, d.not_taken) for d in row.days] == [
+        (DEC[1], 1, 0),
+        (DEC[2], 2, 1),
+        (DEC[3], 0, 0),
+        (DEC[4], 0, 0),
+        (DEC[5], 0, 1),
+    ]
+
+
+def test_only_medicines_with_a_dose_in_the_range_have_a_row_in_the_medicines_pages_order(session, user, week):
+    stopped = _medicine(session, user, "Iron", stopped_on=DEC[3])
+    taking = _medicine(session, user, "vitamin D")
+    _medicine(session, user, "Metformin")  # no dose said at all
+    outside = _medicine(session, user, "Inositol")
+    for medicine in (stopped, taking):
+        _dose(session, user, medicine, DEC[1], taken=True)
+    _check_in(session, user, DEC[7])
+    _dose(session, user, outside, DEC[7], taken=True)
+
+    names = [m.name for m in build_trends(session, user, DEC[1], DEC[5]).medicines]
+
+    # Still taken first, then stopped, as the Medicines page lists them.
+    assert names == ["vitamin D", "Iron"]
+
+
 def test_another_users_data_is_not_included(session, user, week):
     # Someone else's check-ins, on a day this user checked in and one they didn't.
     someone_else = _new_user(session)
@@ -127,6 +166,9 @@ def test_another_users_data_is_not_included(session, user, week):
         _symptom(session, someone_else, day, "nausea", severity=3)
         _bowel(session, someone_else, day, 7)
     _period(session, someone_else, DEC[1], DEC[5])
+    _dose(session, someone_else, _medicine(session, someone_else, "Thyronorm"), DEC[1], taken=True)
+    # A row of theirs naming this user's medicine still isn't this user's.
+    _dose(session, someone_else, _medicine(session, user, "Iron"), DEC[1], taken=True)
     session.flush()
 
     trends = build_trends(session, user, DEC[1], DEC[5])
@@ -136,6 +178,7 @@ def test_another_users_data_is_not_included(session, user, week):
     assert (dec_4.checked_in, dec_4.energy, dec_4.bowel_types) == (False, None, [])
     assert [s.key for s in trends.symptoms] == ["bloating", "burping", "gas"]
     assert not any(d.period for d in trends.days)
+    assert trends.medicines == []
 
 
 def test_one_day_and_no_check_ins(session, user):
@@ -143,6 +186,7 @@ def test_one_day_and_no_check_ins(session, user):
 
     assert [(d.log_date, d.checked_in) for d in trends.days] == [(DEC[7], False)]
     assert trends.symptoms == []
+    assert trends.medicines == []
 
 
 def test_a_backwards_range_is_a_mistake(session, user):
@@ -177,3 +221,14 @@ def _bowel(session, user, day, stool_type):
 def _period(session, user, start, end=None):
     session.add(Period(user_id=user.id, start_date=start, end_date=end, source="dashboard"))
     session.flush()
+
+
+def _medicine(session, user, name, dose=None, stopped_on=None) -> Medication:
+    medicine = Medication(user_id=user.id, name=name, dose=dose, stopped_on=stopped_on)
+    session.add(medicine)
+    session.flush()
+    return medicine
+
+
+def _dose(session, user, medicine, day, taken):
+    session.add(MedDose(user_id=user.id, log_date=day, medication_id=medicine.id, taken=taken, source="dashboard"))

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import type { SymptomTrend, TrendDay, Trends } from "../api/trends";
+import type { MedicineTrend, SymptomTrend, TrendDay, Trends } from "../api/trends";
 import { addDays } from "../dates";
 import { OFFLINE } from "../errors";
 import { fakeApi, renderAt } from "../test/helpers";
@@ -26,12 +26,14 @@ const LAST_90 = "/trends?from=2026-09-24&to=2026-12-22";
 const CHECKED_IN = ["2026-12-18", "2026-12-20", "2026-12-21", "2026-12-22"];
 
 type SymptomDays = Record<string, { present: boolean; worst?: number }>;
+type DoseDays = Record<string, { taken?: number; not_taken?: number }>;
 
 function trends(
   from: string,
   count: number,
   symptoms: [string, string, SymptomDays][] = [],
   values: Record<string, Partial<TrendDay>> = {},
+  medicines: [string, string | null, DoseDays][] = [],
 ): Trends {
   const dates = Array.from({ length: count }, (_, n) => addDays(from, n));
   return {
@@ -46,6 +48,10 @@ function trends(
       days: dates.map((log_date) => ({
         log_date, present: known[log_date]?.present ?? null, worst: known[log_date]?.worst ?? null,
       })),
+    })),
+    medicines: medicines.map(([name, dose, said], n): MedicineTrend => ({
+      id: `med-${n}`, name, dose,
+      days: dates.map((log_date) => ({ log_date, taken: said[log_date]?.taken ?? 0, not_taken: said[log_date]?.not_taken ?? 0 })),
     })),
   };
 }
@@ -351,13 +357,67 @@ test("bowel movements are dots by type, and a ring only where none was said", as
   ]);
 });
 
+const THYRONORM: [string, string | null, DoseDays] = ["Thyronorm", "50 mcg", {
+  "2026-12-18": { taken: 1 },
+  "2026-12-20": { taken: 2, not_taken: 1 },
+  "2026-12-21": { not_taken: 1 },
+}];
+const showMedicines = (...medicines: [string, string | null, DoseDays][]) =>
+  showTrends({ [`GET ${LAST_30}`]: { status: 200, body: trends("2026-11-23", 30, [], {}, medicines) } });
+
+test("a medicine has a dot where it was said taken, a ring where said not taken, and blank otherwise", async () => {
+  showMedicines(THYRONORM);
+  const medicines = within(await screen.findByRole("region", { name: "Medicines" }));
+  const thyronorm = within(medicines.getByRole("region", { name: "Thyronorm (50 mcg)" }));
+
+  expect(thyronorm.getByRole("heading").textContent).toBe("Thyronorm (50 mcg)");
+  expect(thyronorm.getByRole("img", { name: "Thyronorm (50 mcg), day by day" })).toBeDefined();
+  expect(levels("Thyronorm (50 mcg)")).toEqual(["taken", "not taken"]);
+  // The 18th is the 26th column, so its middle is at 558.
+  expect(centre("Fri 18 Dec: Thyronorm (50 mcg), taken")).toEqual([558, 4.5]);
+  expect(mark("Fri 18 Dec: Thyronorm (50 mcg), taken").getAttribute("class")).toBe("mark");
+  // Both on one day, each on its own row.
+  expect(centre("Sun 20 Dec: Thyronorm (50 mcg), 2 taken")).toEqual([598, 4.5]);
+  expect(centre("Sun 20 Dec: Thyronorm (50 mcg), not taken")).toEqual([598, 13.5]);
+  expect(mark("Mon 21 Dec: Thyronorm (50 mcg), not taken").getAttribute("class")).toBe("ring");
+  expect(document.querySelectorAll("svg[aria-label='Thyronorm (50 mcg), day by day'] circle")).toHaveLength(4);
+  expect(listed("Thyronorm (50 mcg)").slice(-5)).toEqual([
+    "Fri 18 Dec: taken", "Sat 19 Dec: no check-in", "Sun 20 Dec: 2 taken, not taken",
+    "Mon 21 Dec: not taken", "Tue 22 Dec: not mentioned",
+  ]);
+  expect(medicines.getByRole("link", { name: "Medicines" }).getAttribute("href")).toBe("/medicines");
+});
+
+test("each medicine has its own chart, in the order they come", async () => {
+  showMedicines(["Vitamin D", null, { "2026-12-22": { taken: 1 } }], THYRONORM);
+  const medicines = within(await screen.findByRole("region", { name: "Medicines" }));
+
+  expect(medicines.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+    "Vitamin D", "Thyronorm (50 mcg)",
+  ]);
+});
+
+test("with no dose said in the range there is no medicines section", async () => {
+  showTrends();
+  await screen.findByText("Check-ins on 4 of 30 days.");
+
+  expect(screen.queryByRole("region", { name: "Medicines" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Medicines" })).toBeNull();
+});
+
 test("every chart keeps the same columns, so a day lines up down the page", async () => {
-  showDays({ ...VALUES, "2026-12-22": { period: true } });
+  showTrends({
+    [`GET ${LAST_30}`]: {
+      status: 200,
+      body: trends("2026-11-23", 30, [], { ...VALUES, "2026-12-22": { period: true } }, [THYRONORM]),
+    },
+  });
   await screen.findByRole("region", { name: "Bowel movements" });
 
   const charts = [...document.querySelectorAll("svg.day-chart")];
-  // Check-ins, periods, energy, mood, stress, sleep and bowel (no symptoms tracked).
-  expect(charts.length).toBe(7);
+  // Check-ins, periods, energy, mood, stress, sleep, bowel and one medicine
+  // (no symptoms tracked).
+  expect(charts.length).toBe(8);
   for (const chart of charts) {
     expect(chart.getAttribute("viewBox")!.split(" ").slice(0, 3)).toEqual(["0", "0", "648"]);
     expect(chart.querySelector("line.baseline")!.getAttribute("x1")).toBe("48");

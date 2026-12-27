@@ -77,7 +77,7 @@ export function bowelLines(draft: Draft): string[] {
 
 // A medicine as the person typed it, with its dose when they gave one, so two
 // of the same name with different doses can be told apart.
-export function medicineName({ name, dose }: Medication): string {
+export function medicineName({ name, dose }: Pick<Medication, "name" | "dose">): string {
   return dose ? `${name} (${dose})` : name;
 }
 
