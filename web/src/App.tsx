@@ -5,6 +5,7 @@ import { Doctor } from "./pages/Doctor";
 import { Labs } from "./pages/Labs";
 import { NotFound } from "./pages/NotFound";
 import { Patterns } from "./pages/Patterns";
+import { Medicines } from "./pages/Medicines";
 import { Periods } from "./pages/Periods";
 import { Setup } from "./pages/Setup";
 import { SignIn } from "./pages/SignIn";
@@ -36,6 +37,7 @@ export function AppRoutes() {
         <Route path="/patterns" element={<Patterns />} />
         <Route path="/labs" element={<Labs />} />
         <Route path="/periods" element={<Periods />} />
+        <Route path="/medicines" element={<Medicines />} />
         <Route path="/doctor" element={<Doctor />} />
       </Route>
       <Route path="*" element={<NotFound />} />
