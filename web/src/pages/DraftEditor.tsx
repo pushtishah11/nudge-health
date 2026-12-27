@@ -15,9 +15,15 @@ type Symptom = Schemas["DraftSymptom"];
 type Meal = Schemas["DraftMeal"];
 type Bowel = Schemas["DraftBowel"];
 type Day = Schemas["DraftDay-Input"];
+type PeriodSaid = NonNullable<EditedDraft["period"]>;
 
 const SEVERITIES: [number, string][] = [[1, "Mild"], [2, "Moderate"], [3, "Severe"]];
 const OWN_WORDS = "__own_words__";
+const PERIOD_CHOICES: [PeriodSaid | null, string][] = [
+  [null, "Not mentioned"],
+  ["started", "A period started that day"],
+  ["ended", "A period ended that day"],
+];
 
 type Props = {
   draft: Draft;
@@ -36,6 +42,7 @@ export function DraftEditor({ draft, logDate, latestDay, catalog, names, busy, o
   const [meals, setMeals] = useState<Meal[]>(draft.meals ?? []);
   const [bowel, setBowel] = useState<Bowel[]>(draft.bowel ?? []);
   const [date, setDate] = useState(logDate);
+  const [period, setPeriod] = useState<PeriodSaid | null>(draft.period ?? null);
 
   function change<T>(list: T[], set: (next: T[]) => void, index: number, changes: Partial<T>) {
     set(list.map((item, n) => (n === index ? { ...item, ...changes } : item)));
@@ -54,7 +61,7 @@ export function DraftEditor({ draft, logDate, latestDay, catalog, names, busy, o
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    onSave({ day, symptoms, meals, bowel, unclear: draft.unclear ?? [] }, date);
+    onSave({ day, symptoms, meals, bowel, period, unclear: draft.unclear ?? [] }, date);
   }
 
   const groups = [{ key: "core", name: "Gut and general", symptoms: catalog.core }, ...catalog.packs];
@@ -245,6 +252,17 @@ export function DraftEditor({ draft, logDate, latestDay, catalog, names, busy, o
         <button type="button" onClick={addBowel}>
           Add a bowel movement
         </button>
+      </fieldset>
+
+      <fieldset>
+        <legend>Period</legend>
+        {PERIOD_CHOICES.map(([value, label]) => (
+          <label className="choice" key={label}>
+            <input type="radio" name="period" checked={period === value} onChange={() => setPeriod(value)} />
+            {label}
+          </label>
+        ))}
+        {period && <p>Saving records it on your Periods page.</p>}
       </fieldset>
 
       {(draft.unclear ?? []).length > 0 && (

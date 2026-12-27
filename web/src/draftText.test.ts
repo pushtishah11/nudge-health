@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { namesFrom } from "./api/catalog";
-import { bowelLines, dayLines, isEmpty, mealLines, symptomLines, when } from "./draftText";
+import { bowelLines, dayLines, isEmpty, mealLines, periodLines, symptomLines, when } from "./draftText";
 
 const names = namesFrom({
   core: [{ key: "bloating", label: "Bloating" }],
@@ -66,6 +66,12 @@ test("bowel movements read with their type and when, if said", () => {
   ]);
 });
 
+test("a period reads as started or ended that day, and nothing when not said", () => {
+  expect(periodLines({ period: "started" })).toEqual(["Started that day"]);
+  expect(periodLines({ period: "ended" })).toEqual(["Ended that day"]);
+  expect(periodLines({})).toEqual([]);
+});
+
 test("a draft with nothing in it is just a check-in", () => {
   expect(isEmpty({})).toBe(true);
   expect(isEmpty({ day: { no_bowel_movement: false }, unclear: ["something"] })).toBe(true);
@@ -73,4 +79,6 @@ test("a draft with nothing in it is just a check-in", () => {
   expect(isEmpty({ meals: [{ description: "chai" }] })).toBe(false);
   expect(isEmpty({ symptoms: [{ symptom_key: "gas" }] })).toBe(false);
   expect(isEmpty({ bowel: [{}] })).toBe(false);
+  expect(isEmpty({ period: "started" })).toBe(false);
+  expect(isEmpty({ period: null })).toBe(true);
 });

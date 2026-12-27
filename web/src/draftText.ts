@@ -59,6 +59,15 @@ export function mealLines(draft: Draft, names: Names): string[] {
   );
 }
 
+const PERIOD: Record<NonNullable<Draft["period"]>, string> = {
+  started: "Started that day",
+  ended: "Ended that day",
+};
+
+export function periodLines(draft: Draft): string[] {
+  return draft.period ? [PERIOD[draft.period]] : [];
+}
+
 export function bowelLines(draft: Draft): string[] {
   return (draft.bowel ?? []).map((entry) =>
     joined("Bowel movement", entry.stool_type ? `Bristol type ${entry.stool_type}` : null, when(entry)),
@@ -71,6 +80,7 @@ export function isEmpty(draft: Draft): boolean {
     dayLines(draft).length === 0 &&
     !draft.symptoms?.length &&
     !draft.meals?.length &&
-    !draft.bowel?.length
+    !draft.bowel?.length &&
+    !draft.period
   );
 }

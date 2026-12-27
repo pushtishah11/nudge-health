@@ -10,13 +10,21 @@ import type { Catalog, Names } from "../api/catalog";
 import { ApiError } from "../api/client";
 import { confirmDraft, discardDraft, type Confirmed, type Draft, type Message } from "../api/messages";
 import { dateIn, dayName } from "../dates";
-import { bowelLines, dayLines, isEmpty, mealLines, symptomLines } from "../draftText";
+import { bowelLines, dayLines, isEmpty, mealLines, periodLines, symptomLines } from "../draftText";
 import { errorText } from "../errors";
 import { useSignedIn } from "../SignedIn";
 import { DraftEditor } from "./DraftEditor";
 
 export const CANT_SAVE = "This draft can't be saved as it is. Edit it, or discard it.";
 export const CANT_SAVE_EDITED = "Some of this couldn't be saved. Check it and try again.";
+// A period that overlaps one already recorded, or ends one that isn't going,
+// is refused too, and that's the one the person can't see from the draft.
+export const CANT_SAVE_PERIOD =
+  "This draft can't be saved as it is. The period in it may not fit the ones you've recorded: check your " +
+  "Periods page, then edit or discard this.";
+export const CANT_SAVE_EDITED_PERIOD =
+  "Some of this couldn't be saved. The period may not fit the ones you've recorded: check your Periods page " +
+  "and try again.";
 
 type Props = {
   message: Message & { draft: Draft };
@@ -35,7 +43,8 @@ export function DraftCard({ message, catalog, names, onConfirmed, onDiscarded, o
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function act(action: () => Promise<void>) {
+  // `period`: whether what's being saved says a period started or ended.
+  async function act(action: () => Promise<void>, period = false) {
     setBusy(true);
     setError(null);
     try {
@@ -45,7 +54,8 @@ export function DraftCard({ message, catalog, names, onConfirmed, onDiscarded, o
       if (failure instanceof ApiError && (failure.status === 404 || failure.status === 409)) {
         onStale();
       } else if (failure instanceof ApiError && failure.status === 422) {
-        setError(editing ? CANT_SAVE_EDITED : CANT_SAVE);
+        if (editing) setError(period ? CANT_SAVE_EDITED_PERIOD : CANT_SAVE_EDITED);
+        else setError(period ? CANT_SAVE_PERIOD : CANT_SAVE);
       } else {
         setError(errorText(failure));
       }
@@ -57,6 +67,7 @@ export function DraftCard({ message, catalog, names, onConfirmed, onDiscarded, o
     ["Symptoms", symptomLines(draft, names)],
     ["Meals", mealLines(draft, names)],
     ["Bowel movements", bowelLines(draft)],
+    ["Period", periodLines(draft)],
   ];
   const notMentioned = message.not_mentioned ?? [];
   const unclear = draft.unclear ?? [];
@@ -72,7 +83,12 @@ export function DraftCard({ message, catalog, names, onConfirmed, onDiscarded, o
           catalog={catalog}
           names={names}
           busy={busy}
-          onSave={(edited, logDate) => act(async () => onConfirmed(await confirmDraft(message.id, { draft: edited, log_date: logDate })))}
+          onSave={(edited, logDate) =>
+            act(
+              async () => onConfirmed(await confirmDraft(message.id, { draft: edited, log_date: logDate })),
+              Boolean(edited.period),
+            )
+          }
           onCancel={() => {
             setEditing(false);
             setError(null);
@@ -116,7 +132,11 @@ export function DraftCard({ message, catalog, names, onConfirmed, onDiscarded, o
         </div>
       )}
       <div className="actions">
-        <button type="button" disabled={busy} onClick={() => act(async () => onConfirmed(await confirmDraft(message.id)))}>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => act(async () => onConfirmed(await confirmDraft(message.id)), Boolean(draft.period))}
+        >
           Save
         </button>
         <button type="button" disabled={busy} onClick={() => setEditing(true)}>

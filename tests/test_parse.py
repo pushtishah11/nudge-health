@@ -38,6 +38,18 @@ def test_good_reply_becomes_a_draft():
     assert reply.draft.meals[0].tags == ["legumes"]
 
 
+def test_a_period_comes_through_and_the_schema_offers_it():
+    said = {"red_flag": None, "draft": {"period": "started", "symptoms": [{"symptom_key": "period_cramps"}]}}
+    client, messages = fake_client(message(text(said)))
+
+    reply = make_draft("periods aa gaye, cramps bhi", DAY, {"period_cramps"}, client=client)
+
+    assert reply.draft.period == "started"
+    [call] = messages.calls
+    period = call["output_config"]["format"]["schema"]["$defs"]["Draft"]["properties"]["period"]
+    assert "started" in str(period) and "ended" in str(period)
+
+
 def test_request_shape():
     client, messages = fake_client(message(text(GOOD)))
     make_draft(TEXT, DAY, {"bloating"}, client=client)
