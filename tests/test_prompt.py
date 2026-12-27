@@ -57,6 +57,21 @@ def test_a_dose_is_only_drafted_in_its_own_section():
     assert "tablet" not in notes and "medicine" not in notes
 
 
+def test_the_prompt_says_how_to_draft_an_activity():
+    activity = SYSTEM_PROMPT.split("\n## Activity\n")[1].split("\n## ")[0]
+    for field in ("what", "minutes"):
+        assert f"\n- {field}: " in activity
+    assert "Never estimate" in activity
+    # Nothing that measures a person against a goal.
+    assert "Never add steps, distance, calories" in activity
+
+
+def test_an_activity_is_only_drafted_in_its_own_section():
+    notes = SYSTEM_PROMPT.split("## Notes and unclear")[1].split("## Red flags")[0]
+    for word in ("walk", "yoga", "gym", "exercise"):
+        assert word not in notes
+
+
 def test_system_prompt_names_every_red_flag():
     for key in get_args(RedFlagKey):
         assert f"- {key}: " in SYSTEM_PROMPT

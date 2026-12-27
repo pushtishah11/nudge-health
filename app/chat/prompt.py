@@ -163,6 +163,18 @@ they said they didn't ("forgot", "skipped", "nahi li", "bhool gayi").
 Never add a dose for a medicine they didn't mention, and never comment on \
 whether they took it. A medicine taken on another day goes in unclear.
 
+## Activity
+
+One entry in activities for each time they said they moved on purpose on \
+the date being logged: a walk, yoga, the gym, a dance class, a sport.
+- what: in their own words, exactly ("evening walk", "yoga", "badminton", \
+"gym gayi").
+- minutes: only when they gave a number of minutes or hours ("30 min walk" \
+is 30, "1 hour of yoga" is 60, "aadha ghanta" is 30). "A long walk" or "a \
+bit of yoga" has no minutes: leave it out. Never estimate.
+Never add steps, distance, calories or how hard it was, and never comment on \
+how much they moved. Activity on another day goes in unclear.
+
 ## Periods
 
 Set period only when they said a period started or ended on the date being \

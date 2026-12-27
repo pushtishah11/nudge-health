@@ -63,6 +63,29 @@ def test_a_medicine_id_from_the_model_is_never_kept():
     assert (dose.said, dose.taken, dose.medication_id) == ("Thyronorm", True, None)
 
 
+def test_activities_from_the_model_are_kept_as_given():
+    drafted = {"red_flag": None, "draft": {"activities": [
+        {"what": "evening walk", "minutes": 30, "part_of_day": "evening"},
+        {"what": "yoga"},
+    ]}}
+    client, _ = fake_client(message(text(drafted)))
+
+    reply = make_draft("30 min evening walk, and some yoga", DAY, set(), client=client)
+
+    assert [(a.what, a.minutes, a.part_of_day) for a in reply.draft.activities] == [
+        ("evening walk", 30, "evening"), ("yoga", None, None),
+    ]
+
+
+def test_a_draft_with_an_activity_the_checks_refuse_fails():
+    # Zero minutes fails the Draft checks, as any bad shape does.
+    drafted = {"red_flag": None, "draft": {"activities": [{"what": "walk", "minutes": 0}]}}
+    client, _ = fake_client(message(text(drafted)))
+
+    with pytest.raises(DraftingFailed):
+        make_draft("walked", DAY, set(), client=client)
+
+
 def test_request_shape():
     client, messages = fake_client(message(text(GOOD)))
     make_draft(TEXT, DAY, {"bloating"}, client=client)
