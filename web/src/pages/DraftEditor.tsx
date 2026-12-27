@@ -5,9 +5,11 @@
 import { useState, type FormEvent } from "react";
 
 import type { Catalog, Names } from "../api/catalog";
+import type { Medication } from "../api/medications";
 import type { Draft, EditedDraft } from "../api/messages";
 import type { Schemas } from "../api/client";
 import { dayName } from "../dates";
+import { doseMedicine, medicineName } from "../draftText";
 import { BRISTOL, RATINGS } from "../scales";
 import { WhenField, type When } from "./WhenField";
 
@@ -16,6 +18,8 @@ type Meal = Schemas["DraftMeal"];
 type Bowel = Schemas["DraftBowel"];
 type Day = Schemas["DraftDay-Input"];
 type PeriodSaid = NonNullable<EditedDraft["period"]>;
+// A dose added here starts with neither taken nor not taken: the person says.
+type Dose = Omit<Schemas["DraftDose"], "taken"> & { taken: boolean | null };
 
 const SEVERITIES: [number, string][] = [[1, "Mild"], [2, "Moderate"], [3, "Severe"]];
 const OWN_WORDS = "__own_words__";
@@ -24,6 +28,8 @@ const PERIOD_CHOICES: [PeriodSaid | null, string][] = [
   ["started", "A period started that day"],
   ["ended", "A period ended that day"],
 ];
+export const DOSE_INCOMPLETE = "For each dose, choose which medicine it was and whether it was taken.";
+export const NO_MEDICINES = "To log doses, add your medicines on your Medicines page first.";
 
 type Props = {
   draft: Draft;
@@ -31,18 +37,21 @@ type Props = {
   latestDay: string;
   catalog: Catalog;
   names: Names;
+  medicines: Medication[];
   busy: boolean;
   onSave: (draft: EditedDraft, logDate: string) => void;
   onCancel: () => void;
 };
 
-export function DraftEditor({ draft, logDate, latestDay, catalog, names, busy, onSave, onCancel }: Props) {
+export function DraftEditor({ draft, logDate, latestDay, catalog, names, medicines, busy, onSave, onCancel }: Props) {
   const [day, setDay] = useState<Day>({ ...draft.day, no_bowel_movement: draft.day?.no_bowel_movement ?? false });
   const [symptoms, setSymptoms] = useState<Symptom[]>(draft.symptoms ?? []);
   const [meals, setMeals] = useState<Meal[]>(draft.meals ?? []);
   const [bowel, setBowel] = useState<Bowel[]>(draft.bowel ?? []);
   const [date, setDate] = useState(logDate);
   const [period, setPeriod] = useState<PeriodSaid | null>(draft.period ?? null);
+  const [doses, setDoses] = useState<Dose[]>(draft.doses ?? []);
+  const [problem, setProblem] = useState<string | null>(null);
 
   function change<T>(list: T[], set: (next: T[]) => void, index: number, changes: Partial<T>) {
     set(list.map((item, n) => (n === index ? { ...item, ...changes } : item)));
@@ -61,11 +70,25 @@ export function DraftEditor({ draft, logDate, latestDay, catalog, names, busy, o
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    // Doses can't be changed here yet, so they're sent as the draft had them.
-    onSave({ day, symptoms, meals, bowel, doses: draft.doses ?? [], period, unclear: draft.unclear ?? [] }, date);
+    const checked: Schemas["DraftDose"][] = [];
+    for (const dose of doses) {
+      const medicine = doseMedicine(dose, medicines);
+      if (!medicine || dose.taken === null) {
+        setProblem(DOSE_INCOMPLETE);
+        return;
+      }
+      // One added here has no words of the person's, so it's kept as the name.
+      checked.push({ ...dose, said: dose.said || medicine.name, taken: dose.taken });
+    }
+    setProblem(null);
+    onSave({ day, symptoms, meals, bowel, doses: checked, period, unclear: draft.unclear ?? [] }, date);
   }
 
   const groups = [{ key: "core", name: "Gut and general", symptoms: catalog.core }, ...catalog.packs];
+  const medicineGroups: [string, Medication[]][] = [
+    ["Taking now", medicines.filter((m) => !m.stopped_on)],
+    ["Stopped", medicines.filter((m) => m.stopped_on)],
+  ];
 
   return (
     <form className="editor" onSubmit={submit} aria-label="Edit draft">
@@ -256,6 +279,58 @@ export function DraftEditor({ draft, logDate, latestDay, catalog, names, busy, o
       </fieldset>
 
       <fieldset>
+        <legend>Medicines</legend>
+        {doses.map((dose, n) => (
+          <div className="entry" key={n} role="group" aria-label={`Dose ${n + 1}`}>
+            {dose.said && <p>In your words: {dose.said}</p>}
+            <label>
+              Which medicine was it?
+              {/* One not in the list (not matched, or deleted since) shows as "Choose…". */}
+              <select
+                value={dose.medication_id ?? ""}
+                onChange={(e) => change(doses, setDoses, n, { medication_id: e.target.value })}
+              >
+                <option value="">Choose…</option>
+                {medicineGroups
+                  .filter(([, list]) => list.length > 0)
+                  .map(([label, list]) => (
+                    <optgroup key={label} label={label}>
+                      {list.map((medicine) => (
+                        <option key={medicine.id} value={medicine.id}>
+                          {medicineName(medicine)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+              </select>
+            </label>
+            {([[true, "Taken"], [false, "Not taken"]] as const).map(([taken, label]) => (
+              <label className="choice" key={label}>
+                <input
+                  type="radio"
+                  name={`dose-${n}`}
+                  checked={dose.taken === taken}
+                  onChange={() => change(doses, setDoses, n, { taken })}
+                />
+                {label}
+              </label>
+            ))}
+            <WhenField value={dose} onChange={(when: When) => change(doses, setDoses, n, when)} />
+            <button type="button" onClick={() => setDoses(without(doses, n))}>
+              Remove
+            </button>
+          </div>
+        ))}
+        {medicines.length > 0 ? (
+          <button type="button" onClick={() => setDoses([...doses, { said: "", medication_id: null, taken: null }])}>
+            Add a dose
+          </button>
+        ) : (
+          <p>{NO_MEDICINES}</p>
+        )}
+      </fieldset>
+
+      <fieldset>
         <legend>Period</legend>
         {PERIOD_CHOICES.map(([value, label]) => (
           <label className="choice" key={label}>
@@ -278,6 +353,7 @@ export function DraftEditor({ draft, logDate, latestDay, catalog, names, busy, o
       )}
       <p>When you save, any symptom you track that isn't listed here counts as not there that day.</p>
 
+      {problem && <p role="alert">{problem}</p>}
       <div className="actions">
         <button type="submit" disabled={busy}>
           Save changes

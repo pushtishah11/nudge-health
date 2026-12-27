@@ -13,7 +13,11 @@ afterEach(() => {
 const USER = { id: "u1", email: "made-up@example.com", name: "Asha", timezone: "Asia/Kolkata", set_up: true };
 const CATALOG = { core: [{ key: "bloating", label: "Bloating" }], packs: [], meal_tags: [] };
 // Every page load asks who is signed in, then for the catalog and the messages.
-const ME = { "GET /auth/me": { status: 200, body: USER }, "GET /catalog": { status: 200, body: CATALOG } };
+const ME = {
+  "GET /auth/me": { status: 200, body: USER },
+  "GET /catalog": { status: 200, body: CATALOG },
+  "GET /medications": { status: 200, body: [] },
+};
 
 let next = 0;
 function message(changes: Partial<Message> = {}): Message {

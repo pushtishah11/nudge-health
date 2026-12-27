@@ -8,9 +8,19 @@ import { useState } from "react";
 
 import type { Catalog, Names } from "../api/catalog";
 import { ApiError } from "../api/client";
+import type { Medication } from "../api/medications";
 import { confirmDraft, discardDraft, type Confirmed, type Draft, type Message } from "../api/messages";
 import { dateIn, dayName } from "../dates";
-import { bowelLines, dayLines, isEmpty, mealLines, periodLines, symptomLines } from "../draftText";
+import {
+  bowelLines,
+  dayLines,
+  doseLines,
+  doseMedicine,
+  isEmpty,
+  mealLines,
+  periodLines,
+  symptomLines,
+} from "../draftText";
 import { errorText } from "../errors";
 import { useSignedIn } from "../SignedIn";
 import { DraftEditor } from "./DraftEditor";
@@ -26,17 +36,25 @@ export const CANT_SAVE_EDITED_PERIOD =
   "Some of this couldn't be saved. The period may not fit the ones you've recorded: check your Periods page " +
   "and try again.";
 
+// A dose is only saved against one of the person's own medicines, and the
+// card can't choose one for them.
+export const NOT_MATCHED =
+  "I couldn't tell which of your medicines a dose was. Use Edit to choose it. If it isn't in your list, add it " +
+  "on your Medicines page first.";
+export const CHOOSE_FIRST = "Choose which medicine each dose was before saving: use Edit.";
+
 type Props = {
   message: Message & { draft: Draft };
   catalog: Catalog;
   names: Names;
+  medicines: Medication[];
   onConfirmed: (confirmed: Confirmed) => void;
   onDiscarded: (id: string) => void;
   // The draft was saved or thrown away elsewhere (another tab): reload.
   onStale: () => void;
 };
 
-export function DraftCard({ message, catalog, names, onConfirmed, onDiscarded, onStale }: Props) {
+export function DraftCard({ message, catalog, names, medicines, onConfirmed, onDiscarded, onStale }: Props) {
   const { draft } = message;
   const { user } = useSignedIn();
   const [busy, setBusy] = useState(false);
@@ -67,10 +85,12 @@ export function DraftCard({ message, catalog, names, onConfirmed, onDiscarded, o
     ["Symptoms", symptomLines(draft, names)],
     ["Meals", mealLines(draft, names)],
     ["Bowel movements", bowelLines(draft)],
+    ["Medicines", doseLines(draft, medicines)],
     ["Period", periodLines(draft)],
   ];
   const notMentioned = message.not_mentioned ?? [];
   const unclear = draft.unclear ?? [];
+  const unmatched = (draft.doses ?? []).some((dose) => !doseMedicine(dose, medicines));
 
   if (editing) {
     return (
@@ -82,6 +102,7 @@ export function DraftCard({ message, catalog, names, onConfirmed, onDiscarded, o
           latestDay={dateIn(user.timezone)}
           catalog={catalog}
           names={names}
+          medicines={medicines}
           busy={busy}
           onSave={(edited, logDate) =>
             act(
@@ -118,6 +139,7 @@ export function DraftCard({ message, catalog, names, onConfirmed, onDiscarded, o
             </div>
           ))
       )}
+      {unmatched && <p>{NOT_MATCHED}</p>}
       {notMentioned.length > 0 && (
         <p>Not mentioned, so they'll count as not there that day: {notMentioned.map(names.symptom).join(", ")}.</p>
       )}
@@ -135,7 +157,11 @@ export function DraftCard({ message, catalog, names, onConfirmed, onDiscarded, o
         <button
           type="button"
           disabled={busy}
-          onClick={() => act(async () => onConfirmed(await confirmDraft(message.id)), Boolean(draft.period))}
+          onClick={() =>
+            unmatched
+              ? setError(CHOOSE_FIRST)
+              : act(async () => onConfirmed(await confirmDraft(message.id)), Boolean(draft.period))
+          }
         >
           Save
         </button>
