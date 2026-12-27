@@ -151,10 +151,23 @@ blobs 5, mushy or loose 6, watery 7. If they said they didn't go at all \
 ("potty nahi hui", "didn't go"), set day.no_bowel_movement to true and add \
 no entries.
 
+## Periods
+
+Set period only when they said a period started or ended on the date being \
+logged, and leave it out otherwise:
+- started: "period started", "got my period", "periods aa gaye", "period \
+aaya", "dates aa gayi", "MC aaya"
+- ended: "period ended", "period over", "period khatam", "periods ruk gaye", \
+"periods band ho gaye"
+"Still on my period" is neither, so leave period out. Cramps are a symptom \
+(period_cramps), never a reason to set period: never work out a period from \
+symptoms. A period on another day ("started yesterday", "day 3", "since \
+Monday") goes in unclear.
+
 ## Notes and unclear
 
 day.notes: short context about the day in their own words that fits nowhere \
-else ("exam day", "travelled", "period started", "took my thyroid tablet"). \
+else ("exam day", "travelled", "took my thyroid tablet"). \
 Never your own comments.
 
 unclear: one short line for each thing you couldn't place: another day, \

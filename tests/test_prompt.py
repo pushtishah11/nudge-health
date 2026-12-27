@@ -8,6 +8,7 @@ import anthropic
 import pytest
 from pydantic import ValidationError
 
+from app.chat.draft import PeriodSaid
 from app.chat.prompt import SYSTEM_PROMPT, LlmReply, RedFlagKey, user_turn
 from app.packs import CORE_SYMPTOMS, PACKS, MealTag
 from app.safety.red_flags import RULES
@@ -27,6 +28,19 @@ def test_system_prompt_names_every_catalog_symptom():
 def test_system_prompt_names_every_meal_tag():
     for tag in MealTag:
         assert f"- {tag.value}\n" in SYSTEM_PROMPT
+
+
+def test_system_prompt_names_every_period_value_in_its_own_section():
+    periods = SYSTEM_PROMPT.split("\n## Periods\n")[1].split("\n## ")[0]
+    for said in get_args(PeriodSaid):
+        assert f"\n- {said}: " in periods
+
+
+def test_a_period_is_only_set_in_its_own_section():
+    # "period started" was once an example of a note; now it has a field, so
+    # the notes examples mustn't send it there too.
+    notes = SYSTEM_PROMPT.split("## Notes and unclear")[1].split("## Red flags")[0]
+    assert "period" not in notes
 
 
 def test_system_prompt_names_every_red_flag():
