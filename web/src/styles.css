@@ -200,8 +200,8 @@ iframe.summary {
   border: 1px solid #999;
 }
 
-/* Trends: black marks on white. Grey is only for the frame: the baseline
-   and the Monday lines. */
+/* Trends: black marks on white. Grey is only for the frame: the baseline,
+   the Monday and level lines, and their labels. */
 svg.day-chart {
   display: block;
   width: 100%;
@@ -213,14 +213,28 @@ svg.day-chart .mark {
   fill: #111;
 }
 
+svg.day-chart .ring {
+  fill: none;
+  stroke: #111;
+  stroke-width: 1;
+}
+
 svg.day-chart .baseline {
   stroke: #999;
   stroke-width: 1;
 }
 
-svg.day-chart .monday {
+svg.day-chart .monday,
+svg.day-chart .level {
   stroke: #ddd;
   stroke-width: 1;
+}
+
+svg.day-chart .level-label {
+  font-size: 9px;
+  fill: #555;
+  text-anchor: end;
+  dominant-baseline: middle;
 }
 
 section.trend {

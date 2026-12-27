@@ -5,10 +5,14 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { getTrends, type Trends as TrendsData } from "../api/trends";
+import { BowelChart } from "../charts/BowelChart";
 import { CheckInChart } from "../charts/CheckInChart";
+import { RatingChart } from "../charts/RatingChart";
+import { SleepChart } from "../charts/SleepChart";
 import { SymptomChart } from "../charts/SymptomChart";
 import { addDays, dateIn } from "../dates";
 import { errorText } from "../errors";
+import { RATINGS } from "../scales";
 import { useSignedIn } from "../SignedIn";
 
 // 90 is the window insights count over.
@@ -81,6 +85,26 @@ export function Trends() {
             Symptoms you described in your own words aren't charted, since each is worded its own way. They're
             on your <Link to="/doctor">summary</Link>.
           </p>
+        </section>
+        <section aria-labelledby="days">
+          <h2 id="days">How the days were</h2>
+          <ul className="legend">
+            <li>A dot is what you gave that day: a score, 1 at the bottom, or the hours you slept.</li>
+            <li>Dots aren't joined: a line would make up the days in between.</li>
+          </ul>
+          {RATINGS.map((rating) => (
+            <RatingChart key={rating.field} rating={rating} days={trends.days} />
+          ))}
+          <SleepChart days={trends.days} />
+        </section>
+        <section aria-labelledby="bowel">
+          <h2 id="bowel">Bowel movements</h2>
+          <ul className="legend">
+            <li>A dot is a bowel movement, on the row of its Bristol type.</li>
+            <li>A ring on the bottom row: you said there was none that day.</li>
+            <li>An empty column: none logged, or no check-in. Only a ring means there was none.</li>
+          </ul>
+          <BowelChart days={trends.days} />
         </section>
       </>
     );

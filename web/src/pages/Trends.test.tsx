@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import type { SymptomTrend, Trends } from "../api/trends";
+import type { SymptomTrend, TrendDay, Trends } from "../api/trends";
 import { addDays } from "../dates";
 import { OFFLINE } from "../errors";
 import { fakeApi, renderAt } from "../test/helpers";
@@ -27,14 +27,19 @@ const CHECKED_IN = ["2026-12-18", "2026-12-20", "2026-12-21", "2026-12-22"];
 
 type SymptomDays = Record<string, { present: boolean; worst?: number }>;
 
-function trends(from: string, count: number, symptoms: [string, string, SymptomDays][] = []): Trends {
+function trends(
+  from: string,
+  count: number,
+  symptoms: [string, string, SymptomDays][] = [],
+  values: Record<string, Partial<TrendDay>> = {},
+): Trends {
   const dates = Array.from({ length: count }, (_, n) => addDays(from, n));
   return {
     start: dates[0]!,
     end: dates.at(-1)!,
     days: dates.map((log_date) => ({
       log_date, checked_in: CHECKED_IN.includes(log_date), energy: null, mood: null, stress: null,
-      sleep_hours: null, no_bowel_movement: false, bowel_types: [],
+      sleep_hours: null, no_bowel_movement: false, bowel_types: [], ...values[log_date],
     })),
     symptoms: symptoms.map(([key, label, known]): SymptomTrend => ({
       key, label,
@@ -96,8 +101,9 @@ test("check-ins have a mark, other days have none, and the list says both", asyn
   const checkIns = section("Check-ins");
 
   expect(checkIns.getByRole("img", { name: "Check-ins, day by day" })).toBeDefined();
-  // 30 columns of 20 units across 600: the 26th column (the 18th) starts at 500.
-  expect(shape("Fri 18 Dec: checked in")).toEqual([504, 0, 12, 12]);
+  // After the 48-unit gutter, 30 columns of 20 units: the 26th (the 18th)
+  // starts at 548, and its mark is the middle 60% of it.
+  expect(shape("Fri 18 Dec: checked in")).toEqual([552, 0, 12, 12]);
   expect(titled("Sat 19 Dec: no check-in")).toBeNull();
   const list = checkIns.getAllByRole("listitem").map((item) => item.textContent);
   expect(list).toHaveLength(30);
@@ -114,12 +120,12 @@ test("a symptom's bar is as tall as it was bad, and blank when not known", async
   expect(bloating.getByRole("heading").textContent).toBe(
     "Bloating: on 3 of 4 days you checked in and were tracking it",
   );
-  expect(shape("Fri 18 Dec: Bloating, severe")).toEqual([504, 0, 12, 24]);
-  expect(shape("Sun 20 Dec: Bloating, moderate")).toEqual([544, 8, 12, 16]);
+  expect(shape("Fri 18 Dec: Bloating, severe")).toEqual([552, 0, 12, 24]);
+  expect(shape("Sun 20 Dec: Bloating, moderate")).toEqual([592, 8, 12, 16]);
   // There, how bad not said: a thin full-height line.
-  expect(shape("Mon 21 Dec: Bloating, there, how bad not said")).toEqual([569, 0, 2, 24]);
+  expect(shape("Mon 21 Dec: Bloating, there, how bad not said")).toEqual([617, 0, 2, 24]);
   // Tracked and checked in, not there: a short mark on the baseline.
-  expect(shape("Tue 22 Dec: Bloating, not there")).toEqual([584, 21, 12, 3]);
+  expect(shape("Tue 22 Dec: Bloating, not there")).toEqual([632, 21, 12, 3]);
   expect([...document.querySelectorAll("svg.day-chart title")].some((t) => t.textContent!.startsWith("Sat 19 Dec"))).toBe(false);
   expect(bloating.getAllByRole("listitem").map((item) => item.textContent).slice(-5)).toEqual([
     "Fri 18 Dec: severe", "Sat 19 Dec: not known", "Sun 20 Dec: moderate",
@@ -133,7 +139,7 @@ test("mild is a third of the height, and one day reads as a day", async () => {
 
   const gas = within(await screen.findByRole("region", { name: "Gas" }));
 
-  expect(shape("Tue 22 Dec: Gas, mild")).toEqual([584, 16, 12, 8]);
+  expect(shape("Tue 22 Dec: Gas, mild")).toEqual([632, 16, 12, 8]);
   expect(gas.getByRole("heading").textContent).toBe("Gas: on 1 of 1 day you checked in and were tracking it");
 });
 
@@ -144,7 +150,7 @@ test("each Monday has a faint line, so days can be counted", async () => {
   const chart = section("Check-ins").getByRole("img");
   // Mondays from 23 Nov: the 23rd and 30th, then 7, 14 and 21 Dec.
   expect([...chart.querySelectorAll("line.monday")].map((line) => line.getAttribute("x1"))).toEqual([
-    "0", "140", "280", "420", "560",
+    "48", "188", "328", "468", "608",
   ]);
 });
 
@@ -219,4 +225,109 @@ test("while it loads it says so, and if it fails it can be asked again", async (
 
   expect(await screen.findByText("Check-ins on 4 of 30 days.")).toBeDefined();
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+// Fri 18: ratings, 6.5 hours, two type 4s and one not said. Sat 19: no
+// check-in. Sun 20: energy 5 and 14 hours. Mon 21: no bowel movement, said
+// so. Tue 22: a check-in with nothing else.
+const VALUES: Record<string, Partial<TrendDay>> = {
+  "2026-12-18": { energy: 2, mood: 4, stress: 5, sleep_hours: 6.5, bowel_types: [4, 4, null] },
+  "2026-12-20": { energy: 5, sleep_hours: 14 },
+  "2026-12-21": { no_bowel_movement: true },
+};
+function showDays(values = VALUES) {
+  showTrends({ [`GET ${LAST_30}`]: { status: 200, body: trends("2026-11-23", 30, [], values) } });
+}
+const centre = (title: string) => ["cx", "cy"].map((name) => Number(mark(title).getAttribute(name)));
+const levels = (region: string) =>
+  [...section(region).getByRole("img").querySelectorAll("text.level-label")].map((label) => label.textContent);
+const listed = (region: string) => section(region).getAllByRole("listitem").map((item) => item.textContent);
+
+test("ratings are dots at their score, never joined, with their counts", async () => {
+  showDays();
+  await screen.findByRole("region", { name: "Energy" });
+
+  expect(section("Energy").getByRole("heading").textContent).toBe(
+    "Energy (1 exhausted, 5 full of energy): reported on 2 of 4 check-in days",
+  );
+  expect(section("Mood").getByRole("heading").textContent).toBe("Mood (1 very low, 5 great): reported on 1 of 4 check-in days");
+  expect(section("Stress").getByRole("heading").textContent).toBe("Stress (1 none, 5 very high): reported on 1 of 4 check-in days");
+  // The middle of the 26th column, with 1 at the bottom and 5 at the top.
+  expect(centre("Fri 18 Dec: energy 2")).toEqual([558, 35]);
+  expect(centre("Fri 18 Dec: mood 4")).toEqual([558, 15]);
+  expect(centre("Sun 20 Dec: energy 5")).toEqual([598, 5]);
+  expect(Number(mark("Fri 18 Dec: energy 2").getAttribute("r"))).toBe(3.5);
+  expect(levels("Energy")).toEqual(["1", "2", "3", "4", "5"]);
+  // Each label sits on its own line.
+  const chart = section("Energy").getByRole("img");
+  expect([...chart.querySelectorAll("text.level-label")].map((label) => label.getAttribute("y"))).toEqual(
+    [...chart.querySelectorAll("line.level")].map((line) => line.getAttribute("y1")),
+  );
+  expect([...chart.querySelectorAll("line.level")].map((line) => line.getAttribute("y1"))).toEqual([
+    "45", "35", "25", "15", "5",
+  ]);
+  expect(section("Energy").getByRole("img").querySelectorAll("polyline, path")).toHaveLength(0);
+  expect(listed("Energy").slice(-5)).toEqual([
+    "Fri 18 Dec: 2", "Sat 19 Dec: no check-in", "Sun 20 Dec: 5", "Mon 21 Dec: not reported", "Tue 22 Dec: not reported",
+  ]);
+});
+
+test("sleep is a dot at its hours, on a scale tall enough for the longest night", async () => {
+  showDays();
+  await screen.findByRole("region", { name: "Sleep" });
+
+  expect(section("Sleep").getByRole("heading").textContent).toBe("Sleep, in hours: reported on 2 of 4 check-in days");
+  // 14 hours is the longest, so it's at the top (4 units down, for room).
+  expect(centre("Sun 20 Dec: slept 14 hours")).toEqual([598, 4]);
+  const [, y] = centre("Fri 18 Dec: slept 6.5 hours");
+  expect(y).toBeCloseTo(48 - (6.5 / 14) * 44);
+  expect(levels("Sleep")).toEqual(["0h", "4h", "8h", "12h"]);
+  expect(listed("Sleep").slice(-5)).toEqual([
+    "Fri 18 Dec: 6.5 hours", "Sat 19 Dec: no check-in", "Sun 20 Dec: 14 hours",
+    "Mon 21 Dec: not reported", "Tue 22 Dec: not reported",
+  ]);
+});
+
+test("short nights keep a 12-hour scale, and one hour reads as an hour", async () => {
+  showDays({ "2026-12-22": { sleep_hours: 1 } });
+  await screen.findByRole("region", { name: "Sleep" });
+
+  expect(centre("Tue 22 Dec: slept 1 hour")).toEqual([638, 48 - 44 / 12]);
+  expect(levels("Sleep")).toEqual(["0h", "4h", "8h", "12h"]);
+});
+
+test("bowel movements are dots by type, and a ring only where none was said", async () => {
+  showDays();
+  await screen.findByRole("region", { name: "Bowel movements" });
+  const bowel = section("Bowel movements");
+
+  expect(bowel.getByText("3 bowel movements logged on your 4 check-in days, and none at all on 1 day.")).toBeDefined();
+  // Bottom to top: none, not said, then types 1 to 7, 9 units a row.
+  expect(levels("Bowel movements")).toEqual([
+    "none", "not said", "Type 1", "Type 2", "Type 3", "Type 4", "Type 5", "Type 6", "Type 7",
+  ]);
+  expect(centre("Fri 18 Dec: 2 at type 4")).toEqual([558, 31.5]);
+  expect(centre("Fri 18 Dec: type not said")).toEqual([558, 67.5]);
+  expect(centre("Mon 21 Dec: no bowel movement")).toEqual([618, 76.5]);
+  expect(mark("Mon 21 Dec: no bowel movement").getAttribute("class")).toBe("ring");
+  expect(mark("Fri 18 Dec: 2 at type 4").getAttribute("class")).toBe("mark");
+  // Nothing logged on a check-in day is an empty column, not a ring.
+  expect(titled("Tue 22 Dec: no bowel movement")).toBeNull();
+  expect(listed("Bowel movements").slice(-5)).toEqual([
+    "Fri 18 Dec: type 4, type 4, type not said", "Sat 19 Dec: no check-in", "Sun 20 Dec: none logged",
+    "Mon 21 Dec: no bowel movement", "Tue 22 Dec: none logged",
+  ]);
+});
+
+test("every chart keeps the same columns, so a day lines up down the page", async () => {
+  showDays();
+  await screen.findByRole("region", { name: "Bowel movements" });
+
+  const charts = [...document.querySelectorAll("svg.day-chart")];
+  // Check-ins, energy, mood, stress, sleep and bowel (no symptoms tracked).
+  expect(charts.length).toBe(6);
+  for (const chart of charts) {
+    expect(chart.getAttribute("viewBox")!.split(" ").slice(0, 3)).toEqual(["0", "0", "648"]);
+    expect(chart.querySelector("line.baseline")!.getAttribute("x1")).toBe("48");
+  }
 });

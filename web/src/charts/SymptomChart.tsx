@@ -7,6 +7,7 @@ import { dayName } from "../dates";
 import { SEVERITY } from "../draftText";
 import { DayChart } from "./DayChart";
 import { DayList } from "./DayList";
+import { count } from "./words";
 
 const HEIGHT = 24;
 const TICK = 3;
@@ -26,7 +27,7 @@ export function SymptomChart({ symptom }: { symptom: SymptomTrend }) {
   return (
     <section aria-label={symptom.label} className="trend">
       <h3>
-        {symptom.label}: on {present} of {known} {known === 1 ? "day" : "days"} you checked in and were tracking it
+        {symptom.label}: on {present} of {count(known, "day")} you checked in and were tracking it
       </h3>
       <DayChart
         dates={symptom.days.map((day) => day.log_date)}

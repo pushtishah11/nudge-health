@@ -4,11 +4,12 @@ import type { TrendDay } from "../api/trends";
 import { dayName } from "../dates";
 import { DayChart } from "./DayChart";
 import { DayList } from "./DayList";
+import { NO_CHECK_IN } from "./words";
 
 const HEIGHT = 12;
 
 export function CheckInChart({ days }: { days: TrendDay[] }) {
-  const text = (day: TrendDay) => `${dayName(day.log_date)}: ${day.checked_in ? "checked in" : "no check-in"}`;
+  const text = (day: TrendDay) => `${dayName(day.log_date)}: ${day.checked_in ? "checked in" : NO_CHECK_IN}`;
   return (
     <>
       <DayChart

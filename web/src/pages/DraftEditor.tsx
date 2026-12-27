@@ -8,6 +8,7 @@ import type { Catalog, Names } from "../api/catalog";
 import type { Draft, EditedDraft } from "../api/messages";
 import type { Schemas } from "../api/client";
 import { dayName } from "../dates";
+import { BRISTOL, RATINGS } from "../scales";
 import { WhenField, type When } from "./WhenField";
 
 type Symptom = Schemas["DraftSymptom"];
@@ -15,22 +16,7 @@ type Meal = Schemas["DraftMeal"];
 type Bowel = Schemas["DraftBowel"];
 type Day = Schemas["DraftDay-Input"];
 
-const RATINGS: [keyof Pick<Day, "energy" | "mood" | "stress">, string][] = [
-  ["energy", "Energy (1 exhausted, 5 full of energy)"],
-  ["mood", "Mood (1 very low, 5 great)"],
-  ["stress", "Stress (1 none, 5 very high)"],
-];
 const SEVERITIES: [number, string][] = [[1, "Mild"], [2, "Moderate"], [3, "Severe"]];
-// The Bristol stool scale's own descriptions: what each type looks like.
-const BRISTOL: [number, string][] = [
-  [1, "Type 1: separate hard lumps"],
-  [2, "Type 2: lumpy, sausage-shaped"],
-  [3, "Type 3: sausage-shaped with cracks"],
-  [4, "Type 4: smooth and soft"],
-  [5, "Type 5: soft blobs with clear edges"],
-  [6, "Type 6: mushy, ragged edges"],
-  [7, "Type 7: liquid"],
-];
 const OWN_WORDS = "__own_words__";
 
 type Props = {
@@ -88,9 +74,9 @@ export function DraftEditor({ draft, logDate, latestDay, catalog, names, busy, o
 
       <fieldset>
         <legend>The day</legend>
-        {RATINGS.map(([field, label]) => (
+        {RATINGS.map(({ field, name, ends }) => (
           <label key={field}>
-            {label}
+            {name} ({ends})
             <select
               value={day[field] ?? ""}
               onChange={(e) => setDay({ ...day, [field]: e.target.value ? Number(e.target.value) : null })}
