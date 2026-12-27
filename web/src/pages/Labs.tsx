@@ -1,8 +1,12 @@
-// Labs: the lab reports a person has typed in, newest first. Each result is
-// compared only with the range printed on its own report, and the API says
-// where it sits (below, within or above), so that rule lives in one place:
+// Labs: the person's lab reports, newest first. Each result is compared only
+// with the range printed on its own report, and the API says where it sits
+// (below, within or above), so that rule lives in one place:
 // app/labs/ranges.py. A report can be added, edited or deleted.
-import { useEffect, useState } from "react";
+//
+// A PDF can be uploaded instead. The AI reads it into a draft, and the
+// upload waits under "To check" until the person has checked it; until then
+// nothing from it is shown as a result.
+import { useEffect, useState, type ChangeEvent } from "react";
 
 import { getCatalog, type Catalog } from "../api/catalog";
 import { ApiError } from "../api/client";
@@ -10,7 +14,12 @@ import {
   addReport,
   deleteReport,
   editReport,
+  listDrafts,
   listReports,
+  MAX_PDF_BYTES,
+  pdfAddress,
+  uploadReport,
+  type LabDraft,
   type LabReport,
   type LabReportIn,
   type LabResult,
@@ -21,11 +30,40 @@ import { useSignedIn } from "../SignedIn";
 import { LabReportForm } from "./LabReportForm";
 
 export const ABOUT =
-  "Results you've typed in from your lab reports. Each one is compared only with the range printed on its own " +
-  "report: below, within or above it. Labs use different ranges, so one report's range is never used for another. " +
-  "A result that isn't a plain number, or has no range, is shown as typed and not compared.";
-export const NONE_YET = "No lab reports yet. You can type one in from a printed report or a photo of it.";
+  "Results from your lab reports, typed in or read from a PDF and checked by you. Each one is compared only " +
+  "with the range printed on its own report: below, within or above it. Labs use different ranges, so one " +
+  "report's range is never used for another. A result that isn't a plain number, or has no range, is shown as " +
+  "typed and not compared.";
+export const NONE_YET =
+  "No lab reports yet. You can upload a PDF of one, or type one in from a printed report or a photo of it.";
 export const CANT_SAVE = "That report couldn't be saved. Check it and try again.";
+
+export const UPLOAD_ABOUT =
+  "The PDF is sent to Claude, Anthropic's AI, to read the results into a draft. You check every value against the " +
+  "PDF before anything is saved.";
+export const READING = "Reading your report… This can take a minute or two.";
+export const NOT_A_PDF = "Choose a PDF file.";
+export const TOO_LARGE = "That PDF is over 10 MB, which is too large to upload. You can type the report in instead.";
+export const TOO_MANY = "That's a lot of reports for one day. Please try again tomorrow, or type this one in.";
+export const CANT_READ_NOW =
+  "Reports can't be read right now. Your PDF is saved under To check, and you can type the report in from it.";
+export const TO_CHECK_ABOUT = "Nothing from an upload is saved until you've checked it.";
+export const NOTHING_READ = "No results could be read from this PDF. You can type the report in from it.";
+export const COULDNT_READ = "This PDF couldn't be read. You can type the report in from it.";
+export const NOT_READ = "This PDF hasn't been read. You can type the report in from it.";
+export const resultsRead = (n: number) => `${count(n)} read from the PDF, waiting for you to check.`;
+
+// What's known about an upload, in words.
+function draftText(upload: LabDraft): string {
+  if (upload.status === "failed") return COULDNT_READ;
+  if (!upload.draft) return NOT_READ;
+  const n = upload.draft.results.length;
+  return n === 0 ? NOTHING_READ : resultsRead(n);
+}
+
+// A picked file's own type can be empty, so its name counts too.
+const looksLikePdf = (file: File) =>
+  file.type === "application/pdf" || (file.type === "" && /\.pdf$/i.test(file.name));
 
 // "0.40 to 4.0 mIU/L", "up to 34", "from 30", or that there wasn't one.
 export function rangeText(result: LabResult): string {
@@ -44,9 +82,12 @@ export function Labs() {
   const { user } = useSignedIn();
   const today = dateIn(user.timezone);
   const [reports, setReports] = useState<LabReport[] | null>(null);
+  const [drafts, setDrafts] = useState<LabDraft[] | null>(null);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [loadFailed, setLoadFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProblem, setUploadProblem] = useState<string | null>(null);
   // The form that's open: a new report, or the one being edited.
   const [form, setForm] = useState<Form>(null);
   const [saveProblem, setSaveProblem] = useState<string | null>(null);
@@ -56,8 +97,9 @@ export function Labs() {
   async function load() {
     setLoadFailed(null);
     try {
-      const [listed, known] = await Promise.all([listReports(), getCatalog()]);
+      const [listed, waiting, known] = await Promise.all([listReports(), listDrafts(), getCatalog()]);
       setReports(listed);
+      setDrafts(waiting);
       setCatalog(known);
     } catch (failure) {
       setLoadFailed(errorText(failure));
@@ -101,12 +143,33 @@ export function Labs() {
     }
   }
 
+  // Whatever the answer, the lists are loaded again: an upload that failed
+  // part way may still have been saved, and isn't guessed at.
+  async function upload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = ""; // so the same file can be picked again
+    if (!file) return;
+    if (!looksLikePdf(file)) return setUploadProblem(NOT_A_PDF);
+    if (file.size > MAX_PDF_BYTES) return setUploadProblem(TOO_LARGE);
+    setUploadProblem(null);
+    setUploading(true);
+    try {
+      await uploadReport(file);
+    } catch (failure) {
+      setUploadProblem(uploadFailureText(failure));
+    }
+    await load();
+    setUploading(false);
+  }
+
+  // Deleting a report, or discarding an upload: the same route.
   async function remove(id: string) {
     setBusy(true);
     setProblem(null);
     try {
       await deleteReport(id);
       setReports((now) => now && now.filter((report) => report.id !== id));
+      setDrafts((now) => now && now.filter((upload) => upload.id !== id));
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 404) {
         await load();
@@ -128,7 +191,7 @@ export function Labs() {
         </button>
       </>
     );
-  } else if (!reports || !catalog) {
+  } else if (!reports || !drafts || !catalog) {
     body = <p role="status">Loading…</p>;
   } else {
     const formFor = (report?: LabReport) => (
@@ -144,6 +207,59 @@ export function Labs() {
     );
     body = (
       <>
+        <label className="upload">
+          Upload a PDF of a lab report
+          <input type="file" accept="application/pdf,.pdf" disabled={uploading || busy} onChange={upload} />
+        </label>
+        <p>{UPLOAD_ABOUT}</p>
+        {uploading && <p role="status">{READING}</p>}
+        {uploadProblem && <p role="alert">{uploadProblem}</p>}
+        {drafts.length > 0 && (
+          <section aria-labelledby="to-check" className="to-check">
+            <h2 id="to-check">To check</h2>
+            <p>{TO_CHECK_ABOUT}</p>
+            {drafts.map((upload) => (
+              <article key={upload.id} aria-labelledby={`upload-${upload.id}`} className="lab-upload">
+                <h3 id={`upload-${upload.id}`}>
+                  Uploaded {dayWithYear(dateIn(user.timezone, new Date(upload.uploaded_at)))}
+                </h3>
+                <p>{draftText(upload)}</p>
+                <p>
+                  <a href={pdfAddress(upload.id)} target="_blank" rel="noreferrer">
+                    Open the PDF
+                  </a>
+                </p>
+                {deleting === upload.id ? (
+                  <>
+                    <p>Discard this upload and its PDF?</p>
+                    <div className="actions">
+                      <button type="button" disabled={busy} onClick={() => remove(upload.id)}>
+                        Discard
+                      </button>
+                      <button type="button" disabled={busy} onClick={() => setDeleting(null)}>
+                        Keep
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="actions">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        open(null);
+                        setDeleting(upload.id);
+                      }}
+                    >
+                      Discard
+                    </button>
+                  </div>
+                )}
+                {problem?.id === upload.id && <p role="alert">{problem.message}</p>}
+              </article>
+            ))}
+          </section>
+        )}
         {form && !form.report ? (
           formFor()
         ) : (
@@ -230,4 +346,14 @@ export function Labs() {
       {body}
     </main>
   );
+}
+
+function uploadFailureText(failure: unknown): string {
+  if (failure instanceof ApiError) {
+    if (failure.status === 413) return TOO_LARGE;
+    if (failure.status === 415) return NOT_A_PDF;
+    if (failure.status === 429) return TOO_MANY;
+    if (failure.status === 503) return CANT_READ_NOW;
+  }
+  return errorText(failure);
 }
