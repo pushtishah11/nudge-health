@@ -14,6 +14,7 @@ from sqlalchemy import (
     Index,
     Numeric,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -123,6 +124,8 @@ class LabResult(Base):
         # A marker's trend over time: "this user's TSH".
         Index("ix_lab_results_user_id_marker_key", "user_id", "marker_key"),
         CheckConstraint("ref_low <= ref_high", name="range_in_order"),
+        UniqueConstraint("report_id", "line"),
+        CheckConstraint("line >= 0", name="line_not_negative"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -146,3 +149,6 @@ class LabResult(Base):
     # The range printed on this report. Either side can be missing ("< 5.0").
     ref_low: Mapped[Decimal | None] = mapped_column(Numeric)
     ref_high: Mapped[Decimal | None] = mapped_column(Numeric)
+    # Its place on the report, counting from 0. Results come back in the
+    # report's own order, so tests printed together (a thyroid panel) stay together.
+    line: Mapped[int]

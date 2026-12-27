@@ -8,6 +8,7 @@ from app.api import (
     daily_logs,
     doctor_questions,
     insights,
+    lab_reports,
     messages,
     onboarding,
     summary,
@@ -20,6 +21,7 @@ app.include_router(catalog.router)
 app.include_router(daily_logs.router)
 app.include_router(doctor_questions.router)
 app.include_router(insights.router)
+app.include_router(lab_reports.router)
 app.include_router(messages.router)
 app.include_router(onboarding.router)
 app.include_router(summary.router)

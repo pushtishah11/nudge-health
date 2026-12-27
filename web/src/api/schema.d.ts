@@ -277,6 +277,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lab-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reports
+         * @description Newest first, by the day the sample was taken.
+         */
+        get: operations["list_reports_lab_reports_get"];
+        put?: never;
+        /** Add Report */
+        post: operations["add_report_lab_reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lab-reports/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit Report
+         * @description Replace the whole report with what the form holds now.
+         */
+        put: operations["edit_report_lab_reports__report_id__put"];
+        post?: never;
+        /** Delete Report */
+        delete: operations["delete_report_lab_reports__report_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages": {
         parameters: {
             query?: never;
@@ -664,6 +706,66 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** LabReportIn */
+        LabReportIn: {
+            /**
+             * Collected On
+             * Format: date
+             */
+            collected_on: string;
+            /** Lab Name */
+            lab_name?: string | null;
+            /** Results */
+            results: components["schemas"]["LabResultIn"][];
+        };
+        /** LabReportOut */
+        LabReportOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Collected On
+             * Format: date
+             */
+            collected_on: string;
+            /** Lab Name */
+            lab_name: string | null;
+            /** Results */
+            results: components["schemas"]["LabResultOut"][];
+        };
+        /** LabResultIn */
+        LabResultIn: {
+            /** Marker */
+            marker: string;
+            /** Marker Key */
+            marker_key?: string | null;
+            /** Value */
+            value: string;
+            /** Unit */
+            unit?: string | null;
+            /** Low */
+            low?: string | null;
+            /** High */
+            high?: string | null;
+        };
+        /** LabResultOut */
+        LabResultOut: {
+            /** Marker */
+            marker: string;
+            /** Marker Key */
+            marker_key: string | null;
+            /** Value */
+            value: string;
+            /** Unit */
+            unit: string | null;
+            /** Low */
+            low: string | null;
+            /** High */
+            high: string | null;
+            position: components["schemas"]["Position"] | null;
+        };
         /** MarkerOut */
         MarkerOut: {
             /** Key */
@@ -773,6 +875,11 @@ export interface components {
          * @enum {string}
          */
         PartOfDay: "morning" | "afternoon" | "evening" | "night";
+        /**
+         * Position
+         * @enum {string}
+         */
+        Position: "below" | "within" | "above";
         /** QuestionIn */
         QuestionIn: {
             /** Text */
@@ -1589,6 +1696,140 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["QuestionOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_reports_lab_reports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                nudge_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabReportOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_report_lab_reports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                nudge_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabReportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_report_lab_reports__report_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: {
+                nudge_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabReportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_report_lab_reports__report_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: {
+                nudge_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
