@@ -12,6 +12,7 @@ from app.api import (
     lab_uploads,
     messages,
     onboarding,
+    periods,
     summary,
     trends,
 )
@@ -26,6 +27,7 @@ app.include_router(lab_reports.router)
 app.include_router(lab_uploads.router)
 app.include_router(messages.router)
 app.include_router(onboarding.router)
+app.include_router(periods.router)
 app.include_router(summary.router)
 app.include_router(trends.router)
 
