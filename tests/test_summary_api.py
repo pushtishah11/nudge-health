@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app.api.deps import get_session
-from app.api.summary import MAX_DAYS
+from app.api.ranges import MAX_DAYS
 from app.dates import local_today
 from app.main import app
 from app.models import DailyLog, DoctorQuestion, Insight, Meal, Message, Symptom, SymptomEntry, User
