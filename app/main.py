@@ -3,6 +3,7 @@
 from fastapi import FastAPI
 
 from app.api import (
+    account,
     auth,
     catalog,
     daily_logs,
@@ -21,6 +22,7 @@ from app.api import (
 )
 
 app = FastAPI(title="Nudge Health")
+app.include_router(account.router)
 app.include_router(auth.router)
 app.include_router(catalog.router)
 app.include_router(daily_logs.router)

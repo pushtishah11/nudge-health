@@ -130,13 +130,18 @@ def sign_out(
         end_session(session, session_token, datetime.now(UTC))
         session.commit()
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
+    clear_session_cookie(response)
+    return response
+
+
+def clear_session_cookie(response: Response) -> None:
+    """Tell the browser to forget its session cookie, set as it was set."""
     response.delete_cookie(
         SESSION_COOKIE,
         httponly=True,
         secure=settings.environment != "development",
         samesite="lax",
     )
-    return response
 
 
 def _send_link(session: SessionDep, user: User) -> None:

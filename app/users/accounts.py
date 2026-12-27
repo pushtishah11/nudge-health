@@ -1,14 +1,14 @@
-"""Creating user accounts. Signup, onboarding and the local create-user
-command all go through here, so there's one way to create a user and one
-timezone check."""
+"""Creating and deleting user accounts. Signup, onboarding and the local
+create-user command all go through here, so there's one way to create a
+user and one timezone check."""
 
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.auth import normalise_email
-from app.models import User
+from app.models import LabReport, User
 from app.models.people import Channel
 
 
@@ -44,3 +44,19 @@ def create_user(
     session.add(user)
     session.flush()  # gives the user its id
     return user
+
+
+def delete_account(session: Session, user: User) -> list[str]:
+    """Delete the account and everything in it. Doesn't commit.
+
+    Every table holding a person's data has a foreign key to users that
+    deletes on cascade, so deleting the one row deletes all of it, in one
+    statement the database keeps whole: there's no list here to forget a
+    table in. Returns the names of the account's lab report PDFs, for the
+    caller to remove once the delete is committed.
+    """
+    pdfs = list(session.scalars(
+        select(LabReport.file_path).where(LabReport.user_id == user.id, LabReport.file_path.is_not(None))
+    ))
+    session.execute(delete(User).where(User.id == user.id))
+    return pdfs
