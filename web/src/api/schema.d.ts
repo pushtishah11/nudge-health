@@ -1274,6 +1274,8 @@ export interface components {
             ratings: components["schemas"]["RatingLine"][];
             sleep: components["schemas"]["SleepLine"];
             bowel: components["schemas"]["BowelSection"];
+            /** Medications */
+            medications: components["schemas"]["MedicationOut"][];
             /** Labs */
             labs: components["schemas"]["LabReportOut"][];
             periods: components["schemas"]["PeriodSection"];

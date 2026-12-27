@@ -4467,6 +4467,13 @@
           "bowel": {
             "$ref": "#/components/schemas/BowelSection"
           },
+          "medications": {
+            "items": {
+              "$ref": "#/components/schemas/MedicationOut"
+            },
+            "type": "array",
+            "title": "Medications"
+          },
           "labs": {
             "items": {
               "$ref": "#/components/schemas/LabReportOut"
@@ -4510,6 +4517,7 @@
           "ratings",
           "sleep",
           "bowel",
+          "medications",
           "labs",
           "periods",
           "red_flags",

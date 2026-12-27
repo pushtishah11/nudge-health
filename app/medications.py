@@ -1,4 +1,5 @@
-"""Medicines and supplements as a record of what the person takes or took.
+"""Medicines and supplements as a record of what the person takes or took:
+reading them, and which were taken during a range of days.
 
 Each is only what the person typed: a name and a dose that are never
 checked against a list of drugs or read as numbers, so nothing here can
@@ -40,4 +41,14 @@ def recorded_medications(session: Session, user_id: uuid.UUID) -> list[Medicatio
     stopped = sorted((m for m in meds if m.stopped_on is not None), key=lambda m: (m.stopped_on, m.id),
                      reverse=True)
     return taking + stopped
+
+
+def taken_between(meds: list[MedicationOut], start: date, end: date) -> list[MedicationOut]:
+    """Those taken on at least one day from start to end, in the same order:
+    not started after the range, and not stopped before it. A start day
+    that wasn't given can't rule one out, so it counts."""
+    return [
+        m for m in meds
+        if (m.started_on is None or m.started_on <= end) and (m.stopped_on is None or m.stopped_on >= start)
+    ]
 

@@ -5,6 +5,7 @@ from datetime import date
 from decimal import Decimal
 
 from app.labs.reports import LabReportOut, LabResultOut
+from app.medications import MedicationOut
 from app.periods import PeriodOut
 from app.summary.build import NOT_A_DIAGNOSIS, InsightLine, Summary
 from app.summary.page import render
@@ -38,6 +39,7 @@ def _summary(**changes) -> Summary:
             entries=0, entries_by_type=dict.fromkeys(range(1, 8), 0), type_not_said=0, no_movement_days=0
         ),
         "labs": [],
+        "medications": [],
         "periods": PeriodSection(periods=[], shortest_gap=None, longest_gap=None),
         "red_flags": [],
         "insights": [],
@@ -119,7 +121,7 @@ def test_empty_core_sections_say_so():
 def test_empty_optional_sections_are_left_out():
     page = render(_summary())
 
-    for heading in ("Periods", "Lab results", "Things worth checking", "Possible patterns", "Questions for my doctor"):
+    for heading in ("Medicines and supplements", "Periods", "Lab results", "Things worth checking", "Possible patterns", "Questions for my doctor"):
         assert heading not in page
 
 
@@ -176,6 +178,38 @@ def test_lab_results_sit_after_bowel_movements_and_before_red_flags():
     ))
 
     assert page.index("Bowel movements") < page.index("Lab results") < page.index("Things worth checking")
+
+
+def _medicine(name, dose=None, started=None, stopped=None) -> MedicationOut:
+    return MedicationOut(id=uuid.uuid4(), name=name, dose=dose, started_on=started, stopped_on=stopped)
+
+
+def test_medicines_say_the_name_and_dose_as_typed_and_the_days_as_known():
+    page = render(_summary(medications=[
+        _medicine("Thyronorm", "50 mcg", started=date(2026, 6, 3)),
+        _medicine("Vitamin D"),
+        _medicine("Metformin", "500 mg", date(2026, 8, 3), date(2026, 11, 20)),
+        _medicine("Iron", stopped=date(2026, 10, 2)),
+    ]))
+
+    assert "<h2>Medicines and supplements</h2>" in page
+    assert "<p>Taken on at least one of these days, as I typed them.</p>" in page
+    assert (
+        "<ul><li>Thyronorm, 50 mcg: since 3 Jun 2026</li>"
+        "<li>Vitamin D: start day not recorded</li>"
+        "<li>Metformin, 500 mg: 3 Aug 2026 to 20 Nov 2026</li>"
+        "<li>Iron: stopped 2 Oct 2026, start day not recorded</li></ul>"
+    ) in page
+
+
+def test_medicines_sit_after_bowel_movements_and_before_periods():
+    page = render(_summary(
+        medications=[_medicine("Iron")],
+        periods=PeriodSection(periods=[_period(date(2026, 11, 1), None, 2, None)], shortest_gap=None,
+                              longest_gap=None),
+    ))
+
+    assert page.index("Bowel movements") < page.index("Medicines and supplements") < page.index("<h2>Periods</h2>")
 
 
 def _period(start: date, end: date | None, days: int, after: int | None) -> PeriodOut:
@@ -241,8 +275,10 @@ def test_everything_written_is_escaped():
         questions=[QuestionLine(id=uuid.uuid4(), text=attack)],
         insights=[InsightLine(id=uuid.uuid4(), text=attack)],
         labs=[_lab_report(date(2026, 12, 3), lab_name=attack, results=[_result(attack, attack, attack)])],
+        medications=[_medicine(attack, attack)],
     ))
 
     assert "<script>" not in page
-    # The lab's name, then the test's name, its value and its unit.
-    assert page.count("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; more") == 7
+    # The lab's name, then the test's name, its value and its unit; a
+    # medicine's name and dose.
+    assert page.count("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; more") == 9
