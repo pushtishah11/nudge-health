@@ -26,15 +26,16 @@ def week(session, user):
     start_tracking(session, user.id, ["bloating", "gas"], on=DEC[1])
     stop_tracking(session, user.id, ["gas"], on=DEC[4])
 
-    # Dec 1: bloating, and a meal with dairy and wheat.
-    _check_in(session, user, DEC[1])
+    # Dec 1: bloating, a meal with dairy and wheat, and stress rated 4.
+    _check_in(session, user, DEC[1], stress=4)
     _symptom(session, user, DEC[1], "bloating")
     _meal(session, user, DEC[1], ["dairy", "wheat"])
     # Dec 2: nothing logged, and a meal with no tags.
     _check_in(session, user, DEC[2])
     _meal(session, user, DEC[2], [])
-    # Dec 3: a day row without a check-in (e.g. from a watch), with bloating.
-    session.add(DailyLog(user_id=user.id, log_date=DEC[3], sleep_hours=7))
+    # Dec 3: a day row without a check-in (e.g. from a watch), with bloating
+    # and a stress rating.
+    session.add(DailyLog(user_id=user.id, log_date=DEC[3], sleep_hours=7, stress=5))
     _symptom(session, user, DEC[3], "bloating")
     # Dec 4: bloating logged, but no day row at all.
     _symptom(session, user, DEC[4], "bloating")
@@ -85,19 +86,36 @@ def test_a_meal_tag_is_only_known_on_days_with_meals(session, user, week):
     assert dec_5.had_tag("dairy") is None
 
 
+def test_stress_is_only_known_on_days_it_was_rated(session, user, week):
+    dec_1, dec_2, dec_5 = check_in_days(session, user.id, DEC[1], DEC[5])
+
+    assert (dec_1.stress, dec_2.stress, dec_5.stress) == (4, None, None)
+
+
 def test_another_users_data_is_not_included(session, user, week):
     other = _new_user(session)
     start_tracking(session, other.id, ["headache"], on=DEC[1])
     _symptom(session, other, DEC[2], "headache")
     _meal(session, other, DEC[2], ["spicy"])
     _check_in(session, other, DEC[3])
+    _check_in(session, other, DEC[2], stress=1)
     session.flush()
 
     days = check_in_days(session, user.id, DEC[1], DEC[5])
 
     assert [d.log_date for d in days] == [DEC[1], DEC[2], DEC[5]]
     dec_2 = days[1]
-    assert (dec_2.tracked, dec_2.logged, dec_2.meal_tags) == ({"bloating", "gas"}, set(), set())
+    assert (dec_2.tracked, dec_2.logged, dec_2.meal_tags, dec_2.stress) == ({"bloating", "gas"}, set(), set(), None)
+
+
+def test_days_come_oldest_first_whatever_order_they_were_logged_in(session, user):
+    for day, stress in ((DEC[3], 3), (DEC[1], 1), (DEC[2], 2)):
+        _check_in(session, user, day, stress=stress)
+    session.flush()
+
+    days = check_in_days(session, user.id, DEC[1], DEC[3])
+
+    assert [(d.log_date, d.stress) for d in days] == [(DEC[1], 1), (DEC[2], 2), (DEC[3], 3)]
 
 
 def test_no_check_ins_means_no_days(session, user):
@@ -144,9 +162,9 @@ def _new_user(session) -> User:
     return user
 
 
-def _check_in(session, user, day):
+def _check_in(session, user, day, **values):
     session.add(DailyLog(
-        user_id=user.id, log_date=day, checked_in_at=datetime.now(UTC), source="dashboard"
+        user_id=user.id, log_date=day, checked_in_at=datetime.now(UTC), source="dashboard", **values
     ))
 
 

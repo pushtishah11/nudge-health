@@ -8,6 +8,8 @@ Every insight starts here, so the rules about missing data are written once:
   logged means "not present". On other days its answer is None: unknown.
 - A meal tag is only known on days with at least one meal logged. A check-in
   with no meals tells us nothing about dairy, so its answer is None too.
+- The stress rating is only known on days it was given. A check-in without
+  one is None, never low.
 
 Insights count only True and False, and leave None days out.
 
@@ -40,6 +42,8 @@ class Day:
     # Tags of the meals logged that day, and whether any meal was logged.
     meal_tags: frozenset[str]
     has_meals: bool
+    # 1-5 as given that day, or None if it wasn't.
+    stress: int | None = None
 
     def had_symptom(self, key: str) -> bool | None:
         """Whether the symptom was present, or None if it wasn't tracked."""
@@ -60,17 +64,18 @@ def check_in_days(session: Session, user_id: uuid.UUID, start: date, end: date) 
     Four queries for the whole range, each filtered by the user, then plain
     Python. Free-text symptoms are left out: they have no key to count by.
     """
-    dates = session.scalars(
-        select(DailyLog.log_date)
+    stress = dict(session.execute(
+        select(DailyLog.log_date, DailyLog.stress)
         .where(
             DailyLog.user_id == user_id,
             DailyLog.checked_in_at.is_not(None),
             DailyLog.log_date.between(start, end),
         )
         .order_by(DailyLog.log_date)
-    ).all()
-    if not dates:
+    ).all())
+    if not stress:
         return []
+    dates = list(stress)
 
     tracked = tracked_between(session, user_id, start, end)
 
@@ -99,6 +104,7 @@ def check_in_days(session: Session, user_id: uuid.UUID, start: date, end: date) 
             logged=frozenset(logged[day]),
             meal_tags=frozenset(tags[day]),
             has_meals=day in meal_days,
+            stress=stress[day],
         )
         for day in dates
     ]
