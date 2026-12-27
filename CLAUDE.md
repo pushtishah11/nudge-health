@@ -89,6 +89,9 @@ symptoms, trouble swallowing, repeated vomiting.
   wiped. `match_medicine` in `app/medications.py` then matches the words to
   one medicine taken that day, by its whole name, only when exactly one
   fits. Otherwise the person chooses it.
+- An activity is the person's words, with minutes only when they gave a
+  number ("aadha ghanta" is 30, "a long walk" has none). The model never
+  estimates, and never adds steps, distance, calories or how hard it was.
 - In the prompt's severity table, 3 uses only the words the safety rules already
   treat as severe, so "bahut dard" doesn't become a doctor reply the rules
   deliberately let through.
@@ -215,6 +218,9 @@ symptoms, trouble swallowing, repeated vomiting.
   in the Medicines page's order: for each day, how many doses were said
   taken and how many not taken. Both 0 means not mentioned, never "not
   taken". There's no count of days taken, since that would read as a score.
+- Every day lists the activities logged on it, as said, on check-in days
+  only. An empty list means none was logged, not that there wasn't any.
+  Nothing is totalled, for the same reason.
 - Facts per day only: no averages, trend lines or predictions. It only reads,
   so the route doesn't commit.
 
@@ -265,6 +271,20 @@ symptoms, trouble swallowing, repeated vomiting.
   of the person's own medicines: a dose with none, or with someone else's,
   refuses the whole confirm, so nothing is saved. The words are neutral:
   "not taken", never "missed".
+
+## Activity
+
+- An activity is something the person did on purpose (a walk, yoga, the
+  gym), in their own words, with minutes only when they said them, and
+  when, as exactly as they said it. It's only a record: no goals, totals,
+  streaks, steps or calories, and nothing says how much is enough.
+- It comes only through chat (`Draft.activities`), drafted and confirmed
+  like everything else, on the draft's own day, and is saved in `workouts`:
+  the words as `type`, the minutes as `duration_min`. Chat never sets
+  `intensity`, since "how hard" is a judgement.
+- The safety rules read its words when a draft is confirmed, like all of a
+  draft's free text.
+- It isn't on the summary or in Patterns yet.
 
 ## Doctor visits
 
@@ -373,6 +393,9 @@ symptoms, trouble swallowing, repeated vomiting.
   A dose shows as its medicine's name, taken or not taken. One not matched
   to the person's medicines shows in their words, and Save asks for Edit
   first; Edit chooses the medicine from their list, taken or not, and when.
+  An activity shows in the person's words, with its minutes and when if
+  said; Edit can change, add or remove one, minutes left empty when none
+  was said.
 - Patterns (`/patterns`) shows each insight's sentence word for word, so its
   counts and "not proof" are written in one place. A pattern can be added to
   the doctor questions (201 added, 200 already there, told apart with
@@ -428,7 +451,10 @@ symptoms, trouble swallowing, repeated vomiting.
 - Trends has a Periods chart, a mark on each day inside a recorded period,
   shown only when the range has one, since not everyone gets periods. It
   has a chart for each medicine with a dose said in the range, too: a dot
-  where taken, a ring where not taken, blank where not mentioned.
+  where taken, a ring where not taken, blank where not mentioned. An
+  Activity chart, shown only when the range has one, has a dot on each day
+  an activity was logged, its tooltip saying what in the person's words;
+  there's no count of active days.
 - A failure that means the page is out of date (a question, pattern, lab
   report, period, medicine or visit that's gone, a draft or upload dealt
   with elsewhere) reloads it rather than showing an error.
@@ -456,7 +482,7 @@ Postgres. Three kinds of data: once per day, at a moment, and lasts a while.
 |---|---|
 | People + setup | users, packs*, user_packs, symptoms*, user_symptoms |
 | Once per day | daily_logs |
-| At a moment | symptom_entries, meals, bowel_entries, workouts, med_doses |
+| At a moment | symptom_entries, meals, bowel_entries, workouts (activity), med_doses |
 | Lasts a while | medications, periods, lab_reports, lab_results |
 | Chat + output | messages, insights, doctor_questions, doctor_visits |
 | Sign-in | sign_in_tokens, auth_sessions |
