@@ -9,7 +9,9 @@ import pytest
 from sqlalchemy import func, select
 
 from app.chat.confirm import (
+    NO_MEDICINE,
     NOTHING_TO_END,
+    UNKNOWN_MEDICINE,
     BadDraft,
     MessageNotFound,
     NotPending,
@@ -18,7 +20,18 @@ from app.chat.confirm import (
     not_mentioned,
 )
 from app.chat.draft import Draft
-from app.models import BowelEntry, DailyLog, Meal, Message, Period, Symptom, SymptomEntry, User
+from app.models import (
+    BowelEntry,
+    DailyLog,
+    Meal,
+    Medication,
+    MedDose,
+    Message,
+    Period,
+    Symptom,
+    SymptomEntry,
+    User,
+)
 from app.periods import OVERLAPS
 from app.packs.sync import sync
 from app.tracking import start_tracking
@@ -294,6 +307,92 @@ def test_not_mentioned_lists_the_tracked_symptoms_the_draft_leaves_out(session, 
     assert not_mentioned(session, user, DEC_1, Draft.model_validate(FULL)) == ["fatigue", "headache"]
 
 
+# ---------------------------------------------------------------- doses
+
+
+def test_doses_are_saved_taken_or_not_with_the_check_in(session, user):
+    thyronorm, iron = _medicine(session, user, "Thyronorm"), _medicine(session, user, "Iron")
+    draft = {**FULL, "doses": [
+        {"said": "my thyroid tablet", "medication_id": str(thyronorm.id), "taken": True, "part_of_day": "morning"},
+        {"said": "iron", "medication_id": str(iron.id), "taken": False},
+    ]}
+    message = _reply(session, user, draft)
+
+    assert confirm_draft(session, user, message.id, now=NOW) is None
+
+    doses = _all(session, MedDose, user)
+    assert {(d.medication_id, d.taken, d.part_of_day) for d in doses} == {
+        (thyronorm.id, True, "morning"), (iron.id, False, None),
+    }
+    for dose in doses:
+        assert (dose.log_date, dose.source, dose.message_id) == (DEC_1, "chat", message.id)
+    assert _day(session, user, DEC_1).checked_in_at == NOW
+
+
+def test_a_dose_at_a_clock_time_is_saved_in_utc(session, user):
+    iron = _medicine(session, user, "Iron")
+    message = _reply(session, user, {"doses": [
+        {"said": "iron", "medication_id": str(iron.id), "taken": True, "clock_time": "21:00"},
+    ]})
+
+    confirm_draft(session, user, message.id, now=NOW)
+
+    [dose] = _all(session, MedDose, user)
+    # 9pm in Kolkata is 3:30pm in UTC.
+    assert dose.occurred_at == datetime(2026, 12, 1, 15, 30, tzinfo=UTC)
+
+
+def test_doses_move_with_the_draft(session, user):
+    iron = _medicine(session, user, "Iron")
+    message = _reply(session, user, {"doses": [{"said": "iron", "medication_id": str(iron.id), "taken": True}]})
+
+    confirm_draft(session, user, message.id, log_date=DEC_2, now=NOW)
+
+    assert [d.log_date for d in _all(session, MedDose, user)] == [DEC_2]
+
+
+def test_a_medicine_not_mentioned_gets_no_dose(session, user):
+    _medicine(session, user, "Iron")
+    message = _reply(session, user, FULL)
+
+    confirm_draft(session, user, message.id, now=NOW)
+
+    # Not "not taken": not mentioned means not known.
+    assert _all(session, MedDose, user) == []
+
+
+def test_a_dose_with_no_medicine_chosen_is_refused_and_nothing_is_saved(session, user):
+    iron = _medicine(session, user, "Iron")
+    draft = {**FULL, "doses": [
+        {"said": "iron", "medication_id": str(iron.id), "taken": True},
+        {"said": "my tablet", "taken": True},
+    ]}
+    message = _reply(session, user, draft)
+
+    with pytest.raises(BadDraft, match=NO_MEDICINE):
+        confirm_draft(session, user, message.id, now=NOW)
+
+    assert _all(session, MedDose, user) == []
+    _assert_nothing_saved(session, user, message)
+
+
+@pytest.mark.parametrize("whose", ["someone_else", "nobody"])
+def test_a_dose_of_a_medicine_that_isnt_theirs_is_refused_and_nothing_is_saved(session, user, other_user, whose):
+    mine = _medicine(session, user, "Iron")
+    other = _medicine(session, other_user, "Iron").id if whose == "someone_else" else uuid.uuid4()
+    draft = {**FULL, "doses": [
+        {"said": "iron", "medication_id": str(mine.id), "taken": True},
+        {"said": "iron", "medication_id": str(other), "taken": True},
+    ]}
+    message = _reply(session, user, draft)
+
+    with pytest.raises(BadDraft, match=UNKNOWN_MEDICINE):
+        confirm_draft(session, user, message.id, now=NOW)
+
+    assert _all(session, MedDose, user) == [] and _all(session, MedDose, other_user) == []
+    _assert_nothing_saved(session, user, message)
+
+
 # ---------------------------------------------------------------- periods
 
 
@@ -445,6 +544,13 @@ def _reply(session, user, parsed, *, red_flag=None) -> Message:
     session.add(message)
     session.flush()
     return message
+
+
+def _medicine(session, user, name) -> Medication:
+    medicine = Medication(user_id=user.id, name=name)
+    session.add(medicine)
+    session.flush()
+    return medicine
 
 
 def _period(session, user, start, end=None) -> Period:

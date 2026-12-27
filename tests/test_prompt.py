@@ -43,6 +43,20 @@ def test_a_period_is_only_set_in_its_own_section():
     assert "period" not in notes
 
 
+def test_the_prompt_says_how_to_draft_a_dose():
+    medicines = SYSTEM_PROMPT.split("\n## Medicines\n")[1].split("\n## ")[0]
+    for field in ("said", "taken", "medication_id"):
+        assert f"\n- {field}: " in medicines
+    assert "medication_id: always null" in medicines
+
+
+def test_a_dose_is_only_drafted_in_its_own_section():
+    # "took my thyroid tablet" was once an example of a note; now doses have
+    # their own place, so the notes examples mustn't send one there too.
+    notes = SYSTEM_PROMPT.split("## Notes and unclear")[1].split("## Red flags")[0]
+    assert "tablet" not in notes and "medicine" not in notes
+
+
 def test_system_prompt_names_every_red_flag():
     for key in get_args(RedFlagKey):
         assert f"- {key}: " in SYSTEM_PROMPT

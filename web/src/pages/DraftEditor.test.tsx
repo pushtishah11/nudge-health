@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { Message } from "../api/messages";
 import { fakeApi, renderAt } from "../test/helpers";
 import { CANT_SAVE_EDITED, CANT_SAVE_EDITED_PERIOD } from "./DraftCard";
+import { DOSE_INCOMPLETE, NO_MEDICINES } from "./DraftEditor";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -44,13 +45,20 @@ const pending: Message = {
 const saved = { ...pending, status: "confirmed", edited: true, not_mentioned: null };
 const reply = { ...pending, id: "r1", direction: "outbound", body: "Saved. Thank you!", draft: null, status: null };
 
+const MEDICINES = [
+  { id: "med-1", name: "Thyronorm", dose: "50 mcg", started_on: null, stopped_on: null },
+  { id: "med-2", name: "Vitamin D", dose: null, started_on: null, stopped_on: "2026-12-01" },
+];
+
 async function editDraft(
   confirm: Parameters<typeof fakeApi>[0][string] = { status: 200, body: { message: saved, reply } },
   message: Message = pending,
+  medicines: object[] = MEDICINES,
 ) {
   const calls = fakeApi({
     "GET /auth/me": { status: 200, body: USER },
     "GET /catalog": { status: 200, body: CATALOG },
+    "GET /medications": { status: 200, body: medicines },
     "GET /messages": { status: 200, body: [message] },
     "POST /messages/m1/confirm": confirm,
   });
@@ -156,6 +164,7 @@ test("every kind of change is sent, exactly", async () => {
         { description: "chai" },
       ],
       bowel: [{ stool_type: 4, part_of_day: "morning", clock_time: null }],
+      doses: [],
       period: "started",
       unclear: ["the thing from yesterday"],
     },
@@ -188,6 +197,129 @@ test("a draft without a period starts at 'Not mentioned', and ended is sent as s
 
   await screen.findByText("Saved. Thank you!");
   expect(sentEdits(calls)).toMatchObject({ draft: { period: "ended" } });
+});
+
+test("doses in the draft are sent as they were", async () => {
+  const dose = { said: "my thyroid tablet", medication_id: "med-1", taken: true, part_of_day: "morning" as const };
+  const calls = await editDraft(undefined, { ...pending, draft: { ...pending.draft!, doses: [dose] } });
+
+  await save();
+
+  await screen.findByText("Saved. Thank you!");
+  expect(sentEdits(calls)).toMatchObject({ draft: { doses: [dose] } });
+});
+
+const withDoses = (...doses: object[]): Message => ({ ...pending, draft: { ...pending.draft!, doses } as Message["draft"] });
+const thyroid = { said: "my thyroid tablet", medication_id: "med-1", taken: true, part_of_day: "morning" };
+const sentDoses = (calls: ReturnType<typeof fakeApi>) => (sentEdits(calls) as { draft: { doses: object[] } }).draft.doses;
+
+test("a dose starts as drafted, and its medicine, taken or not, and time can be changed", async () => {
+  const calls = await editDraft(undefined, withDoses(thyroid));
+
+  expect(entry("Dose 1").getByText("In your words: my thyroid tablet")).toBeDefined();
+  expect(entry("Dose 1").getByLabelText("Which medicine was it?")).toHaveProperty("value", "med-1");
+  expect(entry("Dose 1").getByLabelText("Taken")).toHaveProperty("checked", true);
+  expect(entry("Dose 1").getByLabelText("When")).toHaveProperty("value", "morning");
+  await userEvent.selectOptions(entry("Dose 1").getByLabelText("Which medicine was it?"), "Vitamin D");
+  await userEvent.click(entry("Dose 1").getByLabelText("Not taken"));
+  await userEvent.selectOptions(entry("Dose 1").getByLabelText("When"), "evening");
+  expect(entry("Dose 1").getByLabelText("Taken")).toHaveProperty("checked", false);
+  await save();
+
+  await screen.findByText("Saved. Thank you!");
+  expect(sentDoses(calls)).toEqual([
+    { said: "my thyroid tablet", medication_id: "med-2", taken: false, part_of_day: "evening", clock_time: null },
+  ]);
+});
+
+test("the medicines to choose from are the person's own, those still taken apart from those stopped", async () => {
+  await editDraft(undefined, withDoses(thyroid));
+  const choose = entry("Dose 1").getByLabelText("Which medicine was it?");
+
+  const groups = within(choose).getAllByRole("group").map((g) => [
+    g.getAttribute("label"),
+    within(g).getAllByRole("option").map((o) => o.textContent),
+  ]);
+  expect(groups).toEqual([["Taking now", ["Thyronorm (50 mcg)"]], ["Stopped", ["Vitamin D"]]]);
+});
+
+test("with every medicine still taken, there's no empty 'Stopped' group", async () => {
+  await editDraft(undefined, withDoses(thyroid), MEDICINES.slice(0, 1));
+  const choose = entry("Dose 1").getByLabelText("Which medicine was it?");
+
+  expect(within(choose).getAllByRole("group").map((g) => g.getAttribute("label"))).toEqual(["Taking now"]);
+});
+
+test.each([
+  ["not matched", null],
+  ["matched to a medicine since deleted", "gone"],
+])("a dose %s has to be given a medicine before saving", async (_, id) => {
+  const calls = await editDraft(undefined, withDoses({ ...thyroid, medication_id: id }));
+
+  expect(entry("Dose 1").getByLabelText("Which medicine was it?")).toHaveProperty("value", "");
+  await save();
+  expect(editor().getByRole("alert")).toHaveProperty("textContent", DOSE_INCOMPLETE);
+  expect(sentEdits(calls)).toBeUndefined();
+
+  await userEvent.selectOptions(entry("Dose 1").getByLabelText("Which medicine was it?"), "Thyronorm (50 mcg)");
+  await save();
+
+  await screen.findByText("Saved. Thank you!");
+  expect(sentDoses(calls)).toMatchObject([{ said: "my thyroid tablet", medication_id: "med-1" }]);
+});
+
+test("once a dose is put right, its problem goes, so only the API's answer is shown", async () => {
+  await editDraft({ status: 422, body: { detail: "One of the doses is for a medicine that isn't in your list." } });
+  await userEvent.click(editor().getByRole("button", { name: "Add a dose" }));
+  await save();
+  expect(editor().getByRole("alert")).toHaveProperty("textContent", DOSE_INCOMPLETE);
+
+  await userEvent.selectOptions(entry("Dose 1").getByLabelText("Which medicine was it?"), "Vitamin D");
+  await userEvent.click(entry("Dose 1").getByLabelText("Not taken"));
+  await save();
+
+  expect(await screen.findByText(CANT_SAVE_EDITED)).toBeDefined();
+  expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual([CANT_SAVE_EDITED]);
+});
+
+test("a dose added here needs a medicine and taken or not, and is saved under the medicine's name", async () => {
+  const calls = await editDraft();
+
+  await userEvent.click(editor().getByRole("button", { name: "Add a dose" }));
+  expect(entry("Dose 1").queryByText(/In your words/)).toBeNull();
+  expect(entry("Dose 1").getByLabelText("Taken")).toHaveProperty("checked", false);
+  expect(entry("Dose 1").getByLabelText("Not taken")).toHaveProperty("checked", false);
+  await userEvent.selectOptions(entry("Dose 1").getByLabelText("Which medicine was it?"), "Thyronorm (50 mcg)");
+  await save();
+  expect(editor().getByRole("alert")).toHaveProperty("textContent", DOSE_INCOMPLETE);
+  expect(sentEdits(calls)).toBeUndefined();
+
+  await userEvent.click(entry("Dose 1").getByLabelText("Taken"));
+  await save();
+
+  await screen.findByText("Saved. Thank you!");
+  expect(sentDoses(calls)).toEqual([
+    { said: "Thyronorm", medication_id: "med-1", taken: true },
+  ]);
+});
+
+test("a dose can be removed", async () => {
+  const calls = await editDraft(undefined, withDoses(thyroid, { ...thyroid, medication_id: null }));
+
+  await userEvent.click(entry("Dose 2").getByRole("button", { name: "Remove" }));
+  await userEvent.click(entry("Dose 1").getByRole("button", { name: "Remove" }));
+  await save();
+
+  await screen.findByText("Saved. Thank you!");
+  expect(sentDoses(calls)).toEqual([]);
+});
+
+test("with no medicines recorded, a dose can't be added, and it says where to add them", async () => {
+  await editDraft(undefined, pending, []);
+  const medicines = within(editor().getByRole("group", { name: "Medicines" }));
+
+  expect(medicines.getByText(NO_MEDICINES)).toBeDefined();
+  expect(medicines.queryByRole("button", { name: "Add a dose" })).toBeNull();
 });
 
 test("a time is a part of the day or a clock time, never both", async () => {

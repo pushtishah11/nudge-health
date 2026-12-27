@@ -15,9 +15,20 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.chat.draft import Draft, DraftBowel, DraftMeal, DraftSymptom
+from app.chat.draft import Draft, DraftBowel, DraftDose, DraftMeal, DraftSymptom
 from app.dates import local_today
-from app.models import BowelEntry, DailyLog, Meal, Message, Period, Symptom, SymptomEntry, User
+from app.models import (
+    BowelEntry,
+    DailyLog,
+    Meal,
+    Medication,
+    MedDose,
+    Message,
+    Period,
+    Symptom,
+    SymptomEntry,
+    User,
+)
 from app.models.chat import Direction, DraftStatus, RedFlagBy
 from app.models.daily import CheckInSource
 from app.models.moments import EntrySource
@@ -40,6 +51,8 @@ class BadDraft(ValueError):
 
 
 NOTHING_TO_END = "There's no period still going to end on that day."
+NO_MEDICINE = "Choose which of your medicines each dose was."
+UNKNOWN_MEDICINE = "One of the doses is for a medicine that isn't in your list."
 
 
 def confirm_draft(
@@ -77,6 +90,7 @@ def confirm_draft(
     if day > today:
         raise BadDraft("That day hasn't happened yet")
     symptom_ids = _symptom_ids(session, draft)
+    _check_medicines(session, user, draft)
     if draft.day.no_bowel_movement and _has_bowel_entries(session, user.id, day):
         raise BadDraft("That day already has a bowel movement logged")
     period = _period_to_change(session, user, day, draft.period, today)
@@ -138,6 +152,21 @@ def _symptom_ids(session: Session, draft: Draft) -> dict[str, uuid.UUID]:
     if unknown:
         raise BadDraft(f"Unknown symptoms: {', '.join(unknown)}")
     return found
+
+
+def _check_medicines(session: Session, user: User, draft: Draft) -> None:
+    """Every dose names one of this person's own medicines. Another person's
+    counts as not theirs, the same as one that doesn't exist."""
+    if any(d.medication_id is None for d in draft.doses):
+        raise BadDraft(NO_MEDICINE)
+    ids = {d.medication_id for d in draft.doses}
+    if not ids:
+        return
+    theirs = set(session.scalars(
+        select(Medication.id).where(Medication.user_id == user.id, Medication.id.in_(ids))
+    ))
+    if ids - theirs:
+        raise BadDraft(UNKNOWN_MEDICINE)
 
 
 def _has_bowel_entries(session: Session, user_id: uuid.UUID, day: date) -> bool:
@@ -239,7 +268,7 @@ def _save_entries(
 ) -> None:
     tz = ZoneInfo(user.timezone)
 
-    def common(entry: DraftSymptom | DraftMeal | DraftBowel) -> dict:
+    def common(entry: DraftSymptom | DraftMeal | DraftBowel | DraftDose) -> dict:
         # Only as precise as the user was: a part of the day, or a clock time
         # they actually gave, turned into UTC in their own timezone.
         occurred_at = None
@@ -267,3 +296,5 @@ def _save_entries(
         session.add(Meal(**common(m), description=m.description, tags=[str(t) for t in m.tags]))
     for b in draft.bowel:
         session.add(BowelEntry(**common(b), stool_type=b.stool_type))
+    for d in draft.doses:
+        session.add(MedDose(**common(d), medication_id=d.medication_id, taken=d.taken))

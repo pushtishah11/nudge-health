@@ -151,6 +151,7 @@ def check_draft(draft: Draft) -> str | None:
         draft.day.notes,
         *(s.other_text for s in draft.symptoms),
         *(m.description for m in draft.meals),
+        *(d.said for d in draft.doses),
         *draft.unclear,
     ]
     for text in texts:

@@ -7,6 +7,7 @@ import { Link } from "react-router";
 import { getTrends, type Trends as TrendsData } from "../api/trends";
 import { BowelChart } from "../charts/BowelChart";
 import { CheckInChart } from "../charts/CheckInChart";
+import { MedicineChart } from "../charts/MedicineChart";
 import { PeriodChart } from "../charts/PeriodChart";
 import { RatingChart } from "../charts/RatingChart";
 import { SleepChart } from "../charts/SleepChart";
@@ -121,6 +122,24 @@ export function Trends() {
           </ul>
           <BowelChart days={trends.days} />
         </section>
+        {/* Only for someone who said a dose in the range, since not everyone
+            takes medicines. */}
+        {trends.medicines.length > 0 && (
+          <section aria-labelledby="medicines">
+            <h2 id="medicines">Medicines</h2>
+            <ul className="legend">
+              <li>A dot on the top row: you said you took it that day.</li>
+              <li>A ring on the bottom row: you said you didn't take it that day.</li>
+              <li>
+                Blank: not mentioned, or no check-in. Only a ring means it wasn't taken. Your medicines are on
+                the <Link to="/medicines">Medicines</Link> page.
+              </li>
+            </ul>
+            {trends.medicines.map((medicine) => (
+              <MedicineChart key={medicine.id} medicine={medicine} days={trends.days} />
+            ))}
+          </section>
+        )}
       </>
     );
   }

@@ -84,6 +84,11 @@ symptoms, trouble swallowing, repeated vomiting.
   `DrafterNotConfigured`, a setup problem rather than the person's.
 - A symptom key that isn't in the catalog becomes free text, so the person sees
   it on the confirm screen instead of the confirm being refused.
+- A dose is the person's words and taken or not. The model never says which
+  medicine: it isn't sent the person's medicines, and any id it returns is
+  wiped. `match_medicine` in `app/medications.py` then matches the words to
+  one medicine taken that day, by its whole name, only when exactly one
+  fits. Otherwise the person chooses it.
 - In the prompt's severity table, 3 uses only the words the safety rules already
   treat as severe, so "bahut dard" doesn't become a doctor reply the rules
   deliberately let through.
@@ -190,6 +195,10 @@ symptoms, trouble swallowing, repeated vomiting.
 - Every day also says whether it's inside a recorded period, check-in or
   not, since periods aren't part of check-ins. False only means none was
   recorded.
+- Each medicine with a dose said on a check-in day in the range has a row,
+  in the Medicines page's order: for each day, how many doses were said
+  taken and how many not taken. Both 0 means not mentioned, never "not
+  taken". There's no count of days taken, since that would read as a score.
 - Facts per day only: no averages, trend lines or predictions. It only reads,
   so the route doesn't commit.
 
@@ -235,8 +244,11 @@ symptoms, trouble swallowing, repeated vomiting.
 - Read with `recorded_medications` in `app/medications.py`, which the
   Medicines page and the summary share: still taken first, by name, then
   stopped, most recently stopped first.
-- Logging doses (`med_doses`, taken or missed) isn't built yet; it will come
-  through chat, drafted and confirmed like everything else.
+- Doses (`med_doses`, taken or not taken) come only through chat, drafted
+  and confirmed like everything else, on the draft's own day. Each names one
+  of the person's own medicines: a dose with none, or with someone else's,
+  refuses the whole confirm, so nothing is saved. The words are neutral:
+  "not taken", never "missed".
 
 ## Labs
 
@@ -328,6 +340,9 @@ symptoms, trouble swallowing, repeated vomiting.
   the edited draft again, safety rules included. A period started or ended
   is shown and can be changed there too; when a draft with one can't be
   saved, the card points to the Periods page, since that's what it can't see.
+  A dose shows as its medicine's name, taken or not taken. One not matched
+  to the person's medicines shows in their words, and Save asks for Edit
+  first; Edit chooses the medicine from their list, taken or not, and when.
 - Patterns (`/patterns`) shows each insight's sentence word for word, so its
   counts and "not proof" are written in one place. A pattern can be added to
   the doctor questions (201 added, 200 already there, told apart with
@@ -377,7 +392,9 @@ symptoms, trouble swallowing, repeated vomiting.
   One still taken has "Stopped today". One form adds or edits, checked in
   the page's own words. Deleting asks first and says it's for mistakes.
 - Trends has a Periods chart, a mark on each day inside a recorded period,
-  shown only when the range has one, since not everyone gets periods.
+  shown only when the range has one, since not everyone gets periods. It
+  has a chart for each medicine with a dose said in the range, too: a dot
+  where taken, a ring where not taken, blank where not mentioned.
 - A failure that means the page is out of date (a question, pattern, lab
   report, period or medicine that's gone, a draft or upload dealt with
   elsewhere) reloads it rather than showing an error.

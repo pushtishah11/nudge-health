@@ -3,6 +3,7 @@
 // Only what the draft holds is shown: a rating left out isn't mentioned, a
 // severity not given isn't guessed. Severity is a word, never a colour.
 import type { Names } from "./api/catalog";
+import type { Medication } from "./api/medications";
 import type { Draft } from "./api/messages";
 import type { Schemas } from "./api/client";
 
@@ -74,6 +75,26 @@ export function bowelLines(draft: Draft): string[] {
   );
 }
 
+// A medicine as the person typed it, with its dose when they gave one, so two
+// of the same name with different doses can be told apart.
+export function medicineName({ name, dose }: Pick<Medication, "name" | "dose">): string {
+  return dose ? `${name} (${dose})` : name;
+}
+
+// A dose names a medicine only by id, so one whose medicine isn't in the
+// person's list (not matched, or deleted since) can't be saved.
+export function doseMedicine(dose: { medication_id?: string | null }, medicines: Medication[]): Medication | undefined {
+  return medicines.find((m) => m.id === dose.medication_id);
+}
+
+export function doseLines(draft: Draft, medicines: Medication[]): string[] {
+  return (draft.doses ?? []).map((dose) => {
+    const medicine = doseMedicine(dose, medicines);
+    // Neutral words: "not taken", never "missed".
+    return joined(medicine ? medicineName(medicine) : `${dose.said} (your words)`, dose.taken ? "taken" : "not taken", when(dose));
+  });
+}
+
 // True when confirming saves nothing but the check-in itself ("all fine").
 export function isEmpty(draft: Draft): boolean {
   return (
@@ -81,6 +102,7 @@ export function isEmpty(draft: Draft): boolean {
     !draft.symptoms?.length &&
     !draft.meals?.length &&
     !draft.bowel?.length &&
+    !draft.doses?.length &&
     !draft.period
   );
 }

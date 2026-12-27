@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import type { Message } from "../api/messages";
 import { fakeApi, renderAt } from "../test/helpers";
-import { CANT_SAVE, CANT_SAVE_PERIOD } from "./DraftCard";
+import { CANT_SAVE, CANT_SAVE_PERIOD, CHOOSE_FIRST, NOT_MATCHED } from "./DraftCard";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -20,7 +20,15 @@ const CATALOG = {
   packs: [],
   meal_tags: [{ value: "legumes", name: "legumes (like rajma, chana or dal)" }],
 };
-const BASE = { "GET /auth/me": { status: 200, body: USER }, "GET /catalog": { status: 200, body: CATALOG } };
+const MEDICINES = [
+  { id: "med-1", name: "Thyronorm", dose: "50 mcg", started_on: null, stopped_on: null },
+  { id: "med-2", name: "Vitamin D", dose: null, started_on: null, stopped_on: "2026-12-01" },
+];
+const BASE = {
+  "GET /auth/me": { status: 200, body: USER },
+  "GET /catalog": { status: 200, body: CATALOG },
+  "GET /medications": { status: 200, body: MEDICINES },
+};
 
 const pending: Message = {
   id: "m1",
@@ -94,6 +102,46 @@ test("a draft with a period that can't be saved points to the Periods page", asy
   await userEvent.click(card().getByRole("button", { name: "Save" }));
 
   expect(await card().findByRole("alert")).toHaveProperty("textContent", CANT_SAVE_PERIOD);
+});
+
+const thyroid = { said: "my thyroid tablet", medication_id: "med-1", taken: true, part_of_day: "morning" as const };
+const vitaminD = { said: "vitamin d", medication_id: "med-2", taken: false };
+
+test("doses are shown by the medicine's own name, taken or not taken, and are something to log", async () => {
+  const calls = showDraft({ ...pending, draft: { day: { no_bowel_movement: false }, doses: [thyroid, vitaminD] } }, {
+    "POST /messages/m1/confirm": { status: 200, body: { message: saved, reply: reply("Saved. Thank you!") } },
+  });
+  await shownCard();
+
+  expect(lines("Medicines")).toEqual(["Thyronorm (50 mcg), taken, in the morning", "Vitamin D, not taken"]);
+  expect(card().queryByText("Nothing to log, just a check-in for that day.")).toBeNull();
+  expect(card().queryByText(NOT_MATCHED)).toBeNull();
+  await userEvent.click(card().getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByText("Saved. Thank you!")).toBeDefined();
+  expect(calls.at(-1)).toMatchObject({ method: "POST", path: "/messages/m1/confirm" });
+});
+
+test("a draft without doses has no medicines heading", async () => {
+  showDraft();
+  await (await shownCard()).findByText("Energy: 3 of 5");
+
+  expect(card().queryByRole("heading", { name: "Medicines" })).toBeNull();
+});
+
+test.each([
+  ["not matched", null],
+  ["matched to a medicine since deleted", "gone"],
+])("a dose %s is shown in the person's words, and the card asks for Edit before saving", async (_, id) => {
+  const calls = showDraft({ ...pending, draft: { ...pending.draft!, doses: [thyroid, { ...vitaminD, medication_id: id }] } });
+  await (await shownCard()).findByText("Energy: 3 of 5");
+
+  expect(lines("Medicines")).toEqual(["Thyronorm (50 mcg), taken, in the morning", "vitamin d (your words), not taken"]);
+  expect(card().getByText(NOT_MATCHED)).toBeDefined();
+  await userEvent.click(card().getByRole("button", { name: "Save" }));
+
+  expect(card().getByRole("alert")).toHaveProperty("textContent", CHOOSE_FIRST);
+  expect(calls.some((c) => c.method === "POST")).toBe(false);
 });
 
 test("before saving, it says what will count as not there, and what won't be saved", async () => {

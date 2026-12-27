@@ -14,6 +14,11 @@ Periods are recorded on their own page, not in check-ins, so every day says
 whether it's inside one the person recorded, counted by recorded_periods
 like the Periods page and the summary.
 
+Doses come only from confirmed check-ins, so a medicine's day is known only
+when a dose of it was said: taken, or not taken. A check-in that doesn't
+mention it says nothing, so that day stays unknown, never "not taken".
+There's no count of days taken: that would read as a score.
+
 Plain counting and lookups, no averages. Every query filters by the user.
 """
 
@@ -27,7 +32,8 @@ from sqlalchemy.orm import Session
 
 from app.dates import local_today
 from app.insights.days import check_in_days, worst_severity
-from app.models import BowelEntry, DailyLog, User
+from app.medications import recorded_medications
+from app.models import BowelEntry, DailyLog, MedDose, User
 from app.packs import SYMPTOM_LABELS
 from app.periods import recorded_periods
 
@@ -65,6 +71,23 @@ class SymptomTrend(BaseModel):
     days: list[SymptomDay]
 
 
+class DoseDay(BaseModel):
+    log_date: date
+    # How many doses were said taken, and said not taken, that day. Both 0:
+    # none was mentioned, so it's not known.
+    taken: int
+    not_taken: int
+
+
+class MedicineTrend(BaseModel):
+    id: uuid.UUID
+    # As typed on the Medicines page.
+    name: str
+    dose: str | None
+    # One per date in the range, oldest first, like Trends.days.
+    days: list[DoseDay]
+
+
 class Trends(BaseModel):
     start: date
     end: date
@@ -72,6 +95,9 @@ class Trends(BaseModel):
     # Every catalog symptom tracked on a check-in day in the range, by label.
     # Free text has no key to line up across days, so it isn't here.
     symptoms: list[SymptomTrend]
+    # Every medicine with a dose said on a check-in day in the range, in the
+    # Medicines page's order.
+    medicines: list[MedicineTrend]
 
 
 def build_trends(session: Session, user: User, start: date, end: date, *, today: date | None = None) -> Trends:
@@ -125,7 +151,35 @@ def build_trends(session: Session, user: User, start: date, end: date, *, today:
         end=end,
         days=trend_days,
         symptoms=sorted(symptoms, key=lambda symptom: symptom.label),
+        medicines=_medicines(session, user.id, list(days), dates),
     )
+
+
+def _medicines(session: Session, user_id: uuid.UUID, check_ins: list[date], dates: list[date]) -> list[MedicineTrend]:
+    said: dict[uuid.UUID, dict[date, list[bool]]] = defaultdict(lambda: defaultdict(list))
+    for medication_id, log_date, taken in session.execute(
+        select(MedDose.medication_id, MedDose.log_date, MedDose.taken).where(
+            MedDose.user_id == user_id, MedDose.log_date.in_(check_ins)
+        )
+    ):
+        said[medication_id][log_date].append(taken)
+    return [
+        MedicineTrend(
+            id=medicine.id,
+            name=medicine.name,
+            dose=medicine.dose,
+            days=[
+                DoseDay(
+                    log_date=on,
+                    taken=said[medicine.id][on].count(True),
+                    not_taken=said[medicine.id][on].count(False),
+                )
+                for on in dates
+            ],
+        )
+        for medicine in recorded_medications(session, user_id)
+        if medicine.id in said
+    ]
 
 
 def _logs(session: Session, user_id: uuid.UUID, dates: list[date]) -> dict[date, DailyLog]:

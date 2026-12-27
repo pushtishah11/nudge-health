@@ -1,5 +1,6 @@
 """Medicines and supplements as a record of what the person takes or took:
-reading them, and which were taken during a range of days.
+reading them, which were taken during a range of days, and which one a
+dose in a chat message was.
 
 Each is only what the person typed: a name and a dose that are never
 checked against a list of drugs or read as numbers, so nothing here can
@@ -11,6 +12,7 @@ summary share, so they can't list one differently. Every query filters by
 the user.
 """
 
+import re
 import uuid
 from datetime import date
 
@@ -52,3 +54,13 @@ def taken_between(meds: list[MedicationOut], start: date, end: date) -> list[Med
         if (m.started_on is None or m.started_on <= end) and (m.stopped_on is None or m.stopped_on >= start)
     ]
 
+
+
+def match_medicine(meds: list[MedicationOut], said: str) -> uuid.UUID | None:
+    """The one medicine whose name is in the person's words, as whole words
+    and ignoring capitals ("took my Thyronorm" is Thyronorm). None when no
+    name is there, or more than one is, so the person chooses: "my thyroid
+    tablet" is never guessed to be Thyronorm."""
+    words = said.casefold()
+    found = [m.id for m in meds if re.search(rf"(?<!\w){re.escape(m.name.casefold())}(?!\w)", words)]
+    return found[0] if len(found) == 1 else None

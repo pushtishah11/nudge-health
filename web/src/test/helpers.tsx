@@ -17,6 +17,7 @@ type Answer = { status: number; body?: unknown } | "offline";
 export const EMPTY_TODAY: Record<string, Answer> = {
   "GET /messages": { status: 200, body: [] },
   "GET /catalog": { status: 200, body: { core: [], packs: [], meal_tags: [] } },
+  "GET /medications": { status: 200, body: [] },
 };
 
 // What the doctor page's summary asks for when it opens (the last 90 days in

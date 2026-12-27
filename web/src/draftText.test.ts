@@ -1,7 +1,17 @@
 import { expect, test } from "vitest";
 
 import { namesFrom } from "./api/catalog";
-import { bowelLines, dayLines, isEmpty, mealLines, periodLines, symptomLines, when } from "./draftText";
+import {
+  bowelLines,
+  dayLines,
+  doseLines,
+  isEmpty,
+  mealLines,
+  medicineName,
+  periodLines,
+  symptomLines,
+  when,
+} from "./draftText";
 
 const names = namesFrom({
   core: [{ key: "bloating", label: "Bloating" }],
@@ -72,6 +82,38 @@ test("a period reads as started or ended that day, and nothing when not said", (
   expect(periodLines({})).toEqual([]);
 });
 
+const thyronorm = { id: "med-1", name: "Thyronorm", dose: "50 mcg", started_on: null, stopped_on: null };
+const vitaminD = { id: "med-2", name: "Vitamin D", dose: null, started_on: null, stopped_on: null };
+
+test("a medicine is named as typed, with its dose when there is one", () => {
+  expect(medicineName(thyronorm)).toBe("Thyronorm (50 mcg)");
+  expect(medicineName(vitaminD)).toBe("Vitamin D");
+});
+
+test("a dose reads as its medicine, taken or not taken, and when, if said", () => {
+  const doses = [
+    { said: "my thyroid tablet", medication_id: "med-1", taken: true, part_of_day: "morning" as const },
+    { said: "vitamin d", medication_id: "med-2", taken: false },
+  ];
+  expect(doseLines({ doses }, [thyronorm, vitaminD])).toEqual([
+    "Thyronorm (50 mcg), taken, in the morning",
+    "Vitamin D, not taken",
+  ]);
+});
+
+test("a dose not matched to one of the medicines reads as the person's words", () => {
+  const doses = [
+    { said: "iron tablet", medication_id: null, taken: true },
+    // Matched once, but the medicine isn't in the list any more.
+    { said: "my thyroid tablet", medication_id: "gone", taken: true },
+  ];
+  expect(doseLines({ doses }, [thyronorm])).toEqual([
+    "iron tablet (your words), taken",
+    "my thyroid tablet (your words), taken",
+  ]);
+  expect(doseLines({}, [thyronorm])).toEqual([]);
+});
+
 test("a draft with nothing in it is just a check-in", () => {
   expect(isEmpty({})).toBe(true);
   expect(isEmpty({ day: { no_bowel_movement: false }, unclear: ["something"] })).toBe(true);
@@ -80,5 +122,6 @@ test("a draft with nothing in it is just a check-in", () => {
   expect(isEmpty({ symptoms: [{ symptom_key: "gas" }] })).toBe(false);
   expect(isEmpty({ bowel: [{}] })).toBe(false);
   expect(isEmpty({ period: "started" })).toBe(false);
+  expect(isEmpty({ doses: [{ said: "vitamin d", taken: false }] })).toBe(false);
   expect(isEmpty({ period: null })).toBe(true);
 });

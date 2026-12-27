@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 
 import { getCatalog, namesFrom, type Catalog, type Names } from "../api/catalog";
 import { ApiError } from "../api/client";
+import { listMedications, type Medication } from "../api/medications";
 import { listMessages, PAGE_SIZE, sendMessage, type Confirmed, type Draft, type Message } from "../api/messages";
 import { clockTime, dayName } from "../dates";
 import { errorText } from "../errors";
@@ -19,7 +20,7 @@ export const CANT_READ =
   "Your message is saved, but Nudge can't read messages right now, so there's nothing to check yet.";
 export const CHECK_FIRST = "Check the conversation above before sending again, in case it was saved.";
 
-type Loaded = { messages: Message[]; hasEarlier: boolean; catalog: Catalog; names: Names };
+type Loaded = { messages: Message[]; hasEarlier: boolean; catalog: Catalog; names: Names; medicines: Medication[] };
 
 export function Today() {
   const { user } = useSignedIn();
@@ -34,13 +35,15 @@ export function Today() {
   async function loadLatest() {
     setLoadFailed(null);
     try {
-      // The catalog gives symptoms and meal tags their names on the cards.
-      const [newestFirst, catalog] = await Promise.all([listMessages(), getCatalog()]);
+      // The catalog gives symptoms and meal tags their names on the cards, and
+      // the person's medicines are what a dose can be saved against.
+      const [newestFirst, catalog, medicines] = await Promise.all([listMessages(), getCatalog(), listMedications()]);
       setLoaded({
         messages: newestFirst.reverse(),
         hasEarlier: newestFirst.length === PAGE_SIZE,
         catalog,
         names: namesFrom(catalog),
+        medicines,
       });
     } catch (failure) {
       setLoadFailed(errorText(failure));
@@ -146,6 +149,7 @@ export function Today() {
                   message={message as Message & { draft: Draft }}
                   catalog={loaded.catalog}
                   names={loaded.names}
+                  medicines={loaded.medicines}
                   onConfirmed={confirmed}
                   onDiscarded={discarded}
                   onStale={loadLatest}

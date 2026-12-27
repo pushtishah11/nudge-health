@@ -47,6 +47,21 @@ def test_an_empty_draft_is_valid():
     assert draft.period is None
 
 
+def test_a_dose_is_read_as_given():
+    draft = Draft.model_validate({"doses": [
+        {"said": "my thyroid tablet", "taken": True, "part_of_day": "morning"},
+        {"said": "iron", "taken": False, "medication_id": "00000000-0000-0000-0000-000000000001"},
+    ]})
+
+    taken, not_taken = draft.doses
+    assert (taken.said, taken.taken, taken.part_of_day, taken.medication_id) == (
+        "my thyroid tablet", True, "morning", None,
+    )
+    assert (not_taken.taken, str(not_taken.medication_id)) == (False, "00000000-0000-0000-0000-000000000001")
+    assert Draft.model_validate(draft.model_dump(mode="json")) == draft
+    assert Draft.model_validate({"doses": [{"said": "x" * 200, "taken": True}]}).doses[0].said == "x" * 200
+
+
 @pytest.mark.parametrize("said", ["started", "ended"])
 def test_a_period_starting_or_ending_that_day(said):
     assert Draft.model_validate({"period": said}).period == said
@@ -74,6 +89,14 @@ def test_a_period_starting_or_ending_that_day(said):
         # Only the tags we know, and a meal needs a description.
         {"meals": [{"description": "toast", "tags": ["healthy"]}]},
         {"meals": [{"description": ""}]},
+        # A dose needs their words and whether it was taken.
+        {"doses": [{"said": "", "taken": True}]},
+        {"doses": [{"said": "my tablet"}]},
+        {"doses": [{"taken": True}]},
+        {"doses": [{"said": "my tablet", "taken": True, "medication_id": "not an id"}]},
+        {"doses": [{"said": "my tablet", "taken": True, "dose": "50 mcg"}]},
+        {"doses": [{"said": "my tablet", "taken": True}] * 21},
+        {"doses": [{"said": "x" * 201, "taken": True}]},
         # A period started or ended that day, nothing else.
         {"period": "day 3"},
         {"period": "Started"},
