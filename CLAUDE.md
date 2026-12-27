@@ -48,11 +48,18 @@ symptoms, trouble swallowing, repeated vomiting.
 - Reply that this sounds worth getting checked by a doctor soon, then stop.
 - Record the red flag on the message. Do not create any log entries from it.
 - These rules live only in `app/safety/red_flags.py`, run before the LLM, and every
-  rule has tests, including Hinglish phrasings. A rule with no messages that fire
-  it fails the tests. When a rule changes, add the phrasing that prompted it.
+  rule has tests, including Hinglish phrasings in both scripts. A rule with no
+  messages that fire it fails the tests. When a rule changes, add the phrasing
+  that prompted it.
 - The rules lean towards flagging. They don't read negation ("no blood today"
   still fires): an unneeded "see a doctor" reply is far cheaper than a missed one.
-- They cover English and Roman-script Hinglish. Devanagari isn't covered yet.
+- They cover English, and Hinglish typed in Roman script, in Devanagari, or
+  both in one message. Only Hindi: Marathi, though also written in
+  Devanagari, and Urdu aren't covered.
+- They read the text after `normalise()`, where a word is any run of
+  non-spaces, so a Devanagari vowel sign stays part of its word and मलाई is
+  never मल. Each Devanagari word is given one spelling (no nukta, ँ becomes
+  ं), and the rules' Hindi words are written that way; a test checks it.
 - The flag stored on the message is the rule's key, e.g. `blood_in_stool`.
 - A draft can be edited before it is confirmed, so confirming checks it again
   (`check_draft`): all its free text, and a catalog pain symptom (stomach pain,
@@ -94,7 +101,8 @@ symptoms, trouble swallowing, repeated vomiting.
   estimates, and never adds steps, distance, calories or how hard it was.
 - In the prompt's severity table, 3 uses only the words the safety rules already
   treat as severe, so "bahut dard" doesn't become a doctor reply the rules
-  deliberately let through.
+  deliberately let through. A test checks each word in the table against the
+  rules, in both scripts. Words the person typed are copied in their script.
 - Tests never call the API. They use a fake client that returns the SDK's real
   response types, so CI needs no key.
 - Errors and logs never hold message text or drafts. Pydantic errors quote the
