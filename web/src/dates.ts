@@ -9,6 +9,12 @@ export function dayName(day: string): string {
     .replace(",", "");
 }
 
+// "Thu 3 Dec 2026", for days that may be in another year, like a lab report's.
+export function dayWithYear(day: string): string {
+  const [year] = day.split("-");
+  return `${dayName(day)} ${year}`;
+}
+
 // The day n days after (or, with n below 0, before) a day like "2026-12-21".
 export function addDays(day: string, n: number): string {
   const [year, month, date] = day.split("-").map(Number);

@@ -2,6 +2,7 @@
 import { BrowserRouter, Route, Routes } from "react-router";
 
 import { Doctor } from "./pages/Doctor";
+import { Labs } from "./pages/Labs";
 import { NotFound } from "./pages/NotFound";
 import { Patterns } from "./pages/Patterns";
 import { Setup } from "./pages/Setup";
@@ -32,6 +33,7 @@ export function AppRoutes() {
         <Route path="/" element={<Today />} />
         <Route path="/trends" element={<Trends />} />
         <Route path="/patterns" element={<Patterns />} />
+        <Route path="/labs" element={<Labs />} />
         <Route path="/doctor" element={<Doctor />} />
       </Route>
       <Route path="*" element={<NotFound />} />
