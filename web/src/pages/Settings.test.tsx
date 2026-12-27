@@ -169,7 +169,9 @@ test("while it loads it says so", async () => {
 
   await screen.findByRole("heading", { name: "Settings" });
   expect(screen.getByRole("status")).toHaveProperty("textContent", "Loading…");
-  expect(screen.queryByRole("form")).toBeNull();
+  expect(screen.queryByRole("form", { name: "What you track" })).toBeNull();
+  // Your data needs nothing loaded, so it's there already.
+  expect(screen.getByRole("form", { name: "Delete my account" })).toBeDefined();
 });
 
 test("if it can't load, it says so and can be asked again", async () => {

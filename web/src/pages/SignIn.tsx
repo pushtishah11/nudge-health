@@ -8,15 +8,20 @@ import { Link, useLocation } from "react-router";
 import { requestSignInLink } from "../api/auth";
 import { EmailForm } from "./EmailForm";
 import { Verify } from "./Verify";
+import { DELETED } from "./YourData";
 
 export function SignIn() {
-  const token = new URLSearchParams(useLocation().hash.slice(1)).get("token");
+  const location = useLocation();
+  const token = new URLSearchParams(location.hash.slice(1)).get("token");
+  // Set only by deleting an account, so a typed-in address can't show it.
+  const deleted = (location.state as { deleted?: boolean } | null)?.deleted === true;
   if (token) {
     return <Verify token={token} />;
   }
   return (
     <main>
       <h1>Sign in to Nudge</h1>
+      {deleted && <p role="status">{DELETED}</p>}
       <EmailForm
         button="Email me a link"
         send={requestSignInLink}
