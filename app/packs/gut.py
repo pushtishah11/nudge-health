@@ -6,12 +6,15 @@ which fits both PCOS and thyroid).
 Red-flag symptoms (blood in stool, severe pain, ...) are deliberately not in
 any catalog: they are never logged, they get a "see a doctor" reply.
 
+Core lab markers live here too: the tests that fit gut and more than one
+pack (iron and vitamins, inflammation, blood sugar).
+
 Meal tags live here too, because gut is core and every user's meals get them.
 """
 
 from enum import StrEnum
 
-from app.packs.base import SymptomDef
+from app.packs.base import MarkerDef, SymptomDef
 
 CORE_SYMPTOMS = (
     SymptomDef("bloating", "Bloating"),
@@ -27,6 +30,17 @@ CORE_SYMPTOMS = (
     SymptomDef("headache", "Headache"),
     SymptomDef("brain_fog", "Brain fog"),
     SymptomDef("hair_fall", "Hair fall"),
+)
+
+CORE_MARKERS = (
+    MarkerDef("haemoglobin", "Haemoglobin"),
+    MarkerDef("ferritin", "Ferritin"),
+    MarkerDef("vitamin_b12", "Vitamin B12"),
+    MarkerDef("vitamin_d", "Vitamin D"),
+    MarkerDef("crp", "CRP"),
+    MarkerDef("fasting_glucose", "Fasting glucose"),
+    MarkerDef("hba1c", "HbA1c"),
+    MarkerDef("ttg_iga", "tTG-IgA (coeliac screen)"),
 )
 
 

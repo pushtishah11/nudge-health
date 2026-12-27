@@ -12,7 +12,17 @@ class SymptomDef:
 
 
 @dataclass(frozen=True)
+class MarkerDef:
+    # Our stable name for a lab test, stored in lab_results.marker_key so the
+    # same test from different labs lines up. Never change it once released.
+    # The label is what the person picks from, not what a report prints.
+    key: str
+    label: str
+
+
+@dataclass(frozen=True)
 class PackDef:
     key: str
     name: str
     symptoms: tuple[SymptomDef, ...]
+    markers: tuple[MarkerDef, ...]
