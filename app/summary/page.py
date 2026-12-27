@@ -5,7 +5,7 @@ written in their voice ("what I logged"), because they hand it over. Black
 on white, no colours and no words like "high" or "poor": only counts.
 
 Everything shown that a person or the catalog wrote (free-text symptoms,
-questions, insight sentences) goes through html.escape, so a question that
+questions, insight sentences, lab results) goes through html.escape, so a question that
 contains "<script>" is printed as text, never run.
 """
 
@@ -13,6 +13,7 @@ from datetime import date
 from decimal import Decimal
 from html import escape
 
+from app.labs.reports import LabReportOut, LabResultOut
 from app.summary.build import Summary
 from app.summary.sections import BowelSection, RatingLine, SleepLine, SymptomLine
 
@@ -28,6 +29,7 @@ body { font: 11pt/1.4 system-ui, sans-serif; color: #000; background: #fff;
        max-width: 46em; margin: 2em auto; padding: 0 1em; }
 h1 { font-size: 16pt; margin: 0; }
 h2 { font-size: 12pt; margin: 1.2em 0 0.3em; border-bottom: 1px solid #000; }
+h3 { font-size: 11pt; margin: 0.6em 0 0.2em; }
 ul, ol { margin: 0; padding-left: 1.4em; }
 p { margin: 0.2em 0; }
 .note { font-style: italic; }
@@ -48,6 +50,8 @@ def render(summary: Summary) -> str:
         _ratings(summary.ratings, summary.sleep),
         _bowel(summary.bowel),
     ]
+    if summary.labs:
+        parts.append(_labs(summary.labs))
     if summary.red_flags:
         parts.append(_section(
             "Things worth checking",
@@ -122,6 +126,33 @@ def _bowel(section: BowelSection) -> str:
     if section.no_movement_days:
         items.append(f"No bowel movement: {_days(section.no_movement_days)}")
     return _section("Bowel movements", _list(items) if items else "<p>Nothing logged.</p>")
+
+
+def _labs(reports: list[LabReportOut]) -> str:
+    body = (
+        "<p>Typed in from my lab reports. Each result is compared only with the range"
+        " printed on its own report.</p>"
+    )
+    for report in reports:
+        heading = _day(report.collected_on) + (f", {report.lab_name}" if report.lab_name else "")
+        body += f"<h3>{escape(heading)}</h3>" + _list(_lab_line(r) for r in report.results)
+    return _section("Lab results", body)
+
+
+def _lab_line(result: LabResultOut) -> str:
+    """"TSH: 4.31 mIU/L (report's range 0.40 to 4.0 mIU/L): above". Only the
+    report's own range, and only below, within or above it."""
+    unit = f" {result.unit}" if result.unit else ""
+    line = f"{result.marker}: {result.value}{unit}"
+    if result.low and result.high:
+        reach = f"{result.low} to {result.high}{unit}"
+    elif result.high:
+        reach = f"up to {result.high}{unit}"
+    elif result.low:
+        reach = f"from {result.low}{unit}"
+    else:
+        return f"{line} (no range on the report)"
+    return f"{line} (report's range {reach}): {result.position or 'not compared'}"
 
 
 def _section(heading: str, body: str) -> str:

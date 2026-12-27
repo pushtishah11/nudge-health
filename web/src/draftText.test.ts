@@ -5,7 +5,8 @@ import { bowelLines, dayLines, isEmpty, mealLines, symptomLines, when } from "./
 
 const names = namesFrom({
   core: [{ key: "bloating", label: "Bloating" }],
-  packs: [{ key: "pcos", name: "PCOS", symptoms: [{ key: "acne", label: "Acne" }] }],
+  core_markers: [],
+  packs: [{ key: "pcos", name: "PCOS", symptoms: [{ key: "acne", label: "Acne" }], markers: [] }],
   meal_tags: [{ value: "legumes", name: "legumes (like rajma, chana or dal)" }, { value: "dairy", name: "dairy" }],
 });
 

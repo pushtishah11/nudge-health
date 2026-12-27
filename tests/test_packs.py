@@ -6,11 +6,20 @@ import re
 from sqlalchemy import select, update
 
 from app.models import Pack, Symptom
-from app.packs import CORE_SYMPTOMS, MEAL_TAG_NAMES, PACKS, MealTag
+from app.packs import (
+    ALL_MARKERS,
+    CORE_MARKERS,
+    CORE_SYMPTOMS,
+    MEAL_TAG_NAMES,
+    PACKS,
+    MealTag,
+)
 from app.packs.sync import sync
 
 ALL_SYMPTOMS = CORE_SYMPTOMS + tuple(s for pack in PACKS for s in pack.symptoms)
 SNAKE_CASE = re.compile(r"[a-z]+(_[a-z]+)*")
+# Test names have digits in them: vitamin_b12, free_t4, hba1c.
+MARKER_KEY = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*")
 
 
 def test_keys_are_unique_and_snake_case():
@@ -20,6 +29,27 @@ def test_keys_are_unique_and_snake_case():
     assert len(symptom_keys) == len(set(symptom_keys))
     assert len(pack_keys) == len(set(pack_keys))
     assert [k for k in symptom_keys + pack_keys if not SNAKE_CASE.fullmatch(k)] == []
+
+
+def test_marker_keys_are_unique_and_snake_case():
+    keys = [m.key for m in ALL_MARKERS]
+
+    assert len(keys) == len(set(keys))
+    assert [k for k in keys if not MARKER_KEY.fullmatch(k)] == []
+
+
+def test_all_markers_holds_core_first_then_every_packs():
+    assert ALL_MARKERS[: len(CORE_MARKERS)] == CORE_MARKERS
+    assert all(m in ALL_MARKERS for pack in PACKS for m in pack.markers)
+
+
+def test_every_pack_has_markers_and_each_label_is_its_own():
+    labels = [m.label for m in ALL_MARKERS]
+
+    assert all(pack.markers for pack in PACKS)
+    # The person picks a marker by its label, so two the same would be a guess.
+    assert len(labels) == len(set(labels))
+    assert all(label and label == label.strip() for label in labels)
 
 
 def test_meal_tags_are_unique_and_snake_case():

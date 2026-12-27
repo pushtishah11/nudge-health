@@ -153,6 +153,9 @@ symptoms, trouble swallowing, repeated vomiting.
   a test fails if one is missing.
 - Insights appear word for word with their own 90-day window, which their
   sentence names. Open doctor questions appear whatever their date.
+- Lab reports whose sample was taken in the range appear oldest first, each
+  result with its report's own range and where it sits against it, read with
+  `confirmed_reports` like the Labs page. The section is left out when empty.
 - The page is in the person's voice and has no colours or judging words. Every
   piece of text is escaped, and it is sent with `Cache-Control: no-store` and a
   Content-Security-Policy that allows no scripts. Standard library only.
@@ -173,6 +176,33 @@ symptoms, trouble swallowing, repeated vomiting.
   up across days, so it isn't charted.
 - Facts per day only: no averages, trend lines or predictions. It only reads,
   so the route doesn't commit.
+
+## Labs
+
+- For now reports are typed in by hand, and saved as confirmed straight away,
+  since the values are the person's own. PDF extraction comes later: its
+  draft will be checked by the person in the same form before it's saved.
+- `/lab-reports` (`app/api/lab_reports.py`): list, add, edit, delete. An edit
+  replaces the whole report. Only confirmed reports are listed or changed, so
+  an unchecked draft never reaches the dashboard or the summary.
+- A result is compared only with the range printed on its own report, never
+  with reference values of ours, and only as below, within or above it
+  (`app/labs/ranges.py`). That is worked out each time, never stored. Both
+  ends count as within, since a stored range can't tell "< 5" from "<= 5".
+- Only a plain number ("4.31", "-0.5") is compared. "<0.01", "Negative" or
+  "1,200" is shown as typed and not compared: guessing what a symbol or a
+  comma means is how a comparison goes wrong. The number is worked out by the
+  server from the typed value, and range ends go in and out as text, so every
+  printed digit is kept. Units are stored as typed and never converted.
+- Each pack lists its markers in code (`MarkerDef`); tests that fit gut and
+  more than one pack are core. They're not a table: `lab_results.marker_key`
+  is plain text, so there's nothing to sync. The catalog lists them for the
+  form. A released key never changes.
+- Results keep their place on the report (`lab_results.line`), so a panel
+  printed together stays together.
+- Reports are read with `confirmed_reports` in `app/labs/reports.py`, which
+  the Labs page and the summary share, so they can't show a result
+  differently.
 
 ## Dashboard
 
@@ -223,8 +253,17 @@ symptoms, trouble swallowing, repeated vomiting.
   blank means not known. Every mark has a tooltip, and every chart a "Show the
   days as a list" with the same facts. The scales are worded once, in
   `scales.ts`.
-- A failure that means the page is out of date (a question or pattern that's
-  gone, a draft dealt with elsewhere) reloads it rather than showing an error.
+- Labs (`/labs`) lists the reports newest first, each result in a plain table:
+  value, the range on its report, and where it sits, in words, with
+  "not compared" when there's nothing to compare. One form adds or edits a
+  whole report: a listed test fills in its name, which can then be changed to
+  what the report prints, or a test not in the list is typed. Problems are
+  checked in the page's own words before sending, and a fully empty result
+  row is skipped. After a save the list is loaded again, so its order is
+  always the API's. Deleting asks first.
+- A failure that means the page is out of date (a question, pattern or lab
+  report that's gone, a draft dealt with elsewhere) reloads it rather than
+  showing an error.
 - The same principles as the API: black on white, no colour that reads as
   good or bad, missing shown as missing, counts always shown, no streaks.
 - Tests render the real routes at an address inside StrictMode, against a
@@ -306,8 +345,8 @@ app/
   channels/   one adapter per channel, all feeding the same chat brain
   chat/       receiving (inbox), the drafter (prompt, parse), draft shape, confirm, replies
   safety/     red flag rules
-  packs/      gut, pcos, thyroid definitions
-  labs/       extraction and below/within/above logic
+  packs/      gut, pcos, thyroid: their symptoms and lab markers
+  labs/       below/within/above, reading confirmed reports (extraction later)
   insights/   check-in days as facts, one file per insight, recounting
   summary/    the doctor summary: sections, putting them together, the printable page
 migrations/   Alembic

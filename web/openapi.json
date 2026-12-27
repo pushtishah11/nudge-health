@@ -968,6 +968,237 @@
         }
       }
     },
+    "/lab-reports": {
+      "get": {
+        "tags": [
+          "lab reports"
+        ],
+        "summary": "List Reports",
+        "description": "Newest first, by the day the sample was taken.",
+        "operationId": "list_reports_lab_reports_get",
+        "parameters": [
+          {
+            "name": "nudge_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nudge Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LabReportOut"
+                  },
+                  "title": "Response List Reports Lab Reports Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "lab reports"
+        ],
+        "summary": "Add Report",
+        "operationId": "add_report_lab_reports_post",
+        "parameters": [
+          {
+            "name": "nudge_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nudge Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabReportIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabReportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/lab-reports/{report_id}": {
+      "put": {
+        "tags": [
+          "lab reports"
+        ],
+        "summary": "Edit Report",
+        "description": "Replace the whole report with what the form holds now.",
+        "operationId": "edit_report_lab_reports__report_id__put",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "nudge_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nudge Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabReportIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabReportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "lab reports"
+        ],
+        "summary": "Delete Report",
+        "operationId": "delete_report_lab_reports__report_id__delete",
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "nudge_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nudge Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/messages": {
       "post": {
         "tags": [
@@ -1608,6 +1839,13 @@
             "type": "array",
             "title": "Core"
           },
+          "core_markers": {
+            "items": {
+              "$ref": "#/components/schemas/MarkerOut"
+            },
+            "type": "array",
+            "title": "Core Markers"
+          },
           "packs": {
             "items": {
               "$ref": "#/components/schemas/PackOut"
@@ -1626,6 +1864,7 @@
         "type": "object",
         "required": [
           "core",
+          "core_markers",
           "packs",
           "meal_tags"
         ],
@@ -2319,6 +2558,246 @@
         ],
         "title": "InsightOut"
       },
+      "LabReportIn": {
+        "properties": {
+          "collected_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Collected On"
+          },
+          "lab_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lab Name"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/LabResultIn"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Results"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "collected_on",
+          "results"
+        ],
+        "title": "LabReportIn"
+      },
+      "LabReportOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "collected_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Collected On"
+          },
+          "lab_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lab Name"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/LabResultOut"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "collected_on",
+          "lab_name",
+          "results"
+        ],
+        "title": "LabReportOut"
+      },
+      "LabResultIn": {
+        "properties": {
+          "marker": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Marker"
+          },
+          "marker_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marker Key"
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Value"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "marker",
+          "value"
+        ],
+        "title": "LabResultIn"
+      },
+      "LabResultOut": {
+        "properties": {
+          "marker": {
+            "type": "string",
+            "title": "Marker"
+          },
+          "marker_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marker Key"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Position"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "marker",
+          "marker_key",
+          "value",
+          "unit",
+          "low",
+          "high",
+          "position"
+        ],
+        "title": "LabResultOut"
+      },
+      "MarkerOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "MarkerOut"
+      },
       "MealTag": {
         "type": "string",
         "enum": [
@@ -2541,13 +3020,21 @@
             },
             "type": "array",
             "title": "Symptoms"
+          },
+          "markers": {
+            "items": {
+              "$ref": "#/components/schemas/MarkerOut"
+            },
+            "type": "array",
+            "title": "Markers"
           }
         },
         "type": "object",
         "required": [
           "key",
           "name",
-          "symptoms"
+          "symptoms",
+          "markers"
         ],
         "title": "PackOut"
       },
@@ -2569,6 +3056,15 @@
           "night"
         ],
         "title": "PartOfDay"
+      },
+      "Position": {
+        "type": "string",
+        "enum": [
+          "below",
+          "within",
+          "above"
+        ],
+        "title": "Position"
       },
       "QuestionIn": {
         "properties": {
@@ -2850,6 +3346,13 @@
           "bowel": {
             "$ref": "#/components/schemas/BowelSection"
           },
+          "labs": {
+            "items": {
+              "$ref": "#/components/schemas/LabReportOut"
+            },
+            "type": "array",
+            "title": "Labs"
+          },
           "red_flags": {
             "items": {
               "$ref": "#/components/schemas/RedFlagLine"
@@ -2883,6 +3386,7 @@
           "ratings",
           "sleep",
           "bowel",
+          "labs",
           "red_flags",
           "insights",
           "questions"

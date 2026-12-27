@@ -105,7 +105,8 @@ function Header({ showMenu }: { showMenu: boolean }) {
       <span className="name">Nudge</span>
       {showMenu && (
         <nav aria-label="Main">
-          <Link to="/">Today</Link> <Link to="/trends">Trends</Link> <Link to="/patterns">Patterns</Link> <Link to="/doctor">For my doctor</Link>
+          <Link to="/">Today</Link> <Link to="/trends">Trends</Link> <Link to="/patterns">Patterns</Link>{" "}
+          <Link to="/labs">Labs</Link> <Link to="/doctor">For my doctor</Link>
         </nav>
       )}
       <button type="button" onClick={leave}>

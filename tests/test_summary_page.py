@@ -4,6 +4,7 @@ import uuid
 from datetime import date
 from decimal import Decimal
 
+from app.labs.reports import LabReportOut, LabResultOut
 from app.summary.build import NOT_A_DIAGNOSIS, InsightLine, Summary
 from app.summary.page import render
 from app.summary.sections import (
@@ -34,6 +35,7 @@ def _summary(**changes) -> Summary:
         "bowel": BowelSection(
             entries=0, entries_by_type=dict.fromkeys(range(1, 8), 0), type_not_said=0, no_movement_days=0
         ),
+        "labs": [],
         "red_flags": [],
         "insights": [],
         "questions": [],
@@ -114,7 +116,7 @@ def test_empty_core_sections_say_so():
 def test_empty_optional_sections_are_left_out():
     page = render(_summary())
 
-    for heading in ("Things worth checking", "Possible patterns", "Questions for my doctor"):
+    for heading in ("Lab results", "Things worth checking", "Possible patterns", "Questions for my doctor"):
         assert heading not in page
 
 
@@ -130,13 +132,58 @@ def test_red_flags_insights_and_questions():
     assert "<ol><li>First?</li><li>Second?</li></ol>" in page
 
 
+def _result(marker: str, value: str, unit=None, low=None, high=None, position=None) -> LabResultOut:
+    return LabResultOut(marker=marker, marker_key=None, value=value, unit=unit, low=low, high=high,
+                        position=position)
+
+
+def _lab_report(day: date, results, lab_name=None) -> LabReportOut:
+    return LabReportOut(id=uuid.uuid4(), collected_on=day, lab_name=lab_name, results=results)
+
+
+def test_lab_results_say_the_reports_own_range_and_where_each_sits():
+    page = render(_summary(labs=[
+        _lab_report(date(2026, 10, 2), [_result("Ferritin", "8", "ng/mL", "15", "150", "below")]),
+        _lab_report(date(2026, 12, 3), lab_name="Made-up Labs", results=[
+            _result("TSH (Ultrasensitive)", "4.31", "mIU/L", "0.40", "4.0", "above"),
+            _result("Free T4", "1.1", "ng/dL", "0.8", "1.8", "within"),
+            _result("Anti-TPO", "<0.01", high="34"),
+            _result("Vitamin D", "31", "ng/mL", low="30", position="within"),
+            _result("Homocysteine", "12"),
+        ]),
+    ]))
+
+    assert "<h2>Lab results</h2>" in page
+    assert "compared only with the range printed on its own report" in page
+    assert page.index("<h3>2 Oct 2026</h3>") < page.index("<h3>3 Dec 2026, Made-up Labs</h3>")
+    assert (
+        "<li>TSH (Ultrasensitive): 4.31 mIU/L (report&#x27;s range 0.40 to 4.0 mIU/L): above</li>"
+        "<li>Free T4: 1.1 ng/dL (report&#x27;s range 0.8 to 1.8 ng/dL): within</li>"
+        "<li>Anti-TPO: &lt;0.01 (report&#x27;s range up to 34): not compared</li>"
+        "<li>Vitamin D: 31 ng/mL (report&#x27;s range from 30 ng/mL): within</li>"
+        "<li>Homocysteine: 12 (no range on the report)</li>"
+    ) in page
+    assert "<li>Ferritin: 8 ng/mL (report&#x27;s range 15 to 150 ng/mL): below</li>" in page
+
+
+def test_lab_results_sit_after_bowel_movements_and_before_red_flags():
+    page = render(_summary(
+        labs=[_lab_report(date(2026, 12, 3), [_result("TSH", "2.0")])],
+        red_flags=[RedFlagLine(log_date=date(2026, 12, 3), kind="blood_in_stool", name="blood in stool")],
+    ))
+
+    assert page.index("Bowel movements") < page.index("Lab results") < page.index("Things worth checking")
+
+
 def test_everything_written_is_escaped():
     attack = '<script>alert("x")</script> & more'
     page = render(_summary(
         symptoms=[SymptomLine(label=attack, days=1, out_of=None, severity=NONE | {"not said": 1})],
         questions=[QuestionLine(id=uuid.uuid4(), text=attack)],
         insights=[InsightLine(id=uuid.uuid4(), text=attack)],
+        labs=[_lab_report(date(2026, 12, 3), lab_name=attack, results=[_result(attack, attack, attack)])],
     ))
 
     assert "<script>" not in page
-    assert page.count("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; more") == 3
+    # The lab's name, then the test's name, its value and its unit.
+    assert page.count("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; more") == 7

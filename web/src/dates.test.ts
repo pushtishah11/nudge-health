@@ -1,10 +1,15 @@
 import { expect, test } from "vitest";
 
-import { addDays, clockTime, dateIn, dayName, daysFrom } from "./dates";
+import { addDays, clockTime, dateIn, dayName, dayWithYear, daysFrom } from "./dates";
 
 test("a day reads as its weekday and date, wherever the browser is", () => {
   expect(dayName("2026-12-21")).toBe("Mon 21 Dec");
   expect(dayName("2027-01-01")).toBe("Fri 1 Jan");
+});
+
+test("a day can say its year too", () => {
+  expect(dayWithYear("2026-12-03")).toBe("Thu 3 Dec 2026");
+  expect(dayWithYear("2027-01-01")).toBe("Fri 1 Jan 2027");
 });
 
 test("a moment reads as a time in the person's own zone", () => {

@@ -29,7 +29,7 @@ export function emptySummary(timezone: string): Record<string, Answer> {
     symptoms: [], ratings: ["energy", "mood", "stress"].map((name) => ({ name, ...nothing })),
     sleep: { days_reported: 0, middle: null, shortest: null, longest: null },
     bowel: { entries: 0, entries_by_type: {}, type_not_said: 0, no_movement_days: 0 },
-    red_flags: [], insights: [], questions: [],
+    labs: [], red_flags: [], insights: [], questions: [],
   };
   return { [`GET /summary?from=${from}&to=${to}`]: { status: 200, body } };
 }

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.insights.days import check_in_days
 from app.insights.refresh import refresh
+from app.labs.reports import LabReportOut, confirmed_reports
 from app.models import User
 from app.summary import sections
 from app.summary.sections import (
@@ -44,6 +45,9 @@ class Summary(BaseModel):
     ratings: list[RatingLine]
     sleep: SleepLine
     bowel: BowelSection
+    # Reports whose sample was taken in the range, oldest first, each result
+    # as the Labs page shows it.
+    labs: list[LabReportOut]
     red_flags: list[RedFlagLine]
     insights: list[InsightLine]
     questions: list[QuestionLine]
@@ -73,6 +77,8 @@ def build_summary(
         ratings=ratings,
         sleep=sleep,
         bowel=sections.bowel(session, user.id, days),
+        # Read newest first, like the Labs page; the summary runs oldest first.
+        labs=confirmed_reports(session, user.id, between=(start, end))[::-1],
         red_flags=sections.red_flags(session, user.id, start, end),
         insights=[InsightLine(id=row.id, text=row.text) for row in insights],
         questions=sections.open_questions(session, user.id),
