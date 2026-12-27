@@ -97,7 +97,7 @@ test("it opens on the last 30 days, ending on the person's own today", async () 
   expect(calls.map((c) => c.path)).toContain(LAST_30);
   const menu = within(screen.getByRole("navigation", { name: "Main" }));
   expect(menu.getAllByRole("link").map((link) => link.textContent)).toEqual([
-    "Today", "Trends", "Patterns", "Labs", "Periods", "Medicines", "For my doctor",
+    "Today", "Trends", "Patterns", "Labs", "Periods", "Medicines", "For my doctor", "Settings",
   ]);
   expect(menu.getByRole("link", { name: "Trends" }).getAttribute("href")).toBe("/trends");
 });

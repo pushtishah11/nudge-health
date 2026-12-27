@@ -15,7 +15,7 @@ import { errorText } from "./errors";
 
 type SignedInContext = {
   user: User;
-  // For setup: the person as the API now has them.
+  // For setup and settings: the person as the API now has them.
   setUser: (user: User) => void;
   // Ask the API again, e.g. when setup turns out to be done already.
   refreshUser: () => void;
@@ -107,7 +107,7 @@ function Header({ showMenu }: { showMenu: boolean }) {
         <nav aria-label="Main">
           <Link to="/">Today</Link> <Link to="/trends">Trends</Link> <Link to="/patterns">Patterns</Link>{" "}
           <Link to="/labs">Labs</Link> <Link to="/periods">Periods</Link> <Link to="/medicines">Medicines</Link>{" "}
-          <Link to="/doctor">For my doctor</Link>
+          <Link to="/doctor">For my doctor</Link> <Link to="/settings">Settings</Link>
         </nav>
       )}
       <button type="button" onClick={leave}>

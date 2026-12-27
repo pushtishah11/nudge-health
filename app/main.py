@@ -15,6 +15,7 @@ from app.api import (
     messages,
     onboarding,
     periods,
+    settings,
     summary,
     trends,
 )
@@ -32,6 +33,7 @@ app.include_router(medications.router)
 app.include_router(messages.router)
 app.include_router(onboarding.router)
 app.include_router(periods.router)
+app.include_router(settings.router)
 app.include_router(summary.router)
 app.include_router(trends.router)
 

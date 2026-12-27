@@ -7,6 +7,7 @@ import { NotFound } from "./pages/NotFound";
 import { Patterns } from "./pages/Patterns";
 import { Medicines } from "./pages/Medicines";
 import { Periods } from "./pages/Periods";
+import { Settings } from "./pages/Settings";
 import { Setup } from "./pages/Setup";
 import { SignIn } from "./pages/SignIn";
 import { SignUp } from "./pages/SignUp";
@@ -39,6 +40,7 @@ export function AppRoutes() {
         <Route path="/periods" element={<Periods />} />
         <Route path="/medicines" element={<Medicines />} />
         <Route path="/doctor" element={<Doctor />} />
+        <Route path="/settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>

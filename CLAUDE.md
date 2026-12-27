@@ -300,6 +300,27 @@ symptoms, trouble swallowing, repeated vomiting.
   "since my last visit" runs from the one before.
 - Questions aren't linked to a visit: "mark as asked" is enough for now.
 
+## Settings
+
+- What a person chose at setup (name, time zone, packs and tracked
+  symptoms) is changed at `/settings` (`app/api/settings.py`): GET, and PUT,
+  which replaces the whole set. Setup and settings check choices with the
+  same `check_choices` (`app/users/choices.py`), so they can't accept
+  different things.
+- Tracking keeps its history: `change_tracking` in `app/tracking.py` starts
+  and ends stretches in `user_symptoms`, and never moves one that has
+  already covered a day. A symptom added starts today, or tomorrow if today
+  already has a check-in, since that check-in never asked about it and
+  mustn't count it as not there. One taken off stops from tomorrow, so an
+  answer given today is kept. Changing either back before it takes effect
+  undoes it.
+- "Today" is worked out in the time zone being saved. Days already logged
+  keep their dates; a new time zone only changes which day comes next.
+- Taking off a pack deletes its row, since nothing reads a pack's history.
+  The symptoms it ticked are separate choices.
+- A change takes `lock` on the person's row first, so two saves at once
+  can't both start the same symptom.
+
 ## Labs
 
 - A report is typed in by hand, or uploaded as a PDF and read into a draft.
@@ -376,7 +397,7 @@ symptoms, trouble swallowing, repeated vomiting.
 - `SignedIn.tsx` is the one gate for pages that need a person: signed out goes
   to sign-in, not set up goes to setup (and only setup), set up goes anywhere
   else. Pages read the person with `useSignedIn()` and never redirect on
-  their own; setup hands the gate the updated person instead.
+  their own; setup and settings hand the gate the updated person instead.
 - Today (`/`) is the home page: the in-app chat. A sent message shows at once
   with "Reading your message…" until the answer comes. Every send outcome has
   its own fixed text: at the daily limit the words stay in the box; when
@@ -455,6 +476,10 @@ symptoms, trouble swallowing, repeated vomiting.
   Activity chart, shown only when the range has one, has a dot on each day
   an activity was logged, its tooltip saying what in the person's words;
   there's no count of active days.
+- Settings (`/settings`) uses the same fields as setup
+  (`TrackingChoices.tsx`), filled in with what's tracked now, and says when
+  a change starts counting. Saving shows what the API saved, and hands the
+  gate the new name and time zone, so every page's today follows at once.
 - A failure that means the page is out of date (a question, pattern, lab
   report, period, medicine or visit that's gone, a draft or upload dealt
   with elsewhere) reloads it rather than showing an error.
@@ -538,7 +563,8 @@ app/
   periods.py  reading recorded periods, and the rules a new one must fit
   tracking.py which symptoms each user tracks, on which days
   trends.py   day-by-day facts for the trends charts
-  users/      accounts, onboarding, and the local create-user command
+  users/      accounts, the choices setup and settings share, onboarding,
+              settings, and the local create-user command
   models/     tables, one file per group
   api/        routes, plus deps.py (database session, current user)
   channels/   one adapter per channel, all feeding the same chat brain
