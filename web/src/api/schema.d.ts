@@ -1273,6 +1273,8 @@ export interface components {
             no_bowel_movement: boolean;
             /** Bowel Types */
             bowel_types: (number | null)[];
+            /** Period */
+            period: boolean;
         };
         /** Trends */
         Trends: {

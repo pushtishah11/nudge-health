@@ -39,7 +39,7 @@ function trends(
     end: dates.at(-1)!,
     days: dates.map((log_date) => ({
       log_date, checked_in: CHECKED_IN.includes(log_date), energy: null, mood: null, stress: null,
-      sleep_hours: null, no_bowel_movement: false, bowel_types: [], ...values[log_date],
+      sleep_hours: null, no_bowel_movement: false, bowel_types: [], period: false, ...values[log_date],
     })),
     symptoms: symptoms.map(([key, label, known]): SymptomTrend => ({
       key, label,
@@ -111,6 +111,33 @@ test("check-ins have a mark, other days have none, and the list says both", asyn
     "Fri 18 Dec: checked in", "Sat 19 Dec: no check-in", "Sun 20 Dec: checked in",
     "Mon 21 Dec: checked in", "Tue 22 Dec: checked in",
   ]);
+});
+
+test("days inside a recorded period have a mark, and the list says every day", async () => {
+  const days = { "2026-12-19": { period: true }, "2026-12-20": { period: true }, "2026-12-22": { period: true } };
+  showTrends({ [`GET ${LAST_30}`]: { status: 200, body: trends("2026-11-23", 30, [], days) } });
+  const periods = within(await screen.findByRole("region", { name: "Periods" }));
+
+  expect(periods.getByRole("img", { name: "Periods, day by day" })).toBeDefined();
+  // A period day is marked whether or not there was a check-in (the 19th).
+  expect(shape("Sat 19 Dec: period")).toEqual([572, 0, 12, 12]);
+  expect(titled("Mon 21 Dec: no period recorded")).toBeNull();
+  expect(periods.getByRole("link", { name: "Periods" }).getAttribute("href")).toBe("/periods");
+  const dayList = within(periods.getByText("Show the days as a list").closest("details")!);
+  const list = dayList.getAllByRole("listitem").map((item) => item.textContent);
+  expect(list).toHaveLength(30);
+  expect(list.slice(-5)).toEqual([
+    "Fri 18 Dec: no period recorded", "Sat 19 Dec: period", "Sun 20 Dec: period",
+    "Mon 21 Dec: no period recorded", "Tue 22 Dec: period",
+  ]);
+});
+
+test("with no period recorded in the range there is no periods chart", async () => {
+  showTrends();
+  await screen.findByText("Check-ins on 4 of 30 days.");
+
+  expect(screen.queryByRole("region", { name: "Periods" })).toBeNull();
+  expect(screen.queryByRole("img", { name: "Periods, day by day" })).toBeNull();
 });
 
 test("a symptom's bar is as tall as it was bad, and blank when not known", async () => {
@@ -325,12 +352,12 @@ test("bowel movements are dots by type, and a ring only where none was said", as
 });
 
 test("every chart keeps the same columns, so a day lines up down the page", async () => {
-  showDays();
+  showDays({ ...VALUES, "2026-12-22": { period: true } });
   await screen.findByRole("region", { name: "Bowel movements" });
 
   const charts = [...document.querySelectorAll("svg.day-chart")];
-  // Check-ins, energy, mood, stress, sleep and bowel (no symptoms tracked).
-  expect(charts.length).toBe(6);
+  // Check-ins, periods, energy, mood, stress, sleep and bowel (no symptoms tracked).
+  expect(charts.length).toBe(7);
   for (const chart of charts) {
     expect(chart.getAttribute("viewBox")!.split(" ").slice(0, 3)).toEqual(["0", "0", "648"]);
     expect(chart.querySelector("line.baseline")!.getAttribute("x1")).toBe("48");

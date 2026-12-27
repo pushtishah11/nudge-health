@@ -4340,6 +4340,10 @@
             },
             "type": "array",
             "title": "Bowel Types"
+          },
+          "period": {
+            "type": "boolean",
+            "title": "Period"
           }
         },
         "type": "object",
@@ -4351,7 +4355,8 @@
           "stress",
           "sleep_hours",
           "no_bowel_movement",
-          "bowel_types"
+          "bowel_types",
+          "period"
         ],
         "title": "TrendDay"
       },
