@@ -176,21 +176,26 @@ function heldAnswers() {
       ? Promise.resolve(new Response(JSON.stringify(USER)))
       : new Promise<Response>((resolve) => { answers[url] = resolve; }),
   ));
-  return (path: string, body: Trends) => answers[`/api${path}`]!(new Response(JSON.stringify(body)));
+  // The page may not have asked yet, so wait for the request before answering it.
+  return async (path: string, body: Trends) => {
+    const url = `/api${path}`;
+    await waitFor(() => expect(answers[url]).toBeDefined());
+    answers[url]!(new Response(JSON.stringify(body)));
+  };
 }
 
 test("choosing another range clears the charts until its answer comes", async () => {
   const answer = heldAnswers();
   renderAt("/trends");
   await screen.findByLabelText("Last 90 days");
-  answer(LAST_30, trends("2026-11-23", 30));
+  await answer(LAST_30, trends("2026-11-23", 30));
   await screen.findByText("Check-ins on 4 of 30 days.");
 
   await userEvent.click(screen.getByLabelText("Last 90 days"));
 
   expect(screen.getByRole("status")).toHaveProperty("textContent", "Loading…");
   expect(screen.queryByText("Check-ins on 4 of 30 days.")).toBeNull();
-  answer(LAST_90, trends("2026-09-24", 90));
+  await answer(LAST_90, trends("2026-09-24", 90));
   expect(await screen.findByText("Check-ins on 4 of 90 days.")).toBeDefined();
 });
 
@@ -200,9 +205,9 @@ test("a slower answer for the range chosen before doesn't replace the new one", 
   await screen.findByLabelText("Last 90 days");
 
   await userEvent.click(screen.getByLabelText("Last 90 days"));
-  answer(LAST_90, trends("2026-09-24", 90));
+  await answer(LAST_90, trends("2026-09-24", 90));
   await screen.findByText("Check-ins on 4 of 90 days.");
-  answer(LAST_30, trends("2026-11-23", 30));
+  await answer(LAST_30, trends("2026-11-23", 30));
 
   await waitFor(() => expect(screen.queryByText("Check-ins on 4 of 30 days.")).toBeNull());
   expect(screen.getByText("Check-ins on 4 of 90 days.")).toBeDefined();
