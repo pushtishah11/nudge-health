@@ -6,6 +6,7 @@ import { MemoryRouter, useLocation, useNavigationType } from "react-router";
 import { vi } from "vitest";
 
 import { AppRoutes } from "../App";
+import { addDays, dateIn } from "../dates";
 
 export type Call = { method: string; path: string; body: unknown };
 type Answer = { status: number; body?: unknown } | "offline";
@@ -16,6 +17,22 @@ export const EMPTY_TODAY: Record<string, Answer> = {
   "GET /messages": { status: 200, body: [] },
   "GET /catalog": { status: 200, body: { core: [], packs: [], meal_tags: [] } },
 };
+
+// What the doctor page's summary asks for when it opens (the last 90 days in
+// the person's zone, as of the real clock), answered with nothing logged.
+export function emptySummary(timezone: string): Record<string, Answer> {
+  const to = dateIn(timezone);
+  const from = addDays(to, -89);
+  const nothing = { days_reported: 0, days_by_score: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } };
+  const body = {
+    start: from, end: to, days_in_range: 90, check_in_days: 0, note: "Made from what I logged in Nudge. Not a diagnosis.",
+    symptoms: [], ratings: ["energy", "mood", "stress"].map((name) => ({ name, ...nothing })),
+    sleep: { days_reported: 0, middle: null, shortest: null, longest: null },
+    bowel: { entries: 0, entries_by_type: {}, type_not_said: 0, no_movement_days: 0 },
+    red_flags: [], insights: [], questions: [],
+  };
+  return { [`GET /summary?from=${from}&to=${to}`]: { status: 200, body } };
+}
 
 export function fakeApi(answers: Record<string, Answer>) {
   const calls: Call[] = [];

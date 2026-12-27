@@ -160,3 +160,42 @@ h3 {
   border-top: 1px solid #ccc;
   padding: 0.5rem 0;
 }
+
+ol.questions,
+ul.questions {
+  padding-left: 1.5rem;
+}
+
+ol.questions li,
+ul.questions li,
+ul.patterns li {
+  margin: 0 0 1rem;
+}
+
+p.question {
+  white-space: pre-wrap;
+  margin: 0 0 0.25rem;
+}
+
+ul.patterns {
+  list-style: none;
+  padding: 0;
+}
+
+/* The dates side by side, with the button on their line. */
+form.range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-end;
+}
+
+form.range label {
+  margin: 0;
+}
+
+iframe.summary {
+  width: 100%;
+  height: 70vh;
+  border: 1px solid #999;
+}

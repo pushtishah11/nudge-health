@@ -9,7 +9,7 @@ import { useState } from "react";
 import type { Catalog, Names } from "../api/catalog";
 import { ApiError } from "../api/client";
 import { confirmDraft, discardDraft, type Confirmed, type Draft, type Message } from "../api/messages";
-import { dayName, todayIn } from "../dates";
+import { dateIn, dayName } from "../dates";
 import { bowelLines, dayLines, isEmpty, mealLines, symptomLines } from "../draftText";
 import { errorText } from "../errors";
 import { useSignedIn } from "../SignedIn";
@@ -68,7 +68,7 @@ export function DraftCard({ message, catalog, names, onConfirmed, onDiscarded, o
         <DraftEditor
           draft={draft}
           logDate={message.log_date}
-          latestDay={todayIn(user.timezone)}
+          latestDay={dateIn(user.timezone)}
           catalog={catalog}
           names={names}
           busy={busy}

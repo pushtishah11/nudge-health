@@ -9,6 +9,17 @@ export function dayName(day: string): string {
     .replace(",", "");
 }
 
+// The day n days after (or, with n below 0, before) a day like "2026-12-21".
+export function addDays(day: string, n: number): string {
+  const [year, month, date] = day.split("-").map(Number);
+  return new Date(Date.UTC(year!, month! - 1, date! + n)).toISOString().slice(0, 10);
+}
+
+// How many days from one day to another, both included: 1 for the same day.
+export function daysFrom(start: string, end: string): number {
+  return (Date.parse(end) - Date.parse(start)) / 86_400_000 + 1;
+}
+
 // "12:30 am" for a moment, in the person's own time zone.
 export function clockTime(moment: string, timezone: string): string {
   return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: timezone })
@@ -16,9 +27,9 @@ export function clockTime(moment: string, timezone: string): string {
     .toLowerCase();
 }
 
-// Today's date ("2026-12-21") in the person's own time zone, e.g. the latest
-// day a draft can be moved to.
-export function todayIn(timezone: string, now: Date = new Date()): string {
+// The date ("2026-12-21") a moment falls on in the person's own time zone:
+// today unless a moment is given, e.g. the latest day a draft can move to.
+export function dateIn(timezone: string, moment: Date = new Date()): string {
   // en-CA writes dates as YYYY-MM-DD.
-  return new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(now);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(moment);
 }

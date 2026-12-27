@@ -23,12 +23,26 @@ export class ApiError extends Error {
   }
 }
 
+// Where the API is, from the browser's side. Also for the few links that
+// open an API page directly, like the printable summary.
+export const API_BASE = "/api";
+
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
+  return (await requestWithStatus<T>(method, path, body)).body;
+}
+
+// The same, for the few routes whose success status means something, e.g.
+// 201 for added against 200 for already there.
+export async function requestWithStatus<T>(
+  method: Method,
+  path: string,
+  body?: unknown,
+): Promise<{ status: number; body: T }> {
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(`${API_BASE}${path}`, {
       method,
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -41,9 +55,9 @@ export async function request<T>(method: Method, path: string, body?: unknown): 
     throw new ApiError(response.status, await detailOf(response));
   }
   if (response.status === 204) {
-    return undefined as T;
+    return { status: 204, body: undefined as T };
   }
-  return (await response.json()) as T;
+  return { status: response.status, body: (await response.json()) as T };
 }
 
 async function detailOf(response: Response): Promise<string | null> {
