@@ -12,6 +12,7 @@ import { getCatalog, type Catalog } from "../api/catalog";
 import { ApiError } from "../api/client";
 import {
   addReport,
+  confirmDraft,
   deleteReport,
   editReport,
   listDrafts,
@@ -76,7 +77,8 @@ export function rangeText(result: LabResult): string {
 
 const count = (n: number) => (n === 1 ? "1 result" : `${n} results`);
 
-type Form = { report?: LabReport } | null;
+// The form that's open: a new report, one being edited, or an upload being checked.
+type Form = { report?: LabReport; upload?: LabDraft } | null;
 
 export function Labs() {
   const { user } = useSignedIn();
@@ -88,7 +90,6 @@ export function Labs() {
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadProblem, setUploadProblem] = useState<string | null>(null);
-  // The form that's open: a new report, or the one being edited.
   const [form, setForm] = useState<Form>(null);
   const [saveProblem, setSaveProblem] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -116,14 +117,17 @@ export function Labs() {
     setProblem(null);
   }
 
-  // After a save the list is loaded again, so the order is always the API's.
-  // A report that's gone (deleted in another tab) means the page is out of
-  // date, so it's loaded again too, and its form goes with it.
+  // After a save the lists are loaded again, so the order is always the API's.
+  // A report that's gone (deleted in another tab), or an upload already
+  // checked there, means the page is out of date, so it's loaded again too,
+  // and its form goes with it, having nothing left to show.
   async function save(body: LabReportIn) {
     setBusy(true);
     setSaveProblem(null);
     try {
-      if (form?.report) {
+      if (form?.upload) {
+        await confirmDraft(form.upload.id, body);
+      } else if (form?.report) {
         await editReport(form.report.id, body);
       } else {
         await addReport(body);
@@ -131,7 +135,7 @@ export function Labs() {
       setForm(null);
       await load();
     } catch (failure) {
-      if (failure instanceof ApiError && failure.status === 404) {
+      if (failure instanceof ApiError && (failure.status === 404 || failure.status === 409)) {
         await load();
       } else if (failure instanceof ApiError && failure.status === 422) {
         setSaveProblem(CANT_SAVE);
@@ -194,10 +198,11 @@ export function Labs() {
   } else if (!reports || !drafts || !catalog) {
     body = <p role="status">Loading…</p>;
   } else {
-    const formFor = (report?: LabReport) => (
+    const formFor = (target: { report?: LabReport; upload?: LabDraft } = {}) => (
       <LabReportForm
         catalog={catalog}
-        report={report}
+        report={target.report}
+        upload={target.upload}
         today={today}
         busy={busy}
         saveProblem={saveProblem}
@@ -218,49 +223,56 @@ export function Labs() {
           <section aria-labelledby="to-check" className="to-check">
             <h2 id="to-check">To check</h2>
             <p>{TO_CHECK_ABOUT}</p>
-            {drafts.map((upload) => (
-              <article key={upload.id} aria-labelledby={`upload-${upload.id}`} className="lab-upload">
-                <h3 id={`upload-${upload.id}`}>
-                  Uploaded {dayWithYear(dateIn(user.timezone, new Date(upload.uploaded_at)))}
-                </h3>
-                <p>{draftText(upload)}</p>
-                <p>
-                  <a href={pdfAddress(upload.id)} target="_blank" rel="noreferrer">
-                    Open the PDF
-                  </a>
-                </p>
-                {deleting === upload.id ? (
-                  <>
-                    <p>Discard this upload and its PDF?</p>
+            {drafts.map((upload) =>
+              form?.upload?.id === upload.id ? (
+                <div key={upload.id}>{formFor({ upload })}</div>
+              ) : (
+                <article key={upload.id} aria-labelledby={`upload-${upload.id}`} className="lab-upload">
+                  <h3 id={`upload-${upload.id}`}>
+                    Uploaded {dayWithYear(dateIn(user.timezone, new Date(upload.uploaded_at)))}
+                  </h3>
+                  <p>{draftText(upload)}</p>
+                  <p>
+                    <a href={pdfAddress(upload.id)} target="_blank" rel="noreferrer">
+                      Open the PDF
+                    </a>
+                  </p>
+                  {deleting === upload.id ? (
+                    <>
+                      <p>Discard this upload and its PDF?</p>
+                      <div className="actions">
+                        <button type="button" disabled={busy} onClick={() => remove(upload.id)}>
+                          Discard
+                        </button>
+                        <button type="button" disabled={busy} onClick={() => setDeleting(null)}>
+                          Keep
+                        </button>
+                      </div>
+                    </>
+                  ) : (
                     <div className="actions">
-                      <button type="button" disabled={busy} onClick={() => remove(upload.id)}>
+                      <button type="button" disabled={busy} onClick={() => open({ upload })}>
+                        {upload.draft?.results.length ? "Check and save" : "Type it in"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          open(null);
+                          setDeleting(upload.id);
+                        }}
+                      >
                         Discard
                       </button>
-                      <button type="button" disabled={busy} onClick={() => setDeleting(null)}>
-                        Keep
-                      </button>
                     </div>
-                  </>
-                ) : (
-                  <div className="actions">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        open(null);
-                        setDeleting(upload.id);
-                      }}
-                    >
-                      Discard
-                    </button>
-                  </div>
-                )}
-                {problem?.id === upload.id && <p role="alert">{problem.message}</p>}
-              </article>
-            ))}
+                  )}
+                  {problem?.id === upload.id && <p role="alert">{problem.message}</p>}
+                </article>
+              ),
+            )}
           </section>
         )}
-        {form && !form.report ? (
+        {form && !form.report && !form.upload ? (
           formFor()
         ) : (
           <button type="button" onClick={() => open({})}>
@@ -270,7 +282,7 @@ export function Labs() {
         {reports.length === 0 && <p>{NONE_YET}</p>}
         {reports.map((report) =>
           form?.report?.id === report.id ? (
-            <div key={report.id}>{formFor(report)}</div>
+            <div key={report.id}>{formFor({ report })}</div>
           ) : (
             <article key={report.id} aria-labelledby={`report-${report.id}`} className="lab-report">
               <h2 id={`report-${report.id}`}>

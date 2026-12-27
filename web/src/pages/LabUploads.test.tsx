@@ -5,9 +5,11 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { MAX_PDF_BYTES, type LabDraft } from "../api/labs";
+import type { LabReport } from "../api/labs";
 import { OFFLINE, SOMETHING_WENT_WRONG } from "../errors";
 import { fakeApi, renderAt, type Call } from "../test/helpers";
 import {
+  CANT_SAVE,
   CANT_READ_NOW,
   COULDNT_READ,
   NOT_A_PDF,
@@ -20,6 +22,7 @@ import {
   TOO_MANY,
   UPLOAD_ABOUT,
 } from "./Labs";
+import { CHECK_AGAINST_PDF, NO_DATE, onPage, TYPE_FROM_PDF } from "./LabReportForm";
 
 beforeEach(() => {
   // Evening of the 21st in UTC is already the 22nd in Kolkata.
@@ -32,7 +35,10 @@ afterEach(() => {
 });
 
 const USER = { id: "u1", email: "made-up@example.com", name: "Asha", timezone: "Asia/Kolkata", set_up: true };
-const CATALOG = { core: [], meal_tags: [], core_markers: [], packs: [] };
+const CATALOG = {
+  core: [], meal_tags: [], core_markers: [],
+  packs: [{ key: "thyroid", name: "Thyroid", symptoms: [], markers: [{ key: "tsh", label: "TSH" }] }],
+};
 const TSH = { marker: "TSH", marker_key: "tsh", value: "4.31", unit: "mIU/L", low: "0.40", high: "4.0", page: 1 };
 const READ: LabDraft = {
   id: "d1", status: "extracted", uploaded_at: "2026-12-21T20:00:00Z",
@@ -242,4 +248,151 @@ test("a discard that doesn't go through says so beside the upload", async () => 
   await userEvent.click(upload("Uploaded Tue 22 Dec 2026").getByRole("button", { name: "Discard" }));
 
   expect(await upload("Uploaded Tue 22 Dec 2026").findByText(OFFLINE)).toBeDefined();
+});
+
+
+// Checking an upload and saving it
+
+const TWO_PAGES: LabDraft = {
+  ...READ,
+  draft: {
+    collected_on: "2026-12-03", lab_name: "Made-up Labs",
+    results: [
+      TSH,
+      // A key the list doesn't have shows as "not in the list", its name kept.
+      { marker: "Ferritin", marker_key: "ferritin", value: "8", unit: "ng/mL", low: "15", high: null, page: 2 },
+    ],
+  },
+};
+const SAVED: LabReport = {
+  id: "d1", collected_on: "2026-12-03", lab_name: "Made-up Labs",
+  results: [{ marker: "TSH", marker_key: "tsh", value: "4.13", unit: "mIU/L", low: "0.40", high: "4.0", position: "above" }],
+};
+const form = (name: string) => within(screen.getByRole("form", { name }));
+const result = (f: ReturnType<typeof form>, n: number) => within(f.getByRole("group", { name: `Result ${n}` }));
+const fields = (r: ReturnType<typeof result>) =>
+  ["Test", "Name on the report", "Value", "Unit (optional)", "Range from", "Range to"].map(
+    (label) => (r.getByLabelText(label) as HTMLInputElement).value,
+  );
+
+test("checking an upload opens the form filled in from it, with each result's page and the PDF", async () => {
+  await showLabs([TWO_PAGES]);
+
+  await userEvent.click(upload("Uploaded Tue 22 Dec 2026").getByRole("button", { name: "Check and save" }));
+
+  const checking = form("Check this report");
+  expect(checking.getByText(CHECK_AGAINST_PDF)).toBeDefined();
+  expect(checking.getByRole("link", { name: "Open the PDF" }).getAttribute("href")).toBe("/api/lab-reports/d1/file");
+  expect(checking.getByLabelText("Day the sample was taken")).toHaveProperty("value", "2026-12-03");
+  expect(checking.getByLabelText("Lab (optional)")).toHaveProperty("value", "Made-up Labs");
+  expect(fields(result(checking, 1))).toEqual(["tsh", "TSH", "4.31", "mIU/L", "0.40", "4.0"]);
+  expect(result(checking, 1).getByText(onPage(1))).toBeDefined();
+  expect(fields(result(checking, 2))).toEqual(["", "Ferritin", "8", "ng/mL", "15", ""]);
+  expect(result(checking, 2).getByText(onPage(2))).toBeDefined();
+  // The form takes the upload's place; nothing else opens.
+  expect(screen.queryByRole("article", { name: "Uploaded Tue 22 Dec 2026" })).toBeNull();
+  expect(screen.queryByRole("form", { name: "Add a lab report" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Add a lab report" })).toBeDefined();
+});
+
+test("a checked upload is saved as the person left it, then the lists load again", async () => {
+  await showLabs([TWO_PAGES]);
+  await userEvent.click(upload("Uploaded Tue 22 Dec 2026").getByRole("button", { name: "Check and save" }));
+  const checking = form("Check this report");
+  const value = result(checking, 1).getByLabelText("Value");
+  await userEvent.clear(value);
+  await userEvent.type(value, "4.13");
+  await userEvent.click(result(checking, 2).getByRole("button", { name: "Remove result 2" }));
+  const after = fakeApi({
+    ...lists(),
+    "GET /lab-reports": { status: 200, body: [SAVED] },
+    "POST /lab-reports/d1/confirm": { status: 200, body: SAVED },
+  });
+
+  await userEvent.click(checking.getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByRole("article", { name: "Thu 3 Dec 2026, Made-up Labs" })).toBeDefined();
+  expect(screen.queryByRole("form")).toBeNull();
+  expect(screen.queryByRole("region", { name: "To check" })).toBeNull();
+  expect(sent(after)).toEqual([{
+    method: "POST", path: "/lab-reports/d1/confirm",
+    body: {
+      collected_on: "2026-12-03", lab_name: "Made-up Labs",
+      results: [{ marker: "TSH", marker_key: "tsh", value: "4.13", unit: "mIU/L", low: "0.40", high: "4.0" }],
+    },
+  }]);
+  expect(after.filter((c) => c.method === "GET").map((c) => c.path).sort()).toEqual([
+    "/catalog", "/lab-reports", "/lab-reports/drafts",
+  ]);
+});
+
+test.each([
+  ["failed" as const, null],
+  ["extracted" as const, { collected_on: null, lab_name: null, results: [] }],
+])("an upload with nothing read (%s) is typed in from its PDF", async (status, draft) => {
+  const calls = await showLabs([{ ...READ, status, draft }]);
+
+  await userEvent.click(upload("Uploaded Tue 22 Dec 2026").getByRole("button", { name: "Type it in" }));
+
+  const typing = form("Type in this report");
+  expect(typing.getByText(TYPE_FROM_PDF)).toBeDefined();
+  expect(typing.getByRole("link", { name: "Open the PDF" })).toBeDefined();
+  expect(typing.getByLabelText("Day the sample was taken")).toHaveProperty("value", "");
+  expect(fields(result(typing, 1))).toEqual(["", "", "", "", "", ""]);
+  expect(typing.queryByText(/of the PDF/)).toBeNull();
+
+  // Saving checks it the same as a typed-in report: here, there's no date.
+  await userEvent.click(typing.getByRole("button", { name: "Save" }));
+  expect(typing.getByRole("alert").textContent).toBe(NO_DATE);
+  expect(sent(calls)).toEqual([]);
+});
+
+test("a draft with no date read is checked like any report before it's sent", async () => {
+  const calls = await showLabs([{ ...TWO_PAGES, draft: { ...TWO_PAGES.draft!, collected_on: null } }]);
+  await userEvent.click(upload("Uploaded Tue 22 Dec 2026").getByRole("button", { name: "Check and save" }));
+
+  await userEvent.click(form("Check this report").getByRole("button", { name: "Save" }));
+
+  expect(form("Check this report").getByRole("alert").textContent).toBe(NO_DATE);
+  expect(sent(calls)).toEqual([]);
+});
+
+test.each([404, 409])("an upload gone or checked elsewhere (%i) means the page is out of date, so it loads again", async (status) => {
+  await showLabs([TWO_PAGES]);
+  await userEvent.click(upload("Uploaded Tue 22 Dec 2026").getByRole("button", { name: "Check and save" }));
+  const after = fakeApi({
+    ...lists(),
+    "GET /lab-reports": { status: 200, body: [SAVED] },
+    "POST /lab-reports/d1/confirm": { status },
+  });
+
+  await userEvent.click(form("Check this report").getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByRole("article", { name: "Thu 3 Dec 2026, Made-up Labs" })).toBeDefined();
+  expect(screen.queryByRole("form")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(after.map((c) => c.method)).toEqual(["POST", "GET", "GET", "GET"]);
+});
+
+test.each([
+  [{ status: 422 }, CANT_SAVE],
+  ["offline" as const, OFFLINE],
+])("a check that can't be saved says why and keeps the form", async (answer, text) => {
+  await showLabs([TWO_PAGES], { "POST /lab-reports/d1/confirm": answer });
+  await userEvent.click(upload("Uploaded Tue 22 Dec 2026").getByRole("button", { name: "Check and save" }));
+
+  await userEvent.click(form("Check this report").getByRole("button", { name: "Save" }));
+
+  expect((await form("Check this report").findByRole("alert")).textContent).toBe(text);
+});
+
+test("cancelling a check puts the upload back as it was", async () => {
+  const calls = await showLabs([TWO_PAGES]);
+  await userEvent.click(upload("Uploaded Tue 22 Dec 2026").getByRole("button", { name: "Check and save" }));
+
+  await userEvent.click(form("Check this report").getByRole("button", { name: "Cancel" }));
+
+  expect(screen.queryByRole("form")).toBeNull();
+  expect(upload("Uploaded Tue 22 Dec 2026").getByText(resultsRead(2))).toBeDefined();
+  expect(sent(calls)).toEqual([]);
 });
