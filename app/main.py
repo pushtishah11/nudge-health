@@ -11,6 +11,7 @@ from app.api import (
     messages,
     onboarding,
     summary,
+    trends,
 )
 
 app = FastAPI(title="Nudge Health")
@@ -22,6 +23,7 @@ app.include_router(insights.router)
 app.include_router(messages.router)
 app.include_router(onboarding.router)
 app.include_router(summary.router)
+app.include_router(trends.router)
 
 
 @app.get("/health")

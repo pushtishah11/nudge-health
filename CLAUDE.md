@@ -161,6 +161,19 @@ symptoms, trouble swallowing, repeated vomiting.
   Making one from an insight whose question is still open returns that one
   instead of a second copy.
 
+## Trends
+
+- `GET /trends` (`app/trends.py`) lists every date in a range, checked in or
+  not, so the dashboard never fills gaps itself. The default is the last 30
+  days; the range rules are the summary's, shared in `app/api/ranges.py`.
+- Built on `Day`, with the same missing-data rules: only check-in days carry
+  values, and a symptom is present, absent or unknown (None) exactly as in
+  insights. Its worst severity comes from `worst_severity`, which the summary
+  uses too, so "worst that day" is counted once. Free text has no key to line
+  up across days, so it isn't charted.
+- Facts per day only: no averages, trend lines or predictions. It only reads,
+  so the route doesn't commit.
+
 ## Dashboard
 
 - React + TypeScript, built with Vite, in `web/`. Plain CSS, no chart or data
@@ -202,6 +215,14 @@ symptoms, trouble swallowing, repeated vomiting.
   works, so the API's own error text is never shown. The range is checked in
   the page's own words, with the browser's checks off. A question change
   reloads the frame.
+- Trends (`/trends`) shows the last 30 or 90 days, charted in `web/src/charts/`.
+  Every chart has the same columns and left gutter, so a day lines up down the
+  page. A symptom bar's height is how bad it was at its worst (never shading,
+  which reads as "worse"); dots are never joined, since a line would make up
+  the days between; a ring means the person said there was no bowel movement;
+  blank means not known. Every mark has a tooltip, and every chart a "Show the
+  days as a list" with the same facts. The scales are worded once, in
+  `scales.ts`.
 - A failure that means the page is out of date (a question or pattern that's
   gone, a draft dealt with elsewhere) reloads it rather than showing an error.
 - The same principles as the API: black on white, no colour that reads as
@@ -278,6 +299,7 @@ app/
   email.py    sending emails; EMAIL_BACKEND decides how
   dates.py    the user's local day (never use UTC's date for a "day")
   tracking.py which symptoms each user tracks, on which days
+  trends.py   day-by-day facts for the trends charts
   users/      accounts, onboarding, and the local create-user command
   models/     tables, one file per group
   api/        routes, plus deps.py (database session, current user)

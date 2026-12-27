@@ -8,7 +8,7 @@ import type { Schemas } from "./api/client";
 
 type Timed = { part_of_day?: Schemas["PartOfDay"] | null; clock_time?: string | null };
 
-const SEVERITY: Record<number, string> = { 1: "mild", 2: "moderate", 3: "severe" };
+export const SEVERITY: Record<number, string> = { 1: "mild", 2: "moderate", 3: "severe" };
 const PART_OF_DAY: Record<Schemas["PartOfDay"], string> = {
   morning: "in the morning",
   afternoon: "in the afternoon",

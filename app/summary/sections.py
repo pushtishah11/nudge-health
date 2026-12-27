@@ -17,8 +17,8 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.insights.days import Day
-from app.models import BowelEntry, DailyLog, DoctorQuestion, Message, Symptom, SymptomEntry
+from app.insights.days import FREE_TEXT, Day, worst_severity
+from app.models import BowelEntry, DailyLog, DoctorQuestion, Message
 from app.packs import SYMPTOM_LABELS
 
 SEVERITY_NAMES = {1: "mild", 2: "moderate", 3: "severe", None: "not said"}
@@ -33,9 +33,6 @@ RED_FLAG_NAMES = {
     "repeated_vomiting": "repeated vomiting",
 }
 RATINGS = ("energy", "mood", "stress")
-# Marks free text apart from catalog keys, so typing "bloating" doesn't merge
-# into the catalog symptom.
-FREE_TEXT = "text:"
 
 
 class SymptomLine(BaseModel):
@@ -87,7 +84,7 @@ class QuestionLine(BaseModel):
 
 def symptoms(session: Session, user_id: uuid.UUID, days: list[Day]) -> list[SymptomLine]:
     """Every symptom logged or tracked on these days, most days first."""
-    worst = _worst_severity(session, user_id, days)
+    worst = worst_severity(session, user_id, days)
     lines = []
 
     tracked = sorted({key for day in days for key in day.tracked})
@@ -177,25 +174,6 @@ def open_questions(session: Session, user_id: uuid.UUID) -> list[QuestionLine]:
         .order_by(DoctorQuestion.created_at, DoctorQuestion.id)
     )
     return [QuestionLine(id=row.id, text=row.text) for row in rows]
-
-
-def _worst_severity(
-    session: Session, user_id: uuid.UUID, days: list[Day]
-) -> dict[tuple[str, date], int | None]:
-    """For each symptom and checked-in day it was logged, its worst severity
-    (None if none was given). Free text is grouped by its words, lowercased."""
-    dates = [d.log_date for d in days]
-    worst: dict[tuple[str, date], int | None] = {}
-    rows = session.execute(
-        select(SymptomEntry.log_date, Symptom.key, SymptomEntry.other_text, SymptomEntry.severity)
-        .outerjoin(Symptom, Symptom.id == SymptomEntry.symptom_id)
-        .where(SymptomEntry.user_id == user_id, SymptomEntry.log_date.in_(dates))
-    )
-    for log_date, key, other_text, severity in rows:
-        name = key or FREE_TEXT + other_text.strip().lower()
-        known = worst.get((name, log_date))
-        worst[(name, log_date)] = max((s for s in (known, severity) if s is not None), default=None)
-    return worst
 
 
 def _line(label: str, present: list[date], out_of: int | None, worst: dict, name: str) -> SymptomLine:
