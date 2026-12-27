@@ -10,6 +10,7 @@ from app.api import (
     insights,
     lab_reports,
     lab_uploads,
+    medications,
     messages,
     onboarding,
     periods,
@@ -25,6 +26,7 @@ app.include_router(doctor_questions.router)
 app.include_router(insights.router)
 app.include_router(lab_reports.router)
 app.include_router(lab_uploads.router)
+app.include_router(medications.router)
 app.include_router(messages.router)
 app.include_router(onboarding.router)
 app.include_router(periods.router)

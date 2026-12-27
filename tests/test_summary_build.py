@@ -13,6 +13,7 @@ from app.models import (
     LabReport,
     LabResult,
     Meal,
+    Medication,
     Message,
     Period,
     Symptom,
@@ -104,6 +105,34 @@ def test_lab_reports_taken_in_the_range_are_shown_oldest_first(session, user):
 
     assert [r.lab_name for r in labs] == ["first day", "last day"]
     assert [r.marker for r in labs[0].results] == ["TSH"]
+
+
+def test_medicines_taken_on_a_day_in_the_range_are_shown_as_the_medicines_page_lists_them(session, user):
+    for name, started, stopped in [
+        ("zinc", None, START),  # stopped on its first day
+        ("Vitamin D", None, None),  # no days known
+        ("iron", END, None),  # started on its last day
+        ("Metformin", date(2026, 11, 1), START - timedelta(days=1)),  # stopped the day before
+        ("Inositol", END + timedelta(days=1), None),  # started the day after
+        ("Antacid", START + timedelta(days=1), START + timedelta(days=2)),  # inside it
+    ]:
+        session.add(Medication(user_id=user.id, name=name, started_on=started, stopped_on=stopped))
+    session.flush()
+
+    meds = build_summary(session, user, START, END, today=TODAY).medications
+
+    # Still taken first, by name, then the stopped, most recently stopped first.
+    assert [m.name for m in meds] == ["iron", "Vitamin D", "Antacid", "zinc"]
+
+
+def test_another_users_medicines_are_not_shown(session, user):
+    someone_else = User(channel="in_app", timezone="Asia/Kolkata", consent_at=datetime.now(UTC))
+    session.add(someone_else)
+    session.flush()
+    session.add(Medication(user_id=someone_else.id, name="Iron"))
+    session.flush()
+
+    assert build_summary(session, user, START, END, today=TODAY).medications == []
 
 
 def _period(session, user, start, end=None):

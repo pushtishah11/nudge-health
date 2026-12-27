@@ -14,6 +14,7 @@ from app.dates import local_today
 from app.insights.days import check_in_days
 from app.insights.refresh import refresh
 from app.labs.reports import LabReportOut, confirmed_reports
+from app.medications import MedicationOut, recorded_medications, taken_between
 from app.models import User
 from app.summary import sections
 from app.summary.sections import (
@@ -47,6 +48,9 @@ class Summary(BaseModel):
     ratings: list[RatingLine]
     sleep: SleepLine
     bowel: BowelSection
+    # Taken on at least one day in the range, as the Medicines page lists
+    # them: still taken first, by name, then those stopped.
+    medications: list[MedicationOut]
     # Reports whose sample was taken in the range, oldest first, each result
     # as the Labs page shows it.
     labs: list[LabReportOut]
@@ -81,6 +85,7 @@ def build_summary(
         ratings=ratings,
         sleep=sleep,
         bowel=sections.bowel(session, user.id, days),
+        medications=taken_between(recorded_medications(session, user.id), start, end),
         # Read newest first, like the Labs page; the summary runs oldest first.
         labs=confirmed_reports(session, user.id, between=(start, end))[::-1],
         # A period still going is counted up to today, as on the Periods page,

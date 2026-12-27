@@ -159,6 +159,11 @@ symptoms, trouble swallowing, repeated vomiting.
 - Lab reports whose sample was taken in the range appear oldest first, each
   result with its report's own range and where it sits against it, read with
   `confirmed_reports` like the Labs page. The section is left out when empty.
+- Medicines and supplements taken on at least one day in the range appear
+  as the Medicines page lists them, read with the same
+  `recorded_medications`: the name and dose as typed, and the days as far as
+  they're known. One with no start day can't be ruled out, so it's shown.
+  Left out when empty.
 - Periods that started in the range appear oldest first: how long each
   lasted (one still going, so far, up to today), the days since the start of
   the one before, and the shortest and longest of those gaps. "Only the
@@ -215,6 +220,23 @@ symptoms, trouble swallowing, repeated vomiting.
   lasted (both ends counted), and the days since the start of the one
   recorded before it. Only recorded periods count, so a missed one makes
   that gap longer, and every place showing it says so.
+
+## Medicines
+
+- A medicine or supplement is a name and a dose exactly as typed, an
+  optional start day (people often don't remember it) and a stop day, empty
+  while it's still taken. Neither is checked against a list of drugs or read
+  as a number, so nothing can suggest a medicine or a dose. There are no
+  reminders.
+- `/medications` (`app/api/medications.py`): list, add, edit, delete. No day
+  can be after today, and a stop can't come before a start. Stopping is an
+  edit that gives it a stop day, so the history stays; deleting is for one
+  added by mistake, and takes its logged doses with it.
+- Read with `recorded_medications` in `app/medications.py`, which the
+  Medicines page and the summary share: still taken first, by name, then
+  stopped, most recently stopped first.
+- Logging doses (`med_doses`, taken or missed) isn't built yet; it will come
+  through chat, drafted and confirmed like everything else.
 
 ## Labs
 
@@ -350,11 +372,15 @@ symptoms, trouble swallowing, repeated vomiting.
   edits: the first day, and the last day left empty while it's still going,
   checked in the page's own words. An overlap the API refuses has its own
   text. Deleting asks first.
+- Medicines (`/medicines`) lists "Taking now" and "Stopped" apart, each as
+  typed, with its days as far as they're known ("Start day not recorded").
+  One still taken has "Stopped today". One form adds or edits, checked in
+  the page's own words. Deleting asks first and says it's for mistakes.
 - Trends has a Periods chart, a mark on each day inside a recorded period,
   shown only when the range has one, since not everyone gets periods.
 - A failure that means the page is out of date (a question, pattern, lab
-  report or period that's gone, a draft or upload dealt with elsewhere)
-  reloads it rather than showing an error.
+  report, period or medicine that's gone, a draft or upload dealt with
+  elsewhere) reloads it rather than showing an error.
 - The same principles as the API: black on white, no colour that reads as
   good or bad, missing shown as missing, counts always shown, no streaks.
 - Tests render the real routes at an address inside StrictMode, against a
@@ -430,6 +456,7 @@ app/
   auth.py     sign-in link tokens and sessions (hashing, expiry, revoking)
   email.py    sending emails; EMAIL_BACKEND decides how
   dates.py    the user's local day (never use UTC's date for a "day")
+  medications.py reading medicines, and which were taken during a range
   periods.py  reading recorded periods, and the rules a new one must fit
   tracking.py which symptoms each user tracks, on which days
   trends.py   day-by-day facts for the trends charts

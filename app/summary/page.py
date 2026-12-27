@@ -5,7 +5,7 @@ written in their voice ("what I logged"), because they hand it over. Black
 on white, no colours and no words like "high" or "poor": only counts.
 
 Everything shown that a person or the catalog wrote (free-text symptoms,
-questions, insight sentences, lab results) goes through html.escape, so a question that
+questions, insight sentences, lab results, medicines) goes through html.escape, so a question that
 contains "<script>" is printed as text, never run.
 """
 
@@ -14,6 +14,7 @@ from decimal import Decimal
 from html import escape
 
 from app.labs.reports import LabReportOut, LabResultOut
+from app.medications import MedicationOut
 from app.summary.build import Summary
 from app.summary.sections import BowelSection, PeriodSection, RatingLine, SleepLine, SymptomLine
 
@@ -50,6 +51,8 @@ def render(summary: Summary) -> str:
         _ratings(summary.ratings, summary.sleep),
         _bowel(summary.bowel),
     ]
+    if summary.medications:
+        parts.append(_medications(summary.medications))
     if summary.periods.periods:
         parts.append(_periods(summary.periods))
     if summary.labs:
@@ -128,6 +131,25 @@ def _bowel(section: BowelSection) -> str:
     if section.no_movement_days:
         items.append(f"No bowel movement: {_days(section.no_movement_days)}")
     return _section("Bowel movements", _list(items) if items else "<p>Nothing logged.</p>")
+
+
+def _medications(meds: list[MedicationOut]) -> str:
+    """"Thyronorm, 50 mcg: since 3 Jun 2026": the name and dose as typed,
+    and the days as far as they're known."""
+    items = []
+    for med in meds:
+        name = f"{med.name}, {med.dose}" if med.dose else med.name
+        if med.stopped_on is None:
+            days = f"since {_day(med.started_on)}" if med.started_on else "start day not recorded"
+        elif med.started_on is None:
+            days = f"stopped {_day(med.stopped_on)}, start day not recorded"
+        else:
+            days = f"{_day(med.started_on)} to {_day(med.stopped_on)}"
+        items.append(f"{name}: {days}")
+    return _section(
+        "Medicines and supplements",
+        "<p>Taken on at least one of these days, as I typed them.</p>" + _list(items),
+    )
 
 
 def _periods(section: PeriodSection) -> str:
