@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import type { Message } from "../api/messages";
 import { fakeApi, renderAt } from "../test/helpers";
-import { CANT_SAVE } from "./DraftCard";
+import { CANT_SAVE, CANT_SAVE_PERIOD } from "./DraftCard";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -65,6 +65,35 @@ test("the card shows what will be saved, in words", async () => {
   expect(lines("Meals")).toEqual(["rajma chawal, in the afternoon, tagged legumes (like rajma, chana or dal)"]);
   // Nothing in it: no heading for it.
   expect(card().queryByRole("heading", { name: "Bowel movements" })).toBeNull();
+});
+
+test.each([
+  ["started", "Started that day"],
+  ["ended", "Ended that day"],
+] as const)("a period that %s is shown, and is something to log", async (period, line) => {
+  showDraft({ ...pending, draft: { day: { no_bowel_movement: false }, period }, not_mentioned: [] });
+  await shownCard();
+
+  expect(lines("Period")).toEqual([line]);
+  expect(card().queryByText("Nothing to log, just a check-in for that day.")).toBeNull();
+});
+
+test("a draft without a period has no period heading", async () => {
+  showDraft();
+  await (await shownCard()).findByText("Energy: 3 of 5");
+
+  expect(card().queryByRole("heading", { name: "Period" })).toBeNull();
+});
+
+test("a draft with a period that can't be saved points to the Periods page", async () => {
+  showDraft({ ...pending, draft: { ...pending.draft!, period: "ended" } }, {
+    "POST /messages/m1/confirm": { status: 422, body: { detail: "There's no period still going to end on that day." } },
+  });
+  await (await shownCard()).findByText("Energy: 3 of 5");
+
+  await userEvent.click(card().getByRole("button", { name: "Save" }));
+
+  expect(await card().findByRole("alert")).toHaveProperty("textContent", CANT_SAVE_PERIOD);
 });
 
 test("before saving, it says what will count as not there, and what won't be saved", async () => {

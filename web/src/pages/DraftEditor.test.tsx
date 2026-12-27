@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import type { Message } from "../api/messages";
 import { fakeApi, renderAt } from "../test/helpers";
-import { CANT_SAVE_EDITED } from "./DraftCard";
+import { CANT_SAVE_EDITED, CANT_SAVE_EDITED_PERIOD } from "./DraftCard";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -139,6 +139,8 @@ test("every kind of change is sent, exactly", async () => {
   await userEvent.click(editor().getByRole("button", { name: "Add a bowel movement" }));
   await userEvent.selectOptions(entry("Bowel movement 1").getByLabelText("Type"), "4");
   await userEvent.selectOptions(entry("Bowel movement 1").getByLabelText("When"), "morning");
+  // And the period it missed.
+  await userEvent.click(editor().getByLabelText("A period started that day"));
   await save();
 
   expect(await screen.findByText("Saved. Thank you!")).toBeDefined();
@@ -154,10 +156,38 @@ test("every kind of change is sent, exactly", async () => {
         { description: "chai" },
       ],
       bowel: [{ stool_type: 4, part_of_day: "morning", clock_time: null }],
+      period: "started",
       unclear: ["the thing from yesterday"],
     },
     log_date: "2026-12-21",
   });
+});
+
+test("a period starts as the draft had it, and can be changed or taken out", async () => {
+  const calls = await editDraft(undefined, { ...pending, draft: { ...pending.draft!, period: "started" } });
+  const period = within(editor().getByRole("group", { name: "Period" }));
+
+  expect(period.getByLabelText("A period started that day")).toHaveProperty("checked", true);
+  expect(period.getByText("Saving records it on your Periods page.")).toBeDefined();
+  await userEvent.click(period.getByLabelText("A period ended that day"));
+  expect(period.getByLabelText("A period started that day")).toHaveProperty("checked", false);
+  await userEvent.click(period.getByLabelText("Not mentioned"));
+  expect(period.queryByText("Saving records it on your Periods page.")).toBeNull();
+  await save();
+
+  await screen.findByText("Saved. Thank you!");
+  expect(sentEdits(calls)).toMatchObject({ draft: { period: null } });
+});
+
+test("a draft without a period starts at 'Not mentioned', and ended is sent as said", async () => {
+  const calls = await editDraft();
+
+  expect(editor().getByLabelText("Not mentioned")).toHaveProperty("checked", true);
+  await userEvent.click(editor().getByLabelText("A period ended that day"));
+  await save();
+
+  await screen.findByText("Saved. Thank you!");
+  expect(sentEdits(calls)).toMatchObject({ draft: { period: "ended" } });
 });
 
 test("a time is a part of the day or a clock time, never both", async () => {
@@ -274,4 +304,13 @@ test("if the edits can't be saved, it says so and the editor stays", async () =>
 
   await userEvent.click(editor().getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("if edits with a period can't be saved, it points to the Periods page", async () => {
+  await editDraft({ status: 422, body: { detail: "That overlaps a period you've already recorded." } });
+  await userEvent.click(editor().getByLabelText("A period started that day"));
+
+  await save();
+
+  expect(await screen.findByRole("alert")).toHaveProperty("textContent", CANT_SAVE_EDITED_PERIOD);
 });
