@@ -156,6 +156,7 @@ test("every kind of change is sent, exactly", async () => {
         { description: "chai" },
       ],
       bowel: [{ stool_type: 4, part_of_day: "morning", clock_time: null }],
+      doses: [],
       period: "started",
       unclear: ["the thing from yesterday"],
     },
@@ -188,6 +189,16 @@ test("a draft without a period starts at 'Not mentioned', and ended is sent as s
 
   await screen.findByText("Saved. Thank you!");
   expect(sentEdits(calls)).toMatchObject({ draft: { period: "ended" } });
+});
+
+test("doses in the draft are sent as they were", async () => {
+  const dose = { said: "my thyroid tablet", medication_id: "med-1", taken: true, part_of_day: "morning" as const };
+  const calls = await editDraft(undefined, { ...pending, draft: { ...pending.draft!, doses: [dose] } });
+
+  await save();
+
+  await screen.findByText("Saved. Thank you!");
+  expect(sentEdits(calls)).toMatchObject({ draft: { doses: [dose] } });
 });
 
 test("a time is a part of the day or a clock time, never both", async () => {

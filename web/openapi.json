@@ -2832,6 +2832,14 @@
             "maxItems": 20,
             "title": "Bowel"
           },
+          "doses": {
+            "items": {
+              "$ref": "#/components/schemas/DraftDose"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Doses"
+          },
           "period": {
             "anyOf": [
               {
@@ -2889,6 +2897,14 @@
             "type": "array",
             "maxItems": 20,
             "title": "Bowel"
+          },
+          "doses": {
+            "items": {
+              "$ref": "#/components/schemas/DraftDose"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Doses"
           },
           "period": {
             "anyOf": [
@@ -3115,6 +3131,62 @@
         "type": "object",
         "title": "DraftDay",
         "description": "How the day went. Left out means not reported, which is not the same as low."
+      },
+      "DraftDose": {
+        "properties": {
+          "part_of_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartOfDay"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clock_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clock Time"
+          },
+          "said": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Said"
+          },
+          "medication_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medication Id"
+          },
+          "taken": {
+            "type": "boolean",
+            "title": "Taken"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "said",
+          "taken"
+        ],
+        "title": "DraftDose",
+        "description": "A dose of one of the person's medicines, taken or not."
       },
       "DraftMeal": {
         "properties": {

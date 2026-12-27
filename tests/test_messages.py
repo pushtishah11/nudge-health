@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from app.api.deps import get_session
 from app.api.messages import DAILY_LIMIT, get_drafter
 from app.chat import reply
-from app.chat.confirm import NOTHING_TO_END
+from app.chat.confirm import NO_MEDICINE, NOTHING_TO_END
 from app.chat.parse import DraftingFailed
 from app.claude import DrafterNotConfigured
 from app.chat.prompt import LlmReply
@@ -272,9 +272,15 @@ def test_a_draft_that_cant_be_saved_is_refused(client, auth_headers, user, today
     bad_shape = client.post(f"/messages/{message_id}/confirm", json={"draft": {"day": {"energy": 9}}}, headers=headers)
     # No period is going, so there's none to end.
     no_period = client.post(f"/messages/{message_id}/confirm", json={"draft": {"period": "ended"}}, headers=headers)
+    no_medicine = client.post(
+        f"/messages/{message_id}/confirm",
+        json={"draft": {"doses": [{"said": "my tablet", "taken": True}]}},
+        headers=headers,
+    )
 
-    assert [r.status_code for r in (future, unknown, bad_shape, no_period)] == [422, 422, 422, 422]
+    assert [r.status_code for r in (future, unknown, bad_shape, no_period, no_medicine)] == [422] * 5
     assert no_period.json()["detail"] == NOTHING_TO_END
+    assert no_medicine.json()["detail"] == NO_MEDICINE
     assert client.get("/messages", headers=headers).json()[1]["status"] == "pending"
 
 

@@ -61,7 +61,8 @@ export function DraftEditor({ draft, logDate, latestDay, catalog, names, busy, o
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    onSave({ day, symptoms, meals, bowel, period, unclear: draft.unclear ?? [] }, date);
+    // Doses can't be changed here yet, so they're sent as the draft had them.
+    onSave({ day, symptoms, meals, bowel, doses: draft.doses ?? [], period, unclear: draft.unclear ?? [] }, date);
   }
 
   const groups = [{ key: "core", name: "Gut and general", symptoms: catalog.core }, ...catalog.packs];

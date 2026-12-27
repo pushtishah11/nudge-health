@@ -750,6 +750,8 @@ export interface components {
             meals?: components["schemas"]["DraftMeal"][];
             /** Bowel */
             bowel?: components["schemas"]["DraftBowel"][];
+            /** Doses */
+            doses?: components["schemas"]["DraftDose"][];
             /** Period */
             period?: ("started" | "ended") | null;
             /** Unclear */
@@ -769,6 +771,8 @@ export interface components {
             meals?: components["schemas"]["DraftMeal"][];
             /** Bowel */
             bowel?: components["schemas"]["DraftBowel"][];
+            /** Doses */
+            doses?: components["schemas"]["DraftDose"][];
             /** Period */
             period?: ("started" | "ended") | null;
             /** Unclear */
@@ -823,6 +827,21 @@ export interface components {
              * @default false
              */
             no_bowel_movement: boolean;
+        };
+        /**
+         * DraftDose
+         * @description A dose of one of the person's medicines, taken or not.
+         */
+        DraftDose: {
+            part_of_day?: components["schemas"]["PartOfDay"] | null;
+            /** Clock Time */
+            clock_time?: string | null;
+            /** Said */
+            said: string;
+            /** Medication Id */
+            medication_id?: string | null;
+            /** Taken */
+            taken: boolean;
         };
         /** DraftMeal */
         DraftMeal: {

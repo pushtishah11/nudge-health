@@ -12,6 +12,7 @@ To store a draft: draft.model_dump(mode="json"). To read one back:
 Draft.model_validate(message.parsed).
 """
 
+import uuid
 from datetime import time
 from decimal import Decimal
 from typing import Literal
@@ -102,6 +103,20 @@ class DraftBowel(_Timed):
     stool_type: int | None = Field(default=None, ge=1, le=7)
 
 
+class DraftDose(_Timed):
+    """A dose of one of the person's medicines, taken or not."""
+
+    # The medicine in their own words ("my thyroid tablet"), kept so the
+    # confirm screen can show what they said.
+    said: str = Field(min_length=1, max_length=200)
+    # Which of their medicines it was. Matched by name in our code, or chosen
+    # by the person on the confirm screen; a dose can't be saved without it.
+    medication_id: uuid.UUID | None = None
+    # False only when they said they didn't take it ("forgot my iron"). Not
+    # mentioning a medicine says nothing, so it's never saved as not taken.
+    taken: bool
+
+
 class Draft(_Strict):
     """One reply's worth of logging, all for the message's log_date.
 
@@ -112,6 +127,7 @@ class Draft(_Strict):
     symptoms: list[DraftSymptom] = Field(default_factory=list, max_length=30)
     meals: list[DraftMeal] = Field(default_factory=list, max_length=20)
     bowel: list[DraftBowel] = Field(default_factory=list, max_length=20)
+    doses: list[DraftDose] = Field(default_factory=list, max_length=20)
     # What they said about a period on this day: one started, or the one
     # still going ended. Left out when they didn't mention one. Anything about
     # another day ("day 3", "started yesterday") goes in unclear, since
