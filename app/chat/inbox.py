@@ -21,7 +21,9 @@ from sqlalchemy.orm import Session
 from app.chat import reply
 from app.chat.parse import DraftingFailed
 from app.chat.prompt import LlmReply
+from app.chat.draft import Draft
 from app.dates import check_in_day
+from app.medications import match_medicine, recorded_medications, taken_between
 from app.models import Message, User
 from app.models.chat import Direction, DraftStatus, RedFlagBy
 from app.safety.red_flags import DOCTOR_REPLY, check, check_draft
@@ -73,9 +75,21 @@ def draft_message(session: Session, user: User, message: Message, drafter: Draft
     if flag := check_draft(result.draft):
         return _red_flag(session, message, flag, RedFlagBy.RULES)
 
-    message.parsed = result.draft.model_dump(mode="json")
+    draft = _with_medicines(session, user, message.log_date, result.draft)
+    message.parsed = draft.model_dump(mode="json")
     message.status = DraftStatus.PENDING
     return send_reply(session, message, reply.GOT_IT)
+
+
+def _with_medicines(session: Session, user: User, day: date, draft: Draft) -> Draft:
+    """Each dose matched by name to one of the medicines this person takes
+    on that day, in plain code. The model never sees their list, and an
+    unmatched dose is left for them to choose on the confirm screen."""
+    if not draft.doses:
+        return draft
+    taking = taken_between(recorded_medications(session, user.id), day, day)
+    doses = [d.model_copy(update={"medication_id": match_medicine(taking, d.said)}) for d in draft.doses]
+    return draft.model_copy(update={"doses": doses})
 
 
 def _red_flag(session: Session, message: Message, flag: str, by: RedFlagBy) -> Message:

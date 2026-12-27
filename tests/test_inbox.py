@@ -12,7 +12,7 @@ from app.chat.inbox import draft_message, save_inbound
 from app.chat.parse import DraftingFailed
 from app.claude import DrafterNotConfigured
 from app.chat.prompt import LlmReply
-from app.models import Message, User
+from app.models import Medication, Message, User
 from app.packs.sync import sync
 from app.safety.red_flags import DOCTOR_REPLY
 from app.tracking import start_tracking
@@ -86,6 +86,54 @@ def test_a_reply_becomes_a_pending_draft(session, user):
     assert message.parsed["day"]["energy"] == 2
     assert message.parsed["symptoms"][0]["symptom_key"] == "bloating"
     assert answer.body == reply.GOT_IT
+
+
+def _medicine(session, user, name, **days) -> Medication:
+    medicine = Medication(user_id=user.id, name=name, **days)
+    session.add(medicine)
+    session.flush()
+    return medicine
+
+
+def test_a_dose_is_matched_to_the_medicine_named_in_it(session, user):
+    thyronorm = _medicine(session, user, "Thyronorm")
+    _medicine(session, user, "Iron")
+    drafter = FakeDrafter({"red_flag": None, "draft": {"doses": [
+        {"said": "my Thyronorm", "taken": True, "part_of_day": "morning"},
+        {"said": "my thyroid tablet", "taken": True},
+    ]}})
+
+    message, _ = _receive(session, user, "took my Thyronorm this morning", drafter)
+
+    named, unnamed = message.parsed["doses"]
+    assert (named["medication_id"], named["said"], named["part_of_day"]) == (str(thyronorm.id), "my Thyronorm", "morning")
+    # Not guessed: the person chooses on the confirm screen.
+    assert unnamed["medication_id"] is None
+
+
+def test_only_medicines_taken_that_day_are_matched(session, user):
+    _medicine(session, user, "Iron", stopped_on=date(2026, 12, 9))
+    _medicine(session, user, "Zinc", started_on=date(2026, 12, 11))
+    current = _medicine(session, user, "Metformin", started_on=DEC_10, stopped_on=DEC_10)
+    drafter = FakeDrafter({"red_flag": None, "draft": {"doses": [
+        {"said": "iron", "taken": True}, {"said": "zinc", "taken": True}, {"said": "metformin", "taken": False},
+    ]}})
+
+    message, _ = _receive(session, user, "iron, zinc, no metformin", drafter)
+
+    assert [d["medication_id"] for d in message.parsed["doses"]] == [None, None, str(current.id)]
+
+
+def test_another_users_medicine_is_never_matched(session, user):
+    someone_else = User(channel="in_app", timezone="Asia/Kolkata", consent_at=EVENING)
+    session.add(someone_else)
+    session.flush()
+    _medicine(session, someone_else, "Iron")
+    drafter = FakeDrafter({"red_flag": None, "draft": {"doses": [{"said": "iron", "taken": True}]}})
+
+    message, _ = _receive(session, user, "took iron", drafter)
+
+    assert message.parsed["doses"][0]["medication_id"] is None
 
 
 def test_our_reply_is_saved_on_the_same_channel_and_day(session, user):

@@ -50,6 +50,19 @@ def test_a_period_comes_through_and_the_schema_offers_it():
     assert "started" in str(period) and "ended" in str(period)
 
 
+def test_a_medicine_id_from_the_model_is_never_kept():
+    # It never sees the person's medicines, so any id it gives is made up.
+    made_up = {"red_flag": None, "draft": {"doses": [
+        {"said": "Thyronorm", "taken": True, "medication_id": "00000000-0000-0000-0000-000000000001"},
+    ]}}
+    client, _ = fake_client(message(text(made_up)))
+
+    reply = make_draft("took my Thyronorm", DAY, set(), client=client)
+
+    [dose] = reply.draft.doses
+    assert (dose.said, dose.taken, dose.medication_id) == ("Thyronorm", True, None)
+
+
 def test_request_shape():
     client, messages = fake_client(message(text(GOOD)))
     make_draft(TEXT, DAY, {"bloating"}, client=client)

@@ -151,6 +151,18 @@ blobs 5, mushy or loose 6, watery 7. If they said they didn't go at all \
 ("potty nahi hui", "didn't go"), set day.no_bowel_movement to true and add \
 no entries.
 
+## Medicines
+
+One entry in doses for each medicine or supplement they said they took, or \
+said they didn't take, on the date being logged.
+- said: the medicine in their own words, exactly ("my thyroid tablet", \
+"Thyronorm", "iron ki goli").
+- taken: true if they took it ("took", "had", "li", "kha li"); false only if \
+they said they didn't ("forgot", "skipped", "nahi li", "bhool gayi").
+- medication_id: always null. Our code works out which medicine it was.
+Never add a dose for a medicine they didn't mention, and never comment on \
+whether they took it. A medicine taken on another day goes in unclear.
+
 ## Periods
 
 Set period only when they said a period started or ended on the date being \
@@ -167,7 +179,7 @@ Monday") goes in unclear.
 ## Notes and unclear
 
 day.notes: short context about the day in their own words that fits nowhere \
-else ("exam day", "travelled", "took my thyroid tablet"). \
+else ("exam day", "travelled", "slept at a friend's"). \
 Never your own comments.
 
 unclear: one short line for each thing you couldn't place: another day, \

@@ -92,7 +92,7 @@ def make_draft(
         raise _failed(f"invalid draft: {error.error_count()} errors") from None
 
     _log_usage(response)
-    return reply.model_copy(update={"draft": _unknown_keys_as_text(reply.draft)})
+    return reply.model_copy(update={"draft": _no_medicine_ids(_unknown_keys_as_text(reply.draft))})
 
 
 def _unknown_keys_as_text(draft: Draft) -> Draft:
@@ -109,6 +109,13 @@ def _unknown_keys_as_text(draft: Draft) -> Draft:
         for s in draft.symptoms
     ]
     return draft.model_copy(update={"symptoms": symptoms})
+
+
+def _no_medicine_ids(draft: Draft) -> Draft:
+    """The model never sees the person's medicines, so any id it gave is
+    made up: it's emptied, and our code matches the dose by name."""
+    doses = [d.model_copy(update={"medication_id": None}) for d in draft.doses]
+    return draft.model_copy(update={"doses": doses})
 
 
 def _failed(reason: str) -> DraftingFailed:
