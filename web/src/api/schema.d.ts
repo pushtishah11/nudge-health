@@ -319,6 +319,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/lab-reports/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Report
+         * @description Upload a lab report PDF. It comes back as a draft to check, or as
+         *     failed, to type in from the PDF.
+         */
+        post: operations["upload_report_lab_reports_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lab-reports/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Drafts
+         * @description Uploaded reports not yet checked, newest upload first.
+         */
+        get: operations["list_drafts_lab_reports_drafts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lab-reports/{report_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report File
+         * @description The report's PDF, to check a draft against. Any report with one.
+         */
+        get: operations["report_file_lab_reports__report_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages": {
         parameters: {
             query?: never;
@@ -660,6 +721,23 @@ export interface components {
             /** Tags */
             tags?: components["schemas"]["MealTag"][];
         };
+        /** DraftResult */
+        DraftResult: {
+            /** Marker */
+            marker: string;
+            /** Marker Key */
+            marker_key: string | null;
+            /** Value */
+            value: string;
+            /** Unit */
+            unit: string | null;
+            /** Low */
+            low: string | null;
+            /** High */
+            high: string | null;
+            /** Page */
+            page: number;
+        };
         /**
          * DraftSymptom
          * @description A catalog symptom by its key, or the user's own words for anything else.
@@ -705,6 +783,35 @@ export interface components {
             counts: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * LabDraft
+         * @description What the model returns. Every field has to be given, even if empty,
+         *     so it decides each one instead of leaving it out.
+         */
+        LabDraft: {
+            /** Collected On */
+            collected_on: string | null;
+            /** Lab Name */
+            lab_name: string | null;
+            /** Results */
+            results: components["schemas"]["DraftResult"][];
+        };
+        /** LabDraftOut */
+        LabDraftOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Status */
+            status: string;
+            /**
+             * Uploaded At
+             * Format: date-time
+             */
+            uploaded_at: string;
+            draft: components["schemas"]["LabDraft"] | null;
         };
         /** LabReportIn */
         LabReportIn: {
@@ -1832,6 +1939,105 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_report_lab_reports_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                nudge_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/pdf": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabDraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_drafts_lab_reports_drafts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                nudge_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabDraftOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_file_lab_reports__report_id__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: {
+                nudge_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
             };
             /** @description Validation Error */
             422: {

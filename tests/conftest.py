@@ -63,6 +63,14 @@ def test_database():
     engine.dispose()
 
 
+@pytest.fixture(autouse=True)
+def lab_files(tmp_path, monkeypatch):
+    """Every test keeps uploaded PDFs in its own empty folder, never the repo's."""
+    folder = tmp_path / "lab_files"
+    monkeypatch.setattr(settings, "lab_files_dir", folder)
+    return folder
+
+
 @pytest.fixture
 def session():
     """A database session whose changes are all thrown away after the test.
