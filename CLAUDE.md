@@ -124,16 +124,28 @@ symptoms, trouble swallowing, repeated vomiting.
   logged meals without it") and ends "A possible pattern, not proof."
 - `app/insights/days.py` is where the missing-data rules live: only confirmed
   check-ins exist, a symptom is True/False only on days it was tracked, a meal tag
-  only on days with meals logged. Otherwise the answer is None and insights leave
-  the day out. A new insight builds on `Day` and never re-reads the tables.
+  only on days with meals logged, the stress rating only on days it was given.
+  Otherwise the answer is None and insights leave the day out. A new insight
+  builds on `Day` and never re-reads the tables.
 - One file per insight type, each a pure function from days to `Finding`s, listed
-  in `INSIGHTS` in `app/insights/refresh.py`. The first is symptom x meal tag.
-- An insight is shown only past fixed thresholds, kept as named constants: at
-  least 5 days on each side, the symptom on at least 3 days with the tag, and at
-  least 25 points more often with it. About 100 pairs are compared, so some
-  patterns will be chance; the thresholds reduce that but can't remove it.
+  in `INSIGHTS` in `app/insights/refresh.py`:
+  - symptom x meal tag (`meal_tags.py`): days with the tag against days with
+    meals logged but none with it.
+  - symptom x stress (`stress.py`): days rated 4 or 5 against days rated 1 to
+    3, the person's own scale split down the middle. The sentence gives the
+    numbers and never says "high stress". Energy and mood aren't compared:
+    each would add another pair per symptom, another chance for a pattern
+    that's only chance.
+- Every two-sided insight counts and judges through `app/insights/compare.py`,
+  so they share one set of thresholds, kept as named constants: at least 5 days
+  on each side, the symptom on at least 3 days of the first kind, and at least
+  25 points more often on them. Each tracked symptom is compared with the 8
+  meal tags and with stress, 9 pairs each (about 100 for a dozen symptoms),
+  so some patterns will be chance; the thresholds reduce that but can't
+  remove it.
 - Only "more often" is shown. "Less often with dairy" reads like a reason to eat
-  dairy, which is advice. Sentences never say cause or trigger.
+  dairy, which is advice. Sentences never say cause or trigger, and the stress
+  one never says anything about lowering stress.
 - Insights are recounted when read (`GET /insights`), so every place that changes
   a check-in doesn't need to remember to. A row is kept per type and subject; one
   that stops passing is deleted unless dismissed, so a dismissal sticks.
