@@ -34,20 +34,33 @@ def find(days: list[Day], window_days: int) -> list[Finding]:
 
 
 def _finding(key: str, tag: MealTag, counts: dict[str, int], window_days: int) -> Finding:
-    label = SYMPTOM_LABELS.get(key, key.replace("_", " ").capitalize())
-    text = (
-        f"In the last {window_days} days: {label} on {counts['symptom_with']} of the "
-        f"{counts['days_with']} days you logged {MEAL_TAG_NAMES[tag]}, and on "
-        f"{counts['symptom_without']} of the {counts['days_without']} days you logged "
-        f"meals without it. A possible pattern, not proof."
-    )
     return Finding(
         type=TYPE,
         subject=f"{key}+{tag.value}",
-        text=text,
+        text=_sentence(key, tag, counts, window_days, who="you"),
         counts={**counts, "window_days": window_days},
         strength=difference(counts),
     )
+
+
+def _sentence(key: str, tag: MealTag, counts: dict[str, int], window_days: int, *, who: str) -> str:
+    """The pattern in words: to the person ("you") on Patterns, or in their
+    own voice ("I") on the summary. One sentence, so the two can't differ in
+    anything but the voice."""
+    label = SYMPTOM_LABELS.get(key, key.replace("_", " ").capitalize())
+    return (
+        f"In the last {window_days} days: {label} on {counts['symptom_with']} of the "
+        f"{counts['days_with']} days {who} logged {MEAL_TAG_NAMES[tag]}, and on "
+        f"{counts['symptom_without']} of the {counts['days_without']} days {who} logged "
+        f"meals without it. A possible pattern, not proof."
+    )
+
+
+def in_my_words(subject: str, counts: dict[str, int]) -> str:
+    """The insight's sentence in the person's own voice, for the summary they
+    hand a doctor, which speaks as them throughout."""
+    key, tag = subject.split("+")
+    return _sentence(key, MealTag(tag), counts, counts["window_days"], who="I")
 
 
 def question(subject: str, counts: dict[str, int]) -> str:

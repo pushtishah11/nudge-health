@@ -171,6 +171,10 @@ symptoms, trouble swallowing, repeated vomiting.
   Each type has a question template beside its sentence, listed in `QUESTIONS`
   in `refresh.py`. It asks, never concludes: "Bloating on 8 of the 11 days I
   logged dairy, and on 3 of the 14 days without it. Could they be related?"
+- Each type also has its sentence in the person's own voice ("days I logged
+  dairy"), for the summary, listed in `IN_MY_WORDS`. Both voices come from
+  one function, so they differ only in "you" and "I". A test fails if a type
+  is missing its question or its sentence in their voice.
 
 ## Doctor summary
 
@@ -190,8 +194,9 @@ symptoms, trouble swallowing, repeated vomiting.
   flagged message logged is counted like any other day. Every
   safety rule needs a name in `RED_FLAG_NAMES` (`app/summary/sections.py`);
   a test fails if one is missing.
-- Insights appear word for word with their own 90-day window, which their
-  sentence names. Open doctor questions appear whatever their date.
+- Insights appear in the person's voice (`IN_MY_WORDS`), with the counts
+  Patterns shows and their own 90-day window, which their sentence names.
+  Open doctor questions appear whatever their date.
 - Lab reports whose sample was taken in the range appear oldest first, each
   result with its report's own range and where it sits against it, read with
   `confirmed_reports` like the Labs page. The section is left out when empty.

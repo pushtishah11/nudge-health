@@ -39,20 +39,32 @@ def find(days: list[Day], window_days: int) -> list[Finding]:
 
 
 def _finding(key: str, counts: dict[str, int], window_days: int) -> Finding:
-    label = SYMPTOM_LABELS.get(key, key.replace("_", " ").capitalize())
-    text = (
-        f"In the last {window_days} days: {label} on {counts['symptom_with']} of the "
-        f"{counts['days_with']} days you rated your stress 4 or 5, and on "
-        f"{counts['symptom_without']} of the {counts['days_without']} days you rated it "
-        f"1 to 3. A possible pattern, not proof."
-    )
     return Finding(
         type=TYPE,
         subject=f"{key}+stress",
-        text=text,
+        text=_sentence(key, counts, window_days, who="you", whose="your"),
         counts={**counts, "window_days": window_days},
         strength=difference(counts),
     )
+
+
+def _sentence(key: str, counts: dict[str, int], window_days: int, *, who: str, whose: str) -> str:
+    """The pattern in words: to the person ("you", "your") on Patterns, or in
+    their own voice ("I", "my") on the summary. One sentence, so the two
+    can't differ in anything but the voice."""
+    label = SYMPTOM_LABELS.get(key, key.replace("_", " ").capitalize())
+    return (
+        f"In the last {window_days} days: {label} on {counts['symptom_with']} of the "
+        f"{counts['days_with']} days {who} rated {whose} stress 4 or 5, and on "
+        f"{counts['symptom_without']} of the {counts['days_without']} days {who} rated it "
+        f"1 to 3. A possible pattern, not proof."
+    )
+
+
+def in_my_words(subject: str, counts: dict[str, int]) -> str:
+    """The insight's sentence in the person's own voice, for the summary they
+    hand a doctor, which speaks as them throughout."""
+    return _sentence(subject.removesuffix("+stress"), counts, counts["window_days"], who="I", whose="my")
 
 
 def question(subject: str, counts: dict[str, int]) -> str:

@@ -76,8 +76,7 @@ def render(summary: Summary) -> str:
     if summary.insights:
         parts.append(_section(
             "Possible patterns",
-            # Word for word, so "you" in them means me: say whose they are.
-            "<p>As Nudge showed them to me, counted from what I logged (no AI):</p>"
+            "<p>Counted by Nudge from what I logged (no AI):</p>"
             + _list(i.text for i in summary.insights),
         ))
     if summary.questions:

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.dates import local_today
 from app.insights.days import check_in_days
-from app.insights.refresh import refresh
+from app.insights.refresh import IN_MY_WORDS, refresh
 from app.labs.reports import LabReportOut, confirmed_reports
 from app.medications import MedicationOut, recorded_medications, taken_between
 from app.models import User
@@ -34,6 +34,8 @@ NOT_A_DIAGNOSIS = "Made from what I logged in Nudge. Not a diagnosis."
 
 class InsightLine(BaseModel):
     id: uuid.UUID
+    # The pattern's sentence in the person's own voice ("days I logged
+    # dairy"), as the rest of the summary is: the same counts as on Patterns.
     text: str
 
 
@@ -78,6 +80,8 @@ def build_summary(
     ratings, sleep = sections.ratings(session, user.id, days)
     # Insights keep their own 90-day window. Each sentence says so ("In the
     # last 90 days: ..."), so it reads right whatever range the summary has.
+    # Recounting saves them as Patterns words them; the summary has each in
+    # the person's voice.
     insights = refresh(session, user, today=today)
     return Summary(
         start=start,
@@ -97,6 +101,6 @@ def build_summary(
         # even when the range ends earlier.
         periods=sections.periods(session, user.id, start, end, today),
         red_flags=sections.red_flags(session, user.id, start, end),
-        insights=[InsightLine(id=row.id, text=row.text) for row in insights],
+        insights=[InsightLine(id=row.id, text=IN_MY_WORDS[row.type](row.subject, row.counts)) for row in insights],
         questions=sections.open_questions(session, user.id),
     )

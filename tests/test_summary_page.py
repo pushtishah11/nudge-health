@@ -135,6 +135,7 @@ def test_red_flags_insights_and_questions():
     ))
 
     assert "<li>3 Dec 2026: blood in stool</li>" in page
+    assert "<p>Counted by Nudge from what I logged (no AI):</p>" in page
     assert "<li>In the last 90 days: Bloating on 8 of the 11 days.</li>" in page
     assert "<ol><li>First?</li><li>Second?</li></ol>" in page
 

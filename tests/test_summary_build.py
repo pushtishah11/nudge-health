@@ -74,14 +74,21 @@ def test_the_summary_covers_its_range(session, user):
     assert (summary.sleep.days_reported, summary.bowel.entries) == (0, 0)
 
 
-def test_insights_are_recounted_and_shown_word_for_word(session, user):
+def test_insights_are_recounted_and_shown_in_my_own_voice(session, user):
     summary = build_summary(session, user, START, END, today=TODAY)
 
     [row] = session.scalars(select(Insight).where(Insight.user_id == user.id))
-    assert [(i.id, i.text) for i in summary.insights] == [(row.id, row.text)]
-    # Counted over its own 90-day window, which its sentence names: Dec 10 is
-    # in it, though it's after the summary's range.
-    assert row.text.startswith("In the last 90 days: Bloating on 5 of the 5 days you logged dairy")
+    # The same pattern and counts as Patterns shows, in the voice the whole
+    # summary has. Counted over its own 90-day window, which its sentence
+    # names: Dec 10 is in it, though it's after the summary's range.
+    assert row.text == (
+        "In the last 90 days: Bloating on 5 of the 5 days you logged dairy, and on 0 of the 5 days "
+        "you logged meals without it. A possible pattern, not proof."
+    )
+    assert [(i.id, i.text) for i in summary.insights] == [(row.id, (
+        "In the last 90 days: Bloating on 5 of the 5 days I logged dairy, and on 0 of the 5 days "
+        "I logged meals without it. A possible pattern, not proof."
+    ))]
 
 
 def test_a_dismissed_insight_is_left_out(session, user):
