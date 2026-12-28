@@ -64,7 +64,7 @@ export function Trends() {
     const checkIns = trends.days.filter((day) => day.checked_in).length;
     body = (
       <>
-        <section aria-labelledby="check-ins">
+        <section aria-labelledby="check-ins" className="trend-group">
           <h2 id="check-ins">Check-ins</h2>
           <p>
             Check-ins on {checkIns} of {trends.days.length} days.
@@ -74,7 +74,7 @@ export function Trends() {
         {/* Only for someone with a period recorded in the range, since not
             everyone gets them. */}
         {trends.days.some((day) => day.period) && (
-          <section aria-labelledby="periods">
+          <section aria-labelledby="periods" className="trend-group">
             <h2 id="periods">Periods</h2>
             <ul className="legend">
               <li>
@@ -85,7 +85,7 @@ export function Trends() {
             <PeriodChart days={trends.days} />
           </section>
         )}
-        <section aria-labelledby="symptoms">
+        <section aria-labelledby="symptoms" className="trend-group">
           <h2 id="symptoms">Symptoms</h2>
           <ul className="legend">
             <li>Bar: there that day. Its height is how bad it was at its worst: mild, moderate or severe.</li>
@@ -103,7 +103,7 @@ export function Trends() {
             on your <Link to="/doctor">summary</Link>.
           </p>
         </section>
-        <section aria-labelledby="days">
+        <section aria-labelledby="days" className="trend-group">
           <h2 id="days">How the days were</h2>
           <ul className="legend">
             <li>A dot is what you gave that day: a score, 1 at the bottom, or the hours you slept.</li>
@@ -114,7 +114,7 @@ export function Trends() {
           ))}
           <SleepChart days={trends.days} />
         </section>
-        <section aria-labelledby="bowel">
+        <section aria-labelledby="bowel" className="trend-group">
           <h2 id="bowel">Bowel movements</h2>
           <ul className="legend">
             <li>A dot is a bowel movement, on the row of its Bristol type.</li>
@@ -126,7 +126,7 @@ export function Trends() {
         {/* Only for someone with an activity logged in the range, so a page
             without any doesn't look like a gap to fill. */}
         {trends.days.some((day) => day.activities.length > 0) && (
-          <section aria-labelledby="activity">
+          <section aria-labelledby="activity" className="trend-group">
             <h2 id="activity">Activity</h2>
             <ul className="legend">
               <li>A dot is a day you logged an activity. Its tooltip, or the list, says what, in your words.</li>
@@ -138,7 +138,7 @@ export function Trends() {
         {/* Only for someone who said a dose in the range, since not everyone
             takes medicines. */}
         {trends.medicines.length > 0 && (
-          <section aria-labelledby="medicines">
+          <section aria-labelledby="medicines" className="trend-group">
             <h2 id="medicines">Medicines</h2>
             <ul className="legend">
               <li>A dot on the top row: you said you took it that day.</li>
@@ -158,7 +158,7 @@ export function Trends() {
   }
 
   return (
-    <main>
+    <main className="wide">
       <h1>Trends</h1>
       <p>{ABOUT}</p>
       <fieldset className="range-choice">
