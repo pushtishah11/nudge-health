@@ -113,7 +113,7 @@ export function Summary({ version, lastVisit }: { version: number; lastVisit: st
         </button>
       </form>
       {lastVisit && (
-        <button type="button" disabled={busy} onClick={() => sinceLastVisit(lastVisit)}>
+        <button type="button" className="since-last-visit" disabled={busy} onClick={() => sinceLastVisit(lastVisit)}>
           Since my last visit ({dayWithYear(lastVisit)})
         </button>
       )}
