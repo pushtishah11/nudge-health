@@ -27,7 +27,7 @@ The LLM only turns messages and lab PDFs into drafts. Plain code does everything
 ```
 message in (in-app / WhatsApp / iMessage)
   -> save the raw message
-  -> safety check -> red flag? send the "see a doctor" reply and stop
+  -> safety check -> red flag? send the "see a doctor" reply first, then go on
   -> LLM turns it into a draft (messages.parsed), or raises a flag the rules missed
   -> the draft goes through the rules again (a severe pain symptom is a red flag)
   -> "Got it, anything to fix?"
@@ -41,12 +41,19 @@ Lab PDFs follow the same path: extract, draft, confirm, save.
 
 ## Safety rules
 
-If a user mentions any of these, it is NOT a normal log:
+If a user mentions any of these, the reply says to see a doctor first:
 blood in stool, severe or worsening pain, unexplained weight loss, fever with gut
 symptoms, trouble swallowing, repeated vomiting.
 
-- Reply that this sounds worth getting checked by a doctor soon, then stop.
-- Record the red flag on the message. Do not create any log entries from it.
+- The reply starts with the doctor advice (`DOCTOR_REPLY`): this sounds worth
+  getting checked by a doctor soon, and urgent care if it feels severe or is
+  getting worse quickly.
+- Record the red flag on the message. It is still drafted, and once the person
+  confirms it, saved like any other log, so it shows on Trends and the doctor
+  summary and counts in Patterns. Leaving it out would make a bad day look
+  like a missing one.
+- If drafting fails, the person still gets the doctor reply, then that nothing
+  was logged from the message.
 - These rules live only in `app/safety/red_flags.py`, run before the LLM, and every
   rule has tests, including Hinglish phrasings in both scripts. A rule with no
   messages that fire it fails the tests. When a rule changes, add the phrasing
@@ -65,8 +72,7 @@ symptoms, trouble swallowing, repeated vomiting.
   (`check_draft`): all its free text, and a catalog pain symptom (stomach pain,
   pelvic pain, period cramps) at severity 3 counts as severe pain.
 - The LLM is a backup: while drafting, it can also raise a red flag for wording
-  the rules missed. It can only add a flag, never remove one, and a flagged
-  message still creates no log entries.
+  the rules missed. It can only add a flag, never remove or replace one.
 - Never loosen a safety rule or delete its test without an explicit OK.
 
 ## The drafter
@@ -126,7 +132,8 @@ symptoms, trouble swallowing, repeated vomiting.
   into its day. Fixing a draft by chatting isn't built: the draft is edited.
 - Each message is a paid AI call, so a user can send 20 in 24 hours. After that
   the answer is 429 and nothing is saved. If the drafter isn't set up, the
-  answer is 503 and the message is kept.
+  answer is 503 and the message is kept, unless it was a red flag: then the
+  doctor reply is still sent.
 
 ## Insights
 
@@ -179,7 +186,8 @@ symptoms, trouble swallowing, repeated vomiting.
   the days they were logged, with nothing to count against.
 - The header says "Check-ins on X of Y days", so missing days show as missing,
   and "Made from what I logged in Nudge. Not a diagnosis."
-- Red flags are shown as day and kind only, never the message text. Every
+- Red flags are shown as day and kind only, never the message text. What a
+  flagged message logged is counted like any other day. Every
   safety rule needs a name in `RED_FLAG_NAMES` (`app/summary/sections.py`);
   a test fails if one is missing.
 - Insights appear word for word with their own 90-day window, which their
@@ -459,7 +467,9 @@ symptoms, trouble swallowing, repeated vomiting.
   tracked symptoms that will count as not there, and what couldn't be placed.
   Save, Edit or Discard. Edit can change anything, add what was missed and
   move the draft to another day, up to the person's own today; the API checks
-  the edited draft again, safety rules included. A period started or ended
+  the edited draft again, safety rules included. A red-flagged draft is a
+  card like any other, under the doctor reply, and one that turns out to be
+  a red flag on Save is still saved, with the doctor reply. A period started or ended
   is shown and can be changed there too; when a draft with one can't be
   saved, the card points to the Periods page, since that's what it can't see.
   A dose shows as its medicine's name, taken or not taken. One not matched
