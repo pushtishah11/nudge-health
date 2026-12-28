@@ -48,6 +48,14 @@ MUST_FIRE = {
         "मल में खून नहीं था",  # negation, as above
         "potty में खून",
         "पॉटी mein blood tha",
+        "dast mein khoon aa raha hai",
+        "dast me blood tha",
+        "khooni dast ho rahe hain",
+        "khuni potty hui",
+        "khooni motions since morning",
+        "खूनी दस्त हो रहे हैं",
+        "खूनी पॉटी हुई",
+        "khooni दस्त",
     ],
     "severe_pain": [
         "severe stomach pain since dinner",
@@ -55,6 +63,17 @@ MUST_FIRE = {
         "worst pain I've had in my belly",
         "pain is getting worse every hour",
         "my stomach is killing me",
+        "unbearable headache since morning",
+        "worst headache of my life",
+        "headache getting worse all day",
+        "severe stomachache after dinner",
+        "terrible tummyache since lunch",
+        "the bellyache is unbearable",
+        "severe backache",
+        "severe migraine today",
+        "migraines are getting worse",
+        "bahut tez headache",
+        "migraine badh raha hai",
         "pet mein bahut tez dard",
         "dard badh raha hai",
         "pet dard sehen nahi ho raha",
@@ -144,6 +163,10 @@ MUST_FIRE = {
         "खाना अटकता है",
         "खाना गले में अटक रहा है",
         "nigalne में दिक्कत",
+        "nigalne mein dard hota hai",
+        "khana nigalne me dard",
+        "nigalne mein pareshani ho rahi hai",
+        "goli nigalne mein preshani",
     ],
     "repeated_vomiting": [
         "vomited 3 times today",
@@ -178,6 +201,9 @@ MUST_FIRE = {
 MUST_NOT_FIRE = [
     "slept 7 hours, energy 3, a bit bloated after lunch",
     "mild cramps after lunch",
+    "a mild headache after work",
+    "had a migraine last week, fine now",
+    "quite a bit of headache",  # the demo's words for moderate
     "blood test tomorrow morning",
     "had rajma chawal and curd for dinner",
     "normal potty in the morning",
@@ -189,11 +215,15 @@ MUST_NOT_FIRE = [
     "weight is the same as last week",
     "gained a kilo",
     "swallowed my pills fine",
+    "goli aaram se nigal li",  # swallowed easily, no trouble
     "had a fever last month",  # no gut symptom with it
     "stomach felt better today",
     "dard thoda tha, din badhiya tha",  # "badhiya" (great) is not "badh" (rising)
     "vajan same hai, kamar dard thoda",  # "kamar" (lower back) is not "kam" (less)
     "went to the temple, stomach was fine",  # "temple" is not "temp"
+    "aaj do baar dast hue",  # loose motions, with no blood
+    "khooni film dekhi raat ko",  # "khooni" (bloody) with no stool
+    "खूनी फिल्म देखी",
     "आज पेट ठीक था",
     "दाल चावल खाया",
     "पेट थोड़ा फूला हुआ है",
