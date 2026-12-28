@@ -467,6 +467,11 @@ form.range label {
   margin: 0;
 }
 
+/* Apart from the dates above it, as far as they are from each other. */
+button.since-last-visit {
+  margin-top: 1rem;
+}
+
 iframe.summary {
   width: 100%;
   height: 70vh;
