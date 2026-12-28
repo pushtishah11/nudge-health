@@ -671,6 +671,12 @@ table.lab-results tbody th {
   font-weight: normal;
 }
 
+/* A value with its unit, a range and a day each read as one thing, so they
+   never break across lines; a test's name can. */
+table.lab-results .one-line {
+  white-space: nowrap;
+}
+
 /* A table wider than a phone scrolls inside its card. */
 article.lab-report,
 section.lab-test {
