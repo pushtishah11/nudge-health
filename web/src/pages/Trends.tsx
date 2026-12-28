@@ -107,7 +107,10 @@ export function Trends() {
           <h2 id="days">How the days were</h2>
           <ul className="legend">
             <li>A dot is what you gave that day: a score, 1 at the bottom, or the hours you slept.</li>
-            <li>Dots aren't joined: a line would make up the days in between.</li>
+            <li>
+              A line joins two days next to each other that both have one. A missing day breaks the line, so
+              nothing is drawn for a day you didn't log.
+            </li>
           </ul>
           {RATINGS.map((rating) => (
             <RatingChart key={rating.field} rating={rating} days={trends.days} />

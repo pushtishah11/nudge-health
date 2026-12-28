@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -108,9 +108,9 @@ test("check-ins have a mark, other days have none, and the list says both", asyn
   const checkIns = section("Check-ins");
 
   expect(checkIns.getByRole("img", { name: "Check-ins, day by day" })).toBeDefined();
-  // After the 48-unit gutter, 30 columns of 20 units: the 26th (the 18th)
-  // starts at 548, and its mark is the middle 60% of it.
-  expect(shape("Fri 18 Dec: checked in")).toEqual([552, 0, 12, 12]);
+  // After the 96-unit gutter, 30 columns of 20 units: the 26th (the 18th)
+  // starts at 596, and its mark is the middle 60% of it.
+  expect(shape("Fri 18 Dec: checked in")).toEqual([600, 0, 12, 24]);
   expect(titled("Sat 19 Dec: no check-in")).toBeNull();
   const list = checkIns.getAllByRole("listitem").map((item) => item.textContent);
   expect(list).toHaveLength(30);
@@ -127,7 +127,7 @@ test("days inside a recorded period have a mark, and the list says every day", a
 
   expect(periods.getByRole("img", { name: "Periods, day by day" })).toBeDefined();
   // A period day is marked whether or not there was a check-in (the 19th).
-  expect(shape("Sat 19 Dec: period")).toEqual([572, 0, 12, 12]);
+  expect(shape("Sat 19 Dec: period")).toEqual([620, 0, 12, 24]);
   expect(titled("Mon 21 Dec: no period recorded")).toBeNull();
   expect(periods.getByRole("link", { name: "Periods" }).getAttribute("href")).toBe("/periods");
   const dayList = within(periods.getByText("Show the days as a list").closest("details")!);
@@ -154,12 +154,12 @@ test("a symptom's bar is as tall as it was bad, and blank when not known", async
   expect(bloating.getByRole("heading").textContent).toBe(
     "Bloating: on 3 of 4 days you checked in and were tracking it",
   );
-  expect(shape("Fri 18 Dec: Bloating, severe")).toEqual([552, 0, 12, 24]);
-  expect(shape("Sun 20 Dec: Bloating, moderate")).toEqual([592, 8, 12, 16]);
+  expect(shape("Fri 18 Dec: Bloating, severe")).toEqual([600, 0, 12, 60]);
+  expect(shape("Sun 20 Dec: Bloating, moderate")).toEqual([640, 20, 12, 40]);
   // There, how bad not said: a thin full-height line.
-  expect(shape("Mon 21 Dec: Bloating, there, how bad not said")).toEqual([617, 0, 2, 24]);
+  expect(shape("Mon 21 Dec: Bloating, there, how bad not said")).toEqual([665, 0, 2, 60]);
   // Tracked and checked in, not there: a short mark on the baseline.
-  expect(shape("Tue 22 Dec: Bloating, not there")).toEqual([632, 21, 12, 3]);
+  expect(shape("Tue 22 Dec: Bloating, not there")).toEqual([680, 54, 12, 6]);
   expect([...document.querySelectorAll("svg.day-chart title")].some((t) => t.textContent!.startsWith("Sat 19 Dec"))).toBe(false);
   expect(bloating.getAllByRole("listitem").map((item) => item.textContent).slice(-5)).toEqual([
     "Fri 18 Dec: severe", "Sat 19 Dec: not known", "Sun 20 Dec: moderate",
@@ -173,19 +173,33 @@ test("mild is a third of the height, and one day reads as a day", async () => {
 
   const gas = within(await screen.findByRole("region", { name: "Gas" }));
 
-  expect(shape("Tue 22 Dec: Gas, mild")).toEqual([632, 16, 12, 8]);
+  expect(shape("Tue 22 Dec: Gas, mild")).toEqual([680, 40, 12, 20]);
   expect(gas.getByRole("heading").textContent).toBe("Gas: on 1 of 1 day you checked in and were tracking it");
 });
 
-test("each Monday has a faint line, so days can be counted", async () => {
+const dates = (chart: HTMLElement) =>
+  [...chart.querySelectorAll("text.date-label")].map((label) => [label.textContent, Number(label.getAttribute("x"))]);
+
+test("each Monday has a faint line and its date under the chart, so days can be counted", async () => {
   showTrends();
   await screen.findByText("Check-ins on 4 of 30 days.");
 
   const chart = section("Check-ins").getByRole("img");
   // Mondays from 23 Nov: the 23rd and 30th, then 7, 14 and 21 Dec.
   expect([...chart.querySelectorAll("line.monday")].map((line) => line.getAttribute("x1"))).toEqual([
-    "48", "188", "328", "468", "608",
+    "96", "236", "376", "516", "656",
   ]);
+  // The first day is a Monday too, so it's named once. The 21st still fits
+  // before the edge, at 656 of 696.
+  expect(dates(chart)).toEqual([["23 Nov", 96], ["30 Nov", 236], ["7 Dec", 376], ["14 Dec", 516], ["21 Dec", 656]]);
+  // Every chart has its dates, under its baseline.
+  for (const svg of document.querySelectorAll<HTMLElement>("svg.day-chart")) {
+    expect(dates(svg).map(([date]) => date)).toEqual(["23 Nov", "30 Nov", "7 Dec", "14 Dec", "21 Dec"]);
+    const baseline = Number(svg.querySelector("line.baseline")!.getAttribute("y1"));
+    for (const label of svg.querySelectorAll("text.date-label")) {
+      expect(Number(label.getAttribute("y"))).toBeGreaterThan(baseline);
+    }
+  }
 });
 
 test("the last 90 days can be chosen instead", async () => {
@@ -199,7 +213,20 @@ test("the last 90 days can be chosen instead", async () => {
   expect(calls.at(-1)!.path).toBe(LAST_90);
   // Narrower columns, same height: 90 of them across 600.
   const [, , width, height] = shape("Fri 18 Dec: checked in");
-  expect([width, height]).toEqual([4, 12]);
+  expect([width, height]).toEqual([4, 24]);
+  // Its corners are rounded by a quarter of its width at most.
+  expect(Number(mark("Fri 18 Dec: checked in").getAttribute("rx"))).toBe(1);
+  // The first day, a Thursday, is named. Monday the 28th is too close to it
+  // to be written, and Monday the 21st too close to the edge, but every
+  // Monday keeps its line.
+  const chart = section("Check-ins").getByRole("img");
+  const written = dates(chart).map(([date]) => date);
+  expect(written[0]).toBe("24 Sept");
+  expect(written[1]).toBe("5 Oct");
+  expect(written.at(-1)).toBe("14 Dec");
+  expect(written).not.toContain("28 Sept");
+  expect(written).not.toContain("21 Dec");
+  expect(chart.querySelectorAll("line.monday")).toHaveLength(13);
 });
 
 // Answers each trends request only when the test says so.
@@ -280,9 +307,13 @@ function showDays(values = VALUES) {
 const centre = (title: string) => ["cx", "cy"].map((name) => Number(mark(title).getAttribute(name)));
 const levels = (region: string) =>
   [...section(region).getByRole("img").querySelectorAll("text.level-label")].map((label) => label.textContent);
+// The line's path, one stroke a day: "M" starts a line at a day's value,
+// "L" joins it to the day before's.
+const strokes = (region: string) =>
+  section(region).getByRole("img").querySelector("path.join")!.getAttribute("d")!.match(/[ML][^ML]+/g)!.map((stroke) => stroke.trim());
 const listed = (region: string) => section(region).getAllByRole("listitem").map((item) => item.textContent);
 
-test("ratings are dots at their score, never joined, with their counts", async () => {
+test("ratings are dots at their score, with their counts", async () => {
   showDays();
   await screen.findByRole("region", { name: "Energy" });
 
@@ -292,23 +323,135 @@ test("ratings are dots at their score, never joined, with their counts", async (
   expect(section("Mood").getByRole("heading").textContent).toBe("Mood (1 very low, 5 great): reported on 1 of 4 check-in days");
   expect(section("Stress").getByRole("heading").textContent).toBe("Stress (1 none, 5 very high): reported on 1 of 4 check-in days");
   // The middle of the 26th column, with 1 at the bottom and 5 at the top.
-  expect(centre("Fri 18 Dec: energy 2")).toEqual([558, 35]);
-  expect(centre("Fri 18 Dec: mood 4")).toEqual([558, 15]);
-  expect(centre("Sun 20 Dec: energy 5")).toEqual([598, 5]);
-  expect(Number(mark("Fri 18 Dec: energy 2").getAttribute("r"))).toBe(3.5);
-  expect(levels("Energy")).toEqual(["1", "2", "3", "4", "5"]);
+  expect(centre("Fri 18 Dec: energy 2")).toEqual([606, 84]);
+  expect(centre("Fri 18 Dec: mood 4")).toEqual([606, 36]);
+  expect(centre("Sun 20 Dec: energy 5")).toEqual([646, 12]);
+  expect(Number(mark("Fri 18 Dec: energy 2").getAttribute("r"))).toBe(5);
+  // The ends say what they mean, in the scale's own words.
+  expect(levels("Energy")).toEqual(["1 exhausted", "2", "3", "4", "5 full of energy"]);
+  expect(levels("Mood")).toEqual(["1 very low", "2", "3", "4", "5 great"]);
+  expect(levels("Stress")).toEqual(["1 none", "2", "3", "4", "5 very high"]);
   // Each label sits on its own line.
   const chart = section("Energy").getByRole("img");
   expect([...chart.querySelectorAll("text.level-label")].map((label) => label.getAttribute("y"))).toEqual(
     [...chart.querySelectorAll("line.level")].map((line) => line.getAttribute("y1")),
   );
   expect([...chart.querySelectorAll("line.level")].map((line) => line.getAttribute("y1"))).toEqual([
-    "45", "35", "25", "15", "5",
+    "108", "84", "60", "36", "12",
   ]);
-  expect(section("Energy").getByRole("img").querySelectorAll("polyline, path")).toHaveLength(0);
+  // The 18th and the 20th have the 19th between them, with no score, so
+  // nothing joins them: each only starts a line that goes nowhere.
+  expect(strokes("Energy")).toEqual(["M606 84", "M646 12"]);
   expect(listed("Energy").slice(-5)).toEqual([
     "Fri 18 Dec: 2", "Sat 19 Dec: no check-in", "Sun 20 Dec: 5", "Mon 21 Dec: not reported", "Tue 22 Dec: not reported",
   ]);
+});
+
+test("a dot is as big as its column allows, so it never reaches the next day's", async () => {
+  showTrends({ [`GET ${LAST_90}`]: { status: 200, body: trends("2026-09-24", 90, [], VALUES) } });
+  await screen.findByText("Check-ins on 4 of 30 days.");
+  await userEvent.click(screen.getByLabelText("Last 90 days"));
+  await screen.findByText("Check-ins on 4 of 90 days.");
+
+  // 90 columns of 600/90 units: a dot is 45% of one across, either side of
+  // its middle, so two days' dots keep a gap between them.
+  const r = Number(mark("Fri 18 Dec: energy 2").getAttribute("r"));
+  expect(r).toBeCloseTo((600 / 90) * 0.45);
+  expect(2 * r).toBeLessThan(600 / 90);
+});
+
+test("symptom bars have rounded corners, and height still says how bad", async () => {
+  showTrends();
+  await screen.findByRole("region", { name: "Bloating" });
+
+  expect(Number(mark("Fri 18 Dec: Bloating, severe").getAttribute("rx"))).toBe(3);
+  // The thin line is rounded only a little, so it stays a line.
+  expect(Number(mark("Mon 21 Dec: Bloating, there, how bad not said").getAttribute("rx"))).toBe(0.5);
+});
+
+test("a line joins only days next to each other that both have a value", async () => {
+  showDays({
+    "2026-12-18": { energy: 2, sleep_hours: 6 },
+    "2026-12-20": { energy: 5, sleep_hours: 7 },
+    "2026-12-21": { energy: 3, sleep_hours: 8 },
+    "2026-12-22": { energy: 4 },
+  });
+  await screen.findByRole("region", { name: "Energy" });
+
+  // The 18th stands alone, the 19th breaks the line, then the 20th, 21st
+  // and 22nd are joined.
+  expect(strokes("Energy")).toEqual(["M606 84", "M646 12", "L666 60", "L686 36"]);
+  // Sleep's line stops at the 21st: the 22nd has no hours.
+  expect(strokes("Sleep").map((stroke) => stroke[0])).toEqual(["M", "M", "L"]);
+  // Mood was given on no day, so its line draws nothing.
+  expect(section("Mood").getByRole("img").querySelector("path.join")!.getAttribute("d")).toBe("");
+  // The marks and the list say every value, so the line is hidden from
+  // screen readers.
+  expect(section("Energy").getByRole("img").querySelector("path.join")!.getAttribute("aria-hidden")).toBe("true");
+  // Charts that aren't values on a scale have no line.
+  for (const region of ["Check-ins", "Bowel movements"]) {
+    expect(section(region).queryAllByRole("img").flatMap((img) => [...img.querySelectorAll("path")])).toHaveLength(0);
+  }
+});
+
+// jsdom lays nothing out, so a chart is given the size it would have on
+// screen, one pixel per unit from the page's left edge, before the pointer
+// moves to x on it.
+function pointAt(chart: HTMLElement, x: number) {
+  chart.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 696, height: 150 });
+  fireEvent.pointerMove(chart, { clientX: x });
+}
+const card = (region: string) => section(region).queryByText((_, element) => element?.className === "day-card");
+const guide = (region: string) => section(region).getByRole("img").querySelector("line.guide");
+
+test("pointing at a day draws a line down it and a card with what it was, from the list's own words", async () => {
+  showDays();
+  await screen.findByRole("region", { name: "Energy" });
+  const energy = section("Energy").getByRole("img");
+
+  expect(card("Energy")).toBeNull();
+  expect(guide("Energy")).toBeNull();
+  // Anywhere in the 18th's column, from 596 to 616, not only on its dot.
+  pointAt(energy, 612);
+  expect(card("Energy")!.textContent).toBe("Fri 18 Dec: 2");
+  expect(listed("Energy")).toContain("Fri 18 Dec: 2");
+  expect(guide("Energy")!.getAttribute("x1")).toBe("606");
+  // Two thirds across or so, the card hangs that far to the left of its
+  // day, so it stays on the chart.
+  const across = `${(606 / 696) * 100}%`;
+  expect(card("Energy")!.style.left).toBe(across);
+  expect(card("Energy")!.style.transform).toBe(`translateX(-${across})`);
+  // The list says every day already, so screen readers skip the card.
+  expect(card("Energy")!.getAttribute("aria-hidden")).toBe("true");
+  // Only the chart pointed at has one.
+  expect(card("Mood")).toBeNull();
+
+  // A day with nothing logged says so, rather than showing nothing.
+  pointAt(energy, 620);
+  expect(card("Energy")!.textContent).toBe("Sat 19 Dec: no check-in");
+
+  // Nothing for the gutter, or once the pointer leaves.
+  pointAt(energy, 90);
+  expect(card("Energy")).toBeNull();
+  pointAt(energy, 690);
+  expect(card("Energy")!.textContent).toBe("Tue 22 Dec: not reported");
+  fireEvent.pointerLeave(energy);
+  expect(card("Energy")).toBeNull();
+  expect(guide("Energy")).toBeNull();
+});
+
+test("every chart's card says what its own list says", async () => {
+  showTrends();
+  await screen.findByRole("region", { name: "Bloating" });
+
+  pointAt(section("Check-ins").getByRole("img"), 606);
+  expect(card("Check-ins")!.textContent).toBe("Fri 18 Dec: checked in");
+  pointAt(section("Bloating").getByRole("img"), 646);
+  expect(card("Bloating")!.textContent).toBe("Sun 20 Dec: moderate");
+  // Near the left edge the card hangs right of its day.
+  pointAt(section("Bloating").getByRole("img"), 100);
+  expect(card("Bloating")!.textContent).toBe("Mon 23 Nov: not known");
+  expect(card("Bloating")!.style.left).toBe(`${(106 / 696) * 100}%`);
 });
 
 test("sleep is a dot at its hours, on a scale tall enough for the longest night", async () => {
@@ -316,10 +459,10 @@ test("sleep is a dot at its hours, on a scale tall enough for the longest night"
   await screen.findByRole("region", { name: "Sleep" });
 
   expect(section("Sleep").getByRole("heading").textContent).toBe("Sleep, in hours: reported on 2 of 4 check-in days");
-  // 14 hours is the longest, so it's at the top (4 units down, for room).
-  expect(centre("Sun 20 Dec: slept 14 hours")).toEqual([598, 4]);
+  // 14 hours is the longest, so it's at the top (6 units down, for room).
+  expect(centre("Sun 20 Dec: slept 14 hours")).toEqual([646, 6]);
   const [, y] = centre("Fri 18 Dec: slept 6.5 hours");
-  expect(y).toBeCloseTo(48 - (6.5 / 14) * 44);
+  expect(y).toBeCloseTo(120 - (6.5 / 14) * 114);
   expect(levels("Sleep")).toEqual(["0h", "4h", "8h", "12h"]);
   expect(listed("Sleep").slice(-5)).toEqual([
     "Fri 18 Dec: 6.5 hours", "Sat 19 Dec: no check-in", "Sun 20 Dec: 14 hours",
@@ -331,7 +474,7 @@ test("short nights keep a 12-hour scale, and one hour reads as an hour", async (
   showDays({ "2026-12-22": { sleep_hours: 1 } });
   await screen.findByRole("region", { name: "Sleep" });
 
-  expect(centre("Tue 22 Dec: slept 1 hour")).toEqual([638, 48 - 44 / 12]);
+  expect(centre("Tue 22 Dec: slept 1 hour")).toEqual([686, 120 - 114 / 12]);
   expect(levels("Sleep")).toEqual(["0h", "4h", "8h", "12h"]);
 });
 
@@ -341,13 +484,13 @@ test("bowel movements are dots by type, and a ring only where none was said", as
   const bowel = section("Bowel movements");
 
   expect(bowel.getByText("3 bowel movements logged on your 4 check-in days, and none at all on 1 day.")).toBeDefined();
-  // Bottom to top: none, not said, then types 1 to 7, 9 units a row.
+  // Bottom to top: none, not said, then types 1 to 7, 14 units a row.
   expect(levels("Bowel movements")).toEqual([
     "none", "not said", "Type 1", "Type 2", "Type 3", "Type 4", "Type 5", "Type 6", "Type 7",
   ]);
-  expect(centre("Fri 18 Dec: 2 at type 4")).toEqual([558, 31.5]);
-  expect(centre("Fri 18 Dec: type not said")).toEqual([558, 67.5]);
-  expect(centre("Mon 21 Dec: no bowel movement")).toEqual([618, 76.5]);
+  expect(centre("Fri 18 Dec: 2 at type 4")).toEqual([606, 49]);
+  expect(centre("Fri 18 Dec: type not said")).toEqual([606, 105]);
+  expect(centre("Mon 21 Dec: no bowel movement")).toEqual([666, 119]);
   expect(mark("Mon 21 Dec: no bowel movement").getAttribute("class")).toBe("ring");
   expect(mark("Fri 18 Dec: 2 at type 4").getAttribute("class")).toBe("mark");
   // Nothing logged on a check-in day is an empty column, not a ring.
@@ -366,8 +509,8 @@ test("an activity day has a dot saying what, in the person's words, and blank ot
   const activity = within(await screen.findByRole("region", { name: "Activity" }));
 
   expect(activity.getByRole("img", { name: "Activity, day by day" })).toBeDefined();
-  // The 18th is the 26th column, so its middle is at 558, on the one row.
-  expect(centre("Fri 18 Dec: evening walk, 30 minutes; yoga")).toEqual([558, 6]);
+  // The 18th is the 26th column, so its middle is at 606, on the one row.
+  expect(centre("Fri 18 Dec: evening walk, 30 minutes; yoga")).toEqual([606, 12]);
   expect(mark("Mon 21 Dec: gym gayi, 1 minute").getAttribute("class")).toBe("mark");
   expect(document.querySelectorAll("svg[aria-label='Activity, day by day'] circle")).toHaveLength(2);
   const dayList = within(activity.getByText("Show the days as a list").closest("details")!);
@@ -405,12 +548,12 @@ test("a medicine has a dot where it was said taken, a ring where said not taken,
   expect(thyronorm.getByRole("heading").textContent).toBe("Thyronorm (50 mcg)");
   expect(thyronorm.getByRole("img", { name: "Thyronorm (50 mcg), day by day" })).toBeDefined();
   expect(levels("Thyronorm (50 mcg)")).toEqual(["taken", "not taken"]);
-  // The 18th is the 26th column, so its middle is at 558.
-  expect(centre("Fri 18 Dec: Thyronorm (50 mcg), taken")).toEqual([558, 4.5]);
+  // The 18th is the 26th column, so its middle is at 606.
+  expect(centre("Fri 18 Dec: Thyronorm (50 mcg), taken")).toEqual([606, 9]);
   expect(mark("Fri 18 Dec: Thyronorm (50 mcg), taken").getAttribute("class")).toBe("mark");
   // Both on one day, each on its own row.
-  expect(centre("Sun 20 Dec: Thyronorm (50 mcg), 2 taken")).toEqual([598, 4.5]);
-  expect(centre("Sun 20 Dec: Thyronorm (50 mcg), not taken")).toEqual([598, 13.5]);
+  expect(centre("Sun 20 Dec: Thyronorm (50 mcg), 2 taken")).toEqual([646, 9]);
+  expect(centre("Sun 20 Dec: Thyronorm (50 mcg), not taken")).toEqual([646, 27]);
   expect(mark("Mon 21 Dec: Thyronorm (50 mcg), not taken").getAttribute("class")).toBe("ring");
   expect(document.querySelectorAll("svg[aria-label='Thyronorm (50 mcg), day by day'] circle")).toHaveLength(4);
   expect(listed("Thyronorm (50 mcg)").slice(-5)).toEqual([
@@ -455,7 +598,7 @@ test("every chart keeps the same columns, so a day lines up down the page", asyn
   // medicine (no symptoms tracked).
   expect(charts.length).toBe(9);
   for (const chart of charts) {
-    expect(chart.getAttribute("viewBox")!.split(" ").slice(0, 3)).toEqual(["0", "0", "648"]);
-    expect(chart.querySelector("line.baseline")!.getAttribute("x1")).toBe("48");
+    expect(chart.getAttribute("viewBox")!.split(" ").slice(0, 3)).toEqual(["0", "0", "696"]);
+    expect(chart.querySelector("line.baseline")!.getAttribute("x1")).toBe("96");
   }
 });

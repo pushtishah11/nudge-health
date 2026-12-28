@@ -1,15 +1,15 @@
-// Sleep, night by night: a dot at the hours slept. The scale runs from 0 to
-// the longest night shown, and at least 12 hours, so no night is cut off.
+// Sleep, night by night: a dot at the hours slept, joined to the next
+// night's when both were given. The scale runs from 0 to the longest night
+// shown, and at least 12 hours, so no night is cut off.
 import type { TrendDay } from "../api/trends";
 import { dayName } from "../dates";
 import { DayChart } from "./DayChart";
-import { DayList } from "./DayList";
 import { Dot } from "./Dot";
 import { count, NO_CHECK_IN, NOT_REPORTED } from "./words";
 
-const HEIGHT = 48;
-// Room above the top line, so a dot there isn't cut in half.
-const TOP = 4;
+const HEIGHT = 120;
+// Room above the top line, so a dot there isn't cut off.
+const TOP = 6;
 
 export function SleepChart({ days }: { days: TrendDay[] }) {
   const checkIns = days.filter((day) => day.checked_in);
@@ -27,9 +27,11 @@ export function SleepChart({ days }: { days: TrendDay[] }) {
       </h3>
       <DayChart
         dates={days.map((day) => day.log_date)}
+        list={days.map((day) => `${dayName(day.log_date)}: ${state(day)}`)}
         height={HEIGHT}
         label="Sleep, night by night"
         levels={levels}
+        joined={days.map((day) => (day.sleep_hours === null ? null : y(day.sleep_hours)))}
         mark={(column) => {
           const day = days[column.index]!;
           return (
@@ -39,7 +41,6 @@ export function SleepChart({ days }: { days: TrendDay[] }) {
           );
         }}
       />
-      <DayList items={days.map((day) => `${dayName(day.log_date)}: ${state(day)}`)} />
     </section>
   );
 }

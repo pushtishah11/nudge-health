@@ -5,11 +5,10 @@
 import type { TrendDay } from "../api/trends";
 import { dayName } from "../dates";
 import { DayChart } from "./DayChart";
-import { DayList } from "./DayList";
 import { Dot } from "./Dot";
 import { count, NO_CHECK_IN } from "./words";
 
-const ROW = 9;
+const ROW = 14;
 // Bottom to top: "none", "not said", then types 1 to 7.
 const ROWS = ["none", "not said", ...[1, 2, 3, 4, 5, 6, 7].map((type) => `Type ${type}`)];
 const HEIGHT = ROW * ROWS.length;
@@ -45,6 +44,7 @@ export function BowelChart({ days }: { days: TrendDay[] }) {
       </p>
       <DayChart
         dates={days.map((day) => day.log_date)}
+        list={days.map((day) => `${dayName(day.log_date)}: ${state(day)}`)}
         height={HEIGHT}
         label="Bowel movements, day by day"
         levels={LEVELS}
@@ -64,7 +64,6 @@ export function BowelChart({ days }: { days: TrendDay[] }) {
           ));
         }}
       />
-      <DayList items={days.map((day) => `${dayName(day.log_date)}: ${state(day)}`)} />
     </>
   );
 }

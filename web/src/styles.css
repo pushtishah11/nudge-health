@@ -1,6 +1,7 @@
 /* One calm palette, where no colour carries meaning. The accent marks only
-   what can be used (buttons, links, focus, the page you're on); nothing
-   that says how a day, a symptom or a result was is ever coloured. Every
+   what can be used (buttons, links, focus, the page you're on), and chart
+   marks share one colour of their own; nothing that says how a day, a
+   symptom or a result was is ever coloured by it. Every
    colour, size and space is named here, so the whole look changes in one
    place. */
 :root {
@@ -13,6 +14,9 @@
   --accent: #1f5f5b;
   --accent-dark: #174744;
   --accent-tint: #e3efed;
+  /* Every mark on a chart, whatever it shows: one colour, so none reads as
+     better or worse. Lighter than the accent, since a mark isn't a button. */
+  --mark: #3f8f88;
   --radius: 10px;
   --radius-small: 6px;
   --space: 1rem;
@@ -435,9 +439,9 @@ iframe.summary {
   border-radius: var(--radius);
 }
 
-/* Trends: every mark is the same ink, whatever it shows; the frame (the
-   baseline, the Monday and level lines, their labels) is quieter. Height
-   and shape carry the facts, never a colour or a shade. */
+/* Trends: every mark is the same colour, whatever it shows; the frame (the
+   baseline, the Monday and level lines, their labels and dates) is
+   quieter. Height and shape carry the facts, never a colour or a shade. */
 main.wide {
   max-width: 56rem;
 }
@@ -450,21 +454,62 @@ section.trend-group {
   margin: 1.25rem 0;
 }
 
+/* Holds a chart and the card over it for the day pointed at. */
+div.day-chart-frame {
+  position: relative;
+  margin: 0.35rem 0;
+}
+
 svg.day-chart {
   display: block;
   width: 100%;
   height: auto;
-  margin: 0.35rem 0;
+}
+
+/* Down the day pointed at: quiet, like the frame, so it doesn't read as a
+   mark. */
+svg.day-chart .guide {
+  stroke: var(--quiet);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+p.day-card {
+  position: absolute;
+  bottom: 100%;
+  margin: 0;
+  width: max-content;
+  max-width: 100%;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.85rem;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 8%);
+  pointer-events: none;
+  z-index: 1;
 }
 
 svg.day-chart .mark {
-  fill: var(--ink);
+  fill: var(--mark);
 }
 
-svg.day-chart .ring {
+/* The line between back-to-back days: the marks' colour, thinner than a
+   dot, so the dots stay what's read. */
+svg.day-chart .join {
   fill: none;
-  stroke: var(--ink);
-  stroke-width: 1;
+  stroke: var(--mark);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* A ring is the same colour, filled with the card, so it reads as "said
+   none" rather than as a fainter dot. */
+svg.day-chart .ring {
+  fill: var(--card);
+  stroke: var(--mark);
+  stroke-width: 1.5;
 }
 
 svg.day-chart .baseline {
@@ -483,6 +528,12 @@ svg.day-chart .level-label {
   fill: var(--quiet);
   text-anchor: end;
   dominant-baseline: middle;
+}
+
+/* The dates under a chart start on their Monday's line. */
+svg.day-chart .date-label {
+  font-size: 9px;
+  fill: var(--quiet);
 }
 
 /* Each chart in a group, divided by a thin line. */
