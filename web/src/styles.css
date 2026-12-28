@@ -1,8 +1,25 @@
-/* Black on white, no colours that could read as good or bad. */
+/* One calm palette, where no colour carries meaning. The accent marks only
+   what can be used (buttons, links, focus, the page you're on); nothing
+   that says how a day, a symptom or a result was is ever coloured. Every
+   colour, size and space is named here, so the whole look changes in one
+   place. */
 :root {
-  font: 16px/1.5 system-ui, sans-serif;
-  color: #111;
-  background: #fff;
+  --page: #faf8f5;
+  --card: #ffffff;
+  --line: #e6e1da;
+  --line-strong: #cfc8bf;
+  --ink: #1f1d1a;
+  --quiet: #6b665f;
+  --accent: #1f5f5b;
+  --accent-dark: #174744;
+  --accent-tint: #e3efed;
+  --radius: 10px;
+  --radius-small: 6px;
+  --space: 1rem;
+
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--page);
 }
 
 body {
@@ -10,51 +27,136 @@ body {
 }
 
 main {
-  max-width: 40rem;
-  margin: 2rem auto;
-  padding: 0 1rem;
+  max-width: 44rem;
+  margin: 2rem auto 4rem;
+  padding: 0 var(--space);
+}
+
+h1 {
+  font-size: 1.75rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.5rem;
+}
+
+h2 {
+  font-size: 1.125rem;
+  margin: 1.5rem 0 0.5rem;
+}
+
+h3 {
+  font-size: 1rem;
+  margin: 1rem 0 0.25rem;
+}
+
+p {
+  margin: 0.5rem 0;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 0.15em;
+}
+
+a:hover {
+  color: var(--accent-dark);
 }
 
 label {
   display: block;
   margin: 1rem 0 0.5rem;
+  font-weight: 500;
+}
+
+input,
+select,
+textarea {
+  display: block;
+  box-sizing: border-box;
+  font: inherit;
+  font-weight: normal;
+  color: var(--ink);
+  background: var(--card);
+  margin-top: 0.35rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
 }
 
 input {
-  display: block;
-  font: inherit;
-  margin-top: 0.25rem;
-  padding: 0.4rem;
   width: 100%;
   max-width: 24rem;
 }
 
+textarea {
+  width: 100%;
+}
+
+/* Every button is outlined; the one that sends a form is filled, so the
+   main thing to do on a form stands out without any colour meaning. */
 button {
   font: inherit;
-  padding: 0.4rem 1rem;
+  font-weight: 500;
+  padding: 0.5rem 1.1rem;
+  color: var(--accent);
+  background: var(--card);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--accent-tint);
+}
+
+button[type="submit"] {
+  color: #fff;
+  background: var(--accent);
+}
+
+button[type="submit"]:hover {
+  background: var(--accent-dark);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 
 fieldset {
-  border: 1px solid #999;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
   margin: 1.5rem 0;
   padding: 0.5rem 1rem 1rem;
 }
 
 legend {
   font-weight: 600;
-  padding: 0 0.25rem;
+  padding: 0 0.35rem;
 }
 
-h2 {
-  font-size: 1rem;
-  margin: 1rem 0 0.25rem;
+/* A problem the page explains, and a page still loading: set apart by a
+   line and words, never by a warning colour. */
+[role="alert"] {
+  border-left: 3px solid var(--ink);
+  padding-left: 0.75rem;
 }
 
-select {
-  display: block;
-  font: inherit;
-  margin-top: 0.25rem;
-  padding: 0.4rem;
+[role="status"] {
+  color: var(--quiet);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button,
+  a {
+    transition: background-color 0.15s, color 0.15s;
+  }
 }
 
 /* A checkbox or radio with its words beside it, not above. */
@@ -68,6 +170,19 @@ label.choice {
 label.choice input {
   width: auto;
   margin: 0;
+}
+
+/* Ticks and dots keep the browser's own shape, in the accent. */
+input[type="checkbox"],
+input[type="radio"] {
+  width: auto;
+  padding: 0;
+  border: none;
+  accent-color: var(--accent);
+}
+
+input[type="file"] {
+  border-style: dashed;
 }
 
 header {
@@ -87,19 +202,6 @@ header .name {
 
 header nav {
   flex: 1;
-}
-
-a {
-  color: inherit;
-}
-
-textarea {
-  display: block;
-  font: inherit;
-  margin-top: 0.25rem;
-  padding: 0.4rem;
-  width: 100%;
-  box-sizing: border-box;
 }
 
 /* Who wrote it is said in words ("You", "Nudge"), never by colour. */
@@ -143,11 +245,6 @@ section.draft {
 
 section.draft h2 {
   margin-top: 0;
-}
-
-h3 {
-  font-size: 0.875rem;
-  margin: 0.75rem 0 0.25rem;
 }
 
 .actions {
