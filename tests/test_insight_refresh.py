@@ -1,12 +1,13 @@
 """Recounting and saving insights, with made-up check-ins in a rolled-back
 transaction."""
 
+import sys
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
 
-from app.insights.refresh import WINDOW_DAYS, refresh
+from app.insights.refresh import IN_MY_WORDS, INSIGHTS, QUESTIONS, WINDOW_DAYS, refresh
 from app.models import DailyLog, Insight, Meal, Symptom, SymptomEntry, User
 from app.packs.sync import sync
 from app.tracking import start_tracking
@@ -173,3 +174,12 @@ def _symptom(session, user, day, key):
 
 def _rows(session, user) -> list[Insight]:
     return list(session.scalars(select(Insight).where(Insight.user_id == user.id)))
+
+
+def test_every_insight_type_has_its_question_and_its_sentence_in_my_words():
+    # A new type can't reach Patterns without a question for the doctor and
+    # a sentence for the summary, which speaks as the person.
+    types = {sys.modules[find.__module__].TYPE for find in INSIGHTS}
+
+    assert set(QUESTIONS) == types
+    assert set(IN_MY_WORDS) == types

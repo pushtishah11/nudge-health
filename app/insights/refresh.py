@@ -31,6 +31,9 @@ WINDOW_DAYS = 90
 INSIGHTS = (meal_tags.find, stress.find)
 # Every insight type's question for the doctor: (subject, counts) -> text.
 QUESTIONS = {meal_tags.TYPE: meal_tags.question, stress.TYPE: stress.question}
+# Every insight type's sentence in the person's own voice, for the summary:
+# (subject, counts) -> text.
+IN_MY_WORDS = {meal_tags.TYPE: meal_tags.in_my_words, stress.TYPE: stress.in_my_words}
 
 
 def refresh(session: Session, user: User, *, today: date | None = None) -> list[Insight]:

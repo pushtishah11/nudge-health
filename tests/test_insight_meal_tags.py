@@ -6,8 +6,8 @@ from fractions import Fraction
 import pytest
 
 from app.insights.days import Day
-from app.insights.meal_tags import TYPE, find, question
-from app.insights.refresh import QUESTIONS
+from app.insights.meal_tags import TYPE, find, in_my_words, question
+from app.insights.refresh import IN_MY_WORDS, QUESTIONS
 
 
 def _days(with_tag, symptom_with, without_tag, symptom_without, *, key="bloating", tag="dairy"):
@@ -99,3 +99,22 @@ def test_a_finding_becomes_a_question():
         "and on 3 of the 14 days without it. Could they be related?"
     )
     assert QUESTIONS[TYPE] is question
+
+
+def test_a_finding_in_my_words_for_the_summary():
+    counts = {"days_with": 11, "symptom_with": 8, "days_without": 14, "symptom_without": 3, "window_days": 90}
+
+    assert in_my_words("stomach_pain+legumes", counts) == (
+        "In the last 90 days: Stomach pain or cramps on 8 of the 11 days I logged legumes (like rajma, "
+        "chana or dal), and on 3 of the 14 days I logged meals without it. A possible pattern, not proof."
+    )
+    assert IN_MY_WORDS[TYPE] is in_my_words
+
+
+def test_in_my_words_differs_from_the_patterns_sentence_only_in_the_voice():
+    [finding] = find(_days(10, 8, 10, 1), window_days=90)
+
+    mine = in_my_words(finding.subject, finding.counts)
+
+    assert "you" not in mine
+    assert mine == finding.text.replace(" you ", " I ")

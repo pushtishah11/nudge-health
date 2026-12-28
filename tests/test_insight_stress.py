@@ -6,8 +6,8 @@ from fractions import Fraction
 import pytest
 
 from app.insights.days import Day
-from app.insights.refresh import INSIGHTS, QUESTIONS
-from app.insights.stress import TYPE, find, question
+from app.insights.refresh import IN_MY_WORDS, INSIGHTS, QUESTIONS
+from app.insights.stress import TYPE, find, in_my_words, question
 
 
 def _days(rated_high, symptom_high, rated_low, symptom_low, *, key="bloating", high=4, low=3):
@@ -115,3 +115,22 @@ def test_a_finding_becomes_a_question():
 def test_it_is_counted_with_the_others():
     assert find in INSIGHTS
     assert QUESTIONS[TYPE] is question
+    assert IN_MY_WORDS[TYPE] is in_my_words
+
+
+def test_a_finding_in_my_words_for_the_summary():
+    counts = {"days_with": 9, "symptom_with": 7, "days_without": 20, "symptom_without": 4, "window_days": 90}
+
+    assert in_my_words("stomach_pain+stress", counts) == (
+        "In the last 90 days: Stomach pain or cramps on 7 of the 9 days I rated my stress 4 or 5, "
+        "and on 4 of the 20 days I rated it 1 to 3. A possible pattern, not proof."
+    )
+
+
+def test_in_my_words_differs_from_the_patterns_sentence_only_in_the_voice():
+    [finding] = find(_days(10, 8, 10, 1), window_days=90)
+
+    mine = in_my_words(finding.subject, finding.counts)
+
+    assert "you" not in mine
+    assert mine == finding.text.replace(" you ", " I ").replace(" your ", " my ")
