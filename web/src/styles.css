@@ -465,6 +465,16 @@ svg.day-chart .mark {
   fill: var(--mark);
 }
 
+/* The line between back-to-back days: the marks' colour, thinner than a
+   dot, so the dots stay what's read. */
+svg.day-chart .join {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
 /* A ring is the same colour, filled with the card, so it reads as "said
    none" rather than as a fainter dot. */
 svg.day-chart .ring {

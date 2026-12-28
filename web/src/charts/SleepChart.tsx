@@ -1,5 +1,6 @@
-// Sleep, night by night: a dot at the hours slept. The scale runs from 0 to
-// the longest night shown, and at least 12 hours, so no night is cut off.
+// Sleep, night by night: a dot at the hours slept, joined to the next
+// night's when both were given. The scale runs from 0 to the longest night
+// shown, and at least 12 hours, so no night is cut off.
 import type { TrendDay } from "../api/trends";
 import { dayName } from "../dates";
 import { DayChart } from "./DayChart";
@@ -30,6 +31,7 @@ export function SleepChart({ days }: { days: TrendDay[] }) {
         height={HEIGHT}
         label="Sleep, night by night"
         levels={levels}
+        joined={days.map((day) => (day.sleep_hours === null ? null : y(day.sleep_hours)))}
         mark={(column) => {
           const day = days[column.index]!;
           return (

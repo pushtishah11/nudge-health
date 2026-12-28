@@ -2,7 +2,9 @@
 // left, drawn as SVG so every mark can be explained. It's the same height
 // for 30 days or 90; only the columns get narrower. A faint line marks each
 // Monday so days can be counted, its date is written under the chart, and
-// the caller draws the marks.
+// the caller draws the marks. A chart of values can have them joined, but
+// only between days next to each other: a missing day breaks the line, so
+// nothing is drawn for a day that wasn't logged.
 //
 // Every chart keeps the same gutter on the left, labelled or not, so a day
 // sits in the same place on every chart and they can be read down a column.
@@ -30,10 +32,12 @@ type Props = {
   // What the chart shows, for screen readers. The list beside it has the days.
   label: string;
   levels?: Level[];
+  // The height of each day's value, or null where there's none, to join.
+  joined?: (number | null)[];
   mark: (column: Column) => ReactNode;
 };
 
-export function DayChart({ dates, height, label, levels = [], mark }: Props) {
+export function DayChart({ dates, height, label, levels = [], joined, mark }: Props) {
   const width = (WIDTH - GUTTER) / dates.length;
   const columns = dates.map((date, index) => ({ date, index, x: GUTTER + index * width, width }));
   return (
@@ -55,6 +59,9 @@ export function DayChart({ dates, height, label, levels = [], mark }: Props) {
           {shortDay(column.date)}
         </text>
       ))}
+      {/* Under the marks, so a dot sits on its line. Hidden from screen
+          readers: the marks and the list already say every value. */}
+      {joined && <path className="join" d={backToBack(columns, joined)} aria-hidden="true" />}
       {columns.map((column) => (
         <g key={column.date}>{mark(column)}</g>
       ))}
@@ -76,6 +83,22 @@ function datedColumns(columns: Column[]): Column[] {
     dated.push(column);
   }
   return dated;
+}
+
+// The line's path: a stroke from each day with a value to the next day,
+// only when that day has one too. Its middle is where the day's dot is. A
+// day with nothing on either side has no line, only its dot.
+function backToBack(columns: Column[], values: (number | null)[]): string {
+  const strokes: string[] = [];
+  columns.forEach((column, index) => {
+    const y = values[index];
+    const before = values[index - 1];
+    if (y === null || y === undefined) return;
+    const x = column.x + column.width / 2;
+    const joinsBefore = before !== null && before !== undefined;
+    strokes.push(`${joinsBefore ? "L" : "M"}${x} ${y}`);
+  });
+  return strokes.join(" ");
 }
 
 function isMonday(day: string): boolean {

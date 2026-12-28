@@ -307,9 +307,13 @@ function showDays(values = VALUES) {
 const centre = (title: string) => ["cx", "cy"].map((name) => Number(mark(title).getAttribute(name)));
 const levels = (region: string) =>
   [...section(region).getByRole("img").querySelectorAll("text.level-label")].map((label) => label.textContent);
+// The line's path, one stroke a day: "M" starts a line at a day's value,
+// "L" joins it to the day before's.
+const strokes = (region: string) =>
+  section(region).getByRole("img").querySelector("path.join")!.getAttribute("d")!.match(/[ML][^ML]+/g)!.map((stroke) => stroke.trim());
 const listed = (region: string) => section(region).getAllByRole("listitem").map((item) => item.textContent);
 
-test("ratings are dots at their score, never joined, with their counts", async () => {
+test("ratings are dots at their score, with their counts", async () => {
   showDays();
   await screen.findByRole("region", { name: "Energy" });
 
@@ -335,7 +339,9 @@ test("ratings are dots at their score, never joined, with their counts", async (
   expect([...chart.querySelectorAll("line.level")].map((line) => line.getAttribute("y1"))).toEqual([
     "108", "84", "60", "36", "12",
   ]);
-  expect(section("Energy").getByRole("img").querySelectorAll("polyline, path")).toHaveLength(0);
+  // The 18th and the 20th have the 19th between them, with no score, so
+  // nothing joins them: each only starts a line that goes nowhere.
+  expect(strokes("Energy")).toEqual(["M606 84", "M646 12"]);
   expect(listed("Energy").slice(-5)).toEqual([
     "Fri 18 Dec: 2", "Sat 19 Dec: no check-in", "Sun 20 Dec: 5", "Mon 21 Dec: not reported", "Tue 22 Dec: not reported",
   ]);
@@ -361,6 +367,31 @@ test("symptom bars have rounded corners, and height still says how bad", async (
   expect(Number(mark("Fri 18 Dec: Bloating, severe").getAttribute("rx"))).toBe(3);
   // The thin line is rounded only a little, so it stays a line.
   expect(Number(mark("Mon 21 Dec: Bloating, there, how bad not said").getAttribute("rx"))).toBe(0.5);
+});
+
+test("a line joins only days next to each other that both have a value", async () => {
+  showDays({
+    "2026-12-18": { energy: 2, sleep_hours: 6 },
+    "2026-12-20": { energy: 5, sleep_hours: 7 },
+    "2026-12-21": { energy: 3, sleep_hours: 8 },
+    "2026-12-22": { energy: 4 },
+  });
+  await screen.findByRole("region", { name: "Energy" });
+
+  // The 18th stands alone, the 19th breaks the line, then the 20th, 21st
+  // and 22nd are joined.
+  expect(strokes("Energy")).toEqual(["M606 84", "M646 12", "L666 60", "L686 36"]);
+  // Sleep's line stops at the 21st: the 22nd has no hours.
+  expect(strokes("Sleep").map((stroke) => stroke[0])).toEqual(["M", "M", "L"]);
+  // Mood was given on no day, so its line draws nothing.
+  expect(section("Mood").getByRole("img").querySelector("path.join")!.getAttribute("d")).toBe("");
+  // The marks and the list say every value, so the line is hidden from
+  // screen readers.
+  expect(section("Energy").getByRole("img").querySelector("path.join")!.getAttribute("aria-hidden")).toBe("true");
+  // Charts that aren't values on a scale have no line.
+  for (const region of ["Check-ins", "Bowel movements"]) {
+    expect(section(region).queryAllByRole("img").flatMap((img) => [...img.querySelectorAll("path")])).toHaveLength(0);
+  }
 });
 
 test("sleep is a dot at its hours, on a scale tall enough for the longest night", async () => {

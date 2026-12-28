@@ -1,5 +1,6 @@
 // A dot in a day's column at height y, with what it means as its tooltip.
-// Never joined to the next one: a line would make up the days in between.
+// A chart may join it to the next day's, but only DayChart does, and only
+// when that day has a value too: a line across a gap would make one up.
 import type { Column } from "./DayChart";
 
 // As big as its column allows, so it can be seen and pointed at, but never

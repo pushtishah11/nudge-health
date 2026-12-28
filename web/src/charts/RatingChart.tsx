@@ -1,5 +1,6 @@
 // Energy, mood or stress, day by day: a dot at the score given, 1 at the
-// bottom and 5 at the top. Only the score, never whether it's a good one.
+// bottom and 5 at the top, joined to the next day's when both were given.
+// Only the score, never whether it's a good one.
 import type { TrendDay } from "../api/trends";
 import { dayName } from "../dates";
 import { RATINGS } from "../scales";
@@ -32,6 +33,7 @@ export function RatingChart({ rating, days }: { rating: (typeof RATINGS)[number]
         height={HEIGHT}
         label={`${name}, day by day`}
         levels={levels}
+        joined={days.map((day) => (day[field] === null ? null : y(day[field])))}
         mark={(column) => {
           const score = days[column.index]![field];
           return (
