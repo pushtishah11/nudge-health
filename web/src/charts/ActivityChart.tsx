@@ -9,7 +9,7 @@ import { DayList } from "./DayList";
 import { Dot } from "./Dot";
 import { count, NO_CHECK_IN } from "./words";
 
-const HEIGHT = 12;
+const HEIGHT = 24;
 
 // "evening walk, 30 minutes": minutes only when they were said. Several in
 // a day are kept apart with ";", since one can hold a comma.

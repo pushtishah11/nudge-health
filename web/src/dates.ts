@@ -9,6 +9,11 @@ export function dayName(day: string): string {
     .replace(",", "");
 }
 
+// "21 Dec", short enough to write under a chart.
+export function shortDay(day: string): string {
+  return dayName(day).split(" ").slice(1).join(" ");
+}
+
 // "Thu 3 Dec 2026", for days that may be in another year, like a lab report's.
 export function dayWithYear(day: string): string {
   const [year] = day.split("-");

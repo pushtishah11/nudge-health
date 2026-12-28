@@ -436,7 +436,7 @@ iframe.summary {
 }
 
 /* Trends: every mark is the same ink, whatever it shows; the frame (the
-   baseline, the Monday and level lines, their labels) is quieter. Height
+   baseline, the Monday and level lines, their labels and dates) is quieter. Height
    and shape carry the facts, never a colour or a shade. */
 main.wide {
   max-width: 56rem;
@@ -483,6 +483,12 @@ svg.day-chart .level-label {
   fill: var(--quiet);
   text-anchor: end;
   dominant-baseline: middle;
+}
+
+/* The dates under a chart start on their Monday's line. */
+svg.day-chart .date-label {
+  font-size: 9px;
+  fill: var(--quiet);
 }
 
 /* Each chart in a group, divided by a thin line. */

@@ -9,8 +9,9 @@ import { DayChart } from "./DayChart";
 import { DayList } from "./DayList";
 import { count } from "./words";
 
-const HEIGHT = 24;
-const TICK = 3;
+// A multiple of 3, so mild, moderate and severe are whole units.
+const HEIGHT = 60;
+const TICK = 6;
 
 type SymptomDay = SymptomTrend["days"][number];
 

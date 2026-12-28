@@ -6,7 +6,7 @@ import { DayChart } from "./DayChart";
 import { DayList } from "./DayList";
 import { NO_CHECK_IN } from "./words";
 
-const HEIGHT = 12;
+const HEIGHT = 24;
 
 export function CheckInChart({ days }: { days: TrendDay[] }) {
   const text = (day: TrendDay) => `${dayName(day.log_date)}: ${day.checked_in ? "checked in" : NO_CHECK_IN}`;

@@ -11,7 +11,7 @@ import { DayList } from "./DayList";
 import { Dot } from "./Dot";
 import { NO_CHECK_IN } from "./words";
 
-const ROW = 9;
+const ROW = 18;
 const HEIGHT = ROW * 2;
 const TAKEN_Y = ROW * 0.5;
 const NOT_TAKEN_Y = ROW * 1.5;

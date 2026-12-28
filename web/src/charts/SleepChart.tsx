@@ -7,7 +7,7 @@ import { DayList } from "./DayList";
 import { Dot } from "./Dot";
 import { count, NO_CHECK_IN, NOT_REPORTED } from "./words";
 
-const HEIGHT = 48;
+const HEIGHT = 120;
 // Room above the top line, so a dot there isn't cut in half.
 const TOP = 4;
 

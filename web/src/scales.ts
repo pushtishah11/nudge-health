@@ -1,11 +1,20 @@
 // The scales people log on, worded once so the draft editor and the charts
 // say the same thing.
 
-// Energy, mood and stress are 1-5. What each end means, in people's words.
+// Energy, mood and stress are 1-5. What each end means, in people's words:
+// on their own for a chart's side, and together for a heading or a field.
+const rating = <Field extends string>(field: Field, name: string, low: string, high: string) => ({
+  field,
+  name,
+  low,
+  high,
+  ends: `1 ${low}, 5 ${high}`,
+});
+
 export const RATINGS = [
-  { field: "energy", name: "Energy", ends: "1 exhausted, 5 full of energy" },
-  { field: "mood", name: "Mood", ends: "1 very low, 5 great" },
-  { field: "stress", name: "Stress", ends: "1 none, 5 very high" },
+  rating("energy", "Energy", "exhausted", "full of energy"),
+  rating("mood", "Mood", "very low", "great"),
+  rating("stress", "Stress", "none", "very high"),
 ] as const;
 
 export type Rating = (typeof RATINGS)[number]["field"];

@@ -9,7 +9,7 @@ import { DayList } from "./DayList";
 import { Dot } from "./Dot";
 import { count, NO_CHECK_IN } from "./words";
 
-const ROW = 9;
+const ROW = 14;
 // Bottom to top: "none", "not said", then types 1 to 7.
 const ROWS = ["none", "not said", ...[1, 2, 3, 4, 5, 6, 7].map((type) => `Type ${type}`)];
 const HEIGHT = ROW * ROWS.length;

@@ -6,7 +6,7 @@ import { dayName } from "../dates";
 import { DayChart } from "./DayChart";
 import { DayList } from "./DayList";
 
-const HEIGHT = 12;
+const HEIGHT = 24;
 
 export const NO_PERIOD = "no period recorded";
 
