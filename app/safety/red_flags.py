@@ -115,7 +115,8 @@ SWALLOW = (
 )
 STRUGGLE = (
     r"trouble|difficult\S*|hard|hurts?|painful|pain|cant|cannot|unable|"
-    r"struggl\S*|problem\S*|stuck|dikkat|takleef|taklif|mushkil|nahi|"
+    r"struggl\S*|problem\S*|stuck|dikkat|takleef|taklif|mushkil|pareshani|preshani|"
+    r"dard|nahi|"
     r"दिक्कत|तकलीफ|मुश्किल|परेशानी|दर्द|नहीं?"
 )
 VOMIT = (

@@ -152,6 +152,10 @@ MUST_FIRE = {
         "खाना अटकता है",
         "खाना गले में अटक रहा है",
         "nigalne में दिक्कत",
+        "nigalne mein dard hota hai",
+        "khana nigalne me dard",
+        "nigalne mein pareshani ho rahi hai",
+        "goli nigalne mein preshani",
     ],
     "repeated_vomiting": [
         "vomited 3 times today",
@@ -197,6 +201,7 @@ MUST_NOT_FIRE = [
     "weight is the same as last week",
     "gained a kilo",
     "swallowed my pills fine",
+    "goli aaram se nigal li",  # swallowed easily, no trouble
     "had a fever last month",  # no gut symptom with it
     "stomach felt better today",
     "dard thoda tha, din badhiya tha",  # "badhiya" (great) is not "badh" (rising)
