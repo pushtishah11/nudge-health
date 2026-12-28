@@ -252,25 +252,26 @@ fieldset.range-choice {
 }
 
 /* Labs: plain tables, black on white, with nothing marking a result out. */
-article.lab-report {
+article.lab-report,
+section.lab-test {
   margin: 1.5rem 0;
 }
 
-article.lab-report table {
+table.lab-results {
   border-collapse: collapse;
   width: 100%;
   font-size: 0.875rem;
 }
 
-article.lab-report th,
-article.lab-report td {
+table.lab-results th,
+table.lab-results td {
   border-bottom: 1px solid #ccc;
   padding: 0.35rem 0.5rem 0.35rem 0;
   text-align: left;
   vertical-align: top;
 }
 
-article.lab-report tbody th {
+table.lab-results tbody th {
   font-weight: normal;
 }
 

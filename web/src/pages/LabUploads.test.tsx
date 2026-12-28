@@ -52,6 +52,7 @@ const lists = (drafts: LabDraft[] = []): Answers => ({
   "GET /catalog": { status: 200, body: CATALOG },
   "GET /lab-reports": { status: 200, body: [] },
   "GET /lab-reports/drafts": { status: 200, body: drafts },
+  "GET /lab-reports/by-test": { status: 200, body: [] },
 });
 
 async function showLabs(drafts: LabDraft[] = [], answers: Answers = {}) {
@@ -96,7 +97,9 @@ test("an upload says it's being read, then waits under To check with its PDF", a
   const link = waiting.getByRole("link", { name: "Open the PDF" });
   expect([link.getAttribute("href"), link.getAttribute("target")]).toEqual(["/api/lab-reports/d1/file", "_blank"]);
   // The lists come from the API again, so the order is always its own.
-  expect(after.map((c) => c.path).sort()).toEqual(["/catalog", "/lab-reports", "/lab-reports/drafts"]);
+  expect(after.map((c) => c.path).sort()).toEqual([
+    "/catalog", "/lab-reports", "/lab-reports/by-test", "/lab-reports/drafts",
+  ]);
 });
 
 test("a PDF whose type the browser didn't fill in is still sent, as a PDF", async () => {
@@ -213,7 +216,7 @@ test("with nothing waiting, there's no To check", async () => {
 });
 
 test("discarding an upload asks first, and Keep keeps it", async () => {
-  const calls = await showLabs([READ], { "DELETE /lab-reports/d1": { status: 204 } });
+  const calls = await showLabs([READ]);
   const waiting = () => upload("Uploaded Tue 22 Dec 2026");
 
   await userEvent.click(waiting().getByRole("button", { name: "Discard" }));
@@ -223,10 +226,11 @@ test("discarding an upload asks first, and Keep keeps it", async () => {
   expect(sent(calls)).toEqual([]);
 
   await userEvent.click(waiting().getByRole("button", { name: "Discard" }));
+  const after = fakeApi({ ...lists(), "DELETE /lab-reports/d1": { status: 204 } });
   await userEvent.click(waiting().getByRole("button", { name: "Discard" }));
 
   await waitFor(() => expect(screen.queryByRole("region", { name: "To check" })).toBeNull());
-  expect(sent(calls)).toEqual([{ method: "DELETE", path: "/lab-reports/d1", body: undefined }]);
+  expect(sent(after)).toEqual([{ method: "DELETE", path: "/lab-reports/d1", body: undefined }]);
 });
 
 test("an upload already gone when it's discarded means the page is out of date, so it loads again", async () => {
@@ -237,7 +241,7 @@ test("an upload already gone when it's discarded means the page is out of date, 
   await userEvent.click(upload("Uploaded Tue 22 Dec 2026").getByRole("button", { name: "Discard" }));
 
   await waitFor(() => expect(screen.queryByRole("region", { name: "To check" })).toBeNull());
-  expect(after.map((c) => c.method)).toEqual(["DELETE", "GET", "GET", "GET"]);
+  expect(after.map((c) => c.method)).toEqual(["DELETE", "GET", "GET", "GET", "GET"]);
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
@@ -322,7 +326,7 @@ test("a checked upload is saved as the person left it, then the lists load again
     },
   }]);
   expect(after.filter((c) => c.method === "GET").map((c) => c.path).sort()).toEqual([
-    "/catalog", "/lab-reports", "/lab-reports/drafts",
+    "/catalog", "/lab-reports", "/lab-reports/by-test", "/lab-reports/drafts",
   ]);
 });
 
@@ -371,7 +375,7 @@ test.each([404, 409])("an upload gone or checked elsewhere (%i) means the page i
   expect(await screen.findByRole("article", { name: "Thu 3 Dec 2026, Made-up Labs" })).toBeDefined();
   expect(screen.queryByRole("form")).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
-  expect(after.map((c) => c.method)).toEqual(["POST", "GET", "GET", "GET"]);
+  expect(after.map((c) => c.method)).toEqual(["POST", "GET", "GET", "GET", "GET"]);
 });
 
 test.each([

@@ -15,7 +15,7 @@ import {
   rangeNotNumber,
 } from "./LabReportForm";
 import { MAX_RESULTS } from "../api/labs";
-import { ABOUT, CANT_SAVE, NONE_YET } from "./Labs";
+import { ABOUT, BY_TEST_ABOUT, CANT_SAVE, NONE_YET } from "./Labs";
 
 beforeEach(() => {
   // Evening of the 21st in UTC is already the 22nd in Kolkata.
@@ -50,7 +50,11 @@ const OLDER: LabReport = {
 const SAVED_TSH = { marker: "TSH", marker_key: "tsh", value: "2.1", unit: "mIU/L", low: "0.4", high: "4.0", position: "within" };
 
 type Answers = Parameters<typeof fakeApi>[0];
-const NO_DRAFTS = { "GET /lab-reports/drafts": { status: 200, body: [] } };
+// Nothing waiting to be checked, and no test on two reports.
+const NO_DRAFTS = {
+  "GET /lab-reports/drafts": { status: 200, body: [] },
+  "GET /lab-reports/by-test": { status: 200, body: [] },
+};
 function showLabs(answers: Answers = {}) {
   const calls = fakeApi({
     "GET /auth/me": { status: 200, body: USER },
@@ -150,7 +154,7 @@ test("a report is added, a listed test filling in its name, and the list is load
   expect(await screen.findByRole("article", { name: "Sun 20 Dec 2026, Made-up Labs" })).toBeDefined();
   expect(screen.queryByRole("form")).toBeNull();
   expect(after.map((c) => `${c.method} ${c.path}`)).toEqual([
-    "POST /lab-reports", "GET /lab-reports", "GET /lab-reports/drafts", "GET /catalog",
+    "POST /lab-reports", "GET /lab-reports", "GET /lab-reports/drafts", "GET /lab-reports/by-test", "GET /catalog",
   ]);
   expect(after[0]!.body).toEqual({
     collected_on: "2026-12-20", lab_name: "Made-up Labs",
@@ -338,7 +342,7 @@ test("a report that's gone when it's saved means the page is out of date, so it 
   await waitFor(() => expect(screen.queryByRole("article", { name: "Tue 10 Jun 2025" })).toBeNull());
   expect(screen.queryByRole("form")).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
-  expect(after.map((c) => c.method)).toEqual(["PUT", "GET", "GET", "GET"]);
+  expect(after.map((c) => c.method)).toEqual(["PUT", "GET", "GET", "GET", "GET"]);
 });
 
 test("deleting asks first, and Keep keeps the report", async () => {
@@ -354,18 +358,27 @@ test("deleting asks first, and Keep keeps the report", async () => {
   expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
 });
 
-test("a report is deleted with its results", async () => {
-  const calls = showLabs({ "DELETE /lab-reports/r1": { status: 204 } });
+test("a report is deleted with its results, then the lists load again", async () => {
+  showLabs();
   const recent = () => report("Thu 3 Dec 2026, Made-up Labs");
   await screen.findByRole("article", { name: "Thu 3 Dec 2026, Made-up Labs" });
 
   await userEvent.click(recent().getByRole("button", { name: "Delete" }));
   expect(recent().getByText("Delete the report from Thu 3 Dec 2026 and its 4 results?")).toBeDefined();
+  const after = fakeApi({
+    "DELETE /lab-reports/r1": { status: 204 },
+    "GET /lab-reports": { status: 200, body: [OLDER] },
+    "GET /catalog": { status: 200, body: CATALOG },
+    ...NO_DRAFTS,
+  });
   await userEvent.click(recent().getByRole("button", { name: "Delete" }));
 
   await waitFor(() => expect(screen.queryByRole("article", { name: "Thu 3 Dec 2026, Made-up Labs" })).toBeNull());
   expect(screen.getAllByRole("article")).toHaveLength(1);
-  expect(calls.filter((c) => c.method === "DELETE").map((c) => c.path)).toEqual(["/lab-reports/r1"]);
+  // A deleted report can take a test's history with it, so that's asked for again too.
+  expect(after.map((c) => `${c.method} ${c.path}`)).toEqual([
+    "DELETE /lab-reports/r1", "GET /lab-reports", "GET /lab-reports/drafts", "GET /lab-reports/by-test", "GET /catalog",
+  ]);
 });
 
 test("a delete that can't reach Nudge says so on that report", async () => {
@@ -422,7 +435,7 @@ test("a report that's already gone when it's deleted means the page is out of da
 
   await userEvent.click(older().getByRole("button", { name: "Delete" }));
 
-  await waitFor(() => expect(after.map((c) => c.method)).toEqual(["DELETE", "GET", "GET", "GET"]));
+  await waitFor(() => expect(after.map((c) => c.method)).toEqual(["DELETE", "GET", "GET", "GET", "GET"]));
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
@@ -450,4 +463,74 @@ test("one thing at a time: opening a form clears the last problem and any delete
   // Asking to delete closes the form.
   await userEvent.click(older().getByRole("button", { name: "Delete" }));
   expect(screen.queryByRole("form")).toBeNull();
+});
+
+// ---------------------------------------------------------------- each test over time
+
+const TSH_ACROSS = {
+  marker_key: "tsh", label: "TSH",
+  results: [
+    { report_id: "r2", collected_on: "2025-06-10", marker: "TSH", value: "6.2", unit: "mIU/L",
+      low: "0.4", high: "4.0", position: "above" },
+    { report_id: "r1", collected_on: "2026-12-03", marker: "TSH (Ultrasensitive)", value: "<0.01", unit: null,
+      low: "0.5", high: null, position: null },
+  ],
+};
+const FERRITIN_ACROSS = {
+  marker_key: "ferritin", label: "Ferritin",
+  results: [
+    { report_id: "r2", collected_on: "2025-06-10", marker: "Ferritin", value: "8", unit: "ng/mL",
+      low: "15", high: "150", position: "below" },
+    { report_id: "r1", collected_on: "2026-12-03", marker: "Ferritin", value: "40", unit: "ng/mL",
+      low: "15", high: "150", position: "within" },
+  ],
+};
+const across = (body: unknown) => ({ "GET /lab-reports/by-test": { status: 200, body } });
+const testOverTime = (name: string) => within(screen.getByRole("region", { name }));
+
+test("each test on two or more reports is shown across them, in the API's order, each against its own range", async () => {
+  showLabs(across([TSH_ACROSS, FERRITIN_ACROSS]));
+
+  const section = within(await screen.findByRole("region", { name: "Each test over time" }));
+  expect(section.getByText(BY_TEST_ABOUT)).toBeDefined();
+  expect(section.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["TSH", "Ferritin"]);
+  const rows = testOverTime("TSH").getAllByRole("row").map((row) => [...row.children].map((cell) => cell.textContent));
+  expect(rows).toEqual([
+    ["Day taken", "Name on the report", "Result", "Range on that report", "Compared with that range"],
+    ["Tue 10 Jun 2025", "TSH", "6.2 mIU/L", "0.4 to 4.0 mIU/L", "above"],
+    ["Thu 3 Dec 2026", "TSH (Ultrasensitive)", "<0.01", "from 0.5", "not compared"],
+  ]);
+  expect(testOverTime("Ferritin").getAllByRole("row").map((row) => row.lastElementChild!.textContent))
+    .toEqual(["Compared with that range", "below", "within"]);
+});
+
+test("with no test on two reports, there's no Each test over time", async () => {
+  showLabs();
+  await screen.findByRole("article", { name: "Thu 3 Dec 2026, Made-up Labs" });
+
+  expect(screen.queryByRole("region", { name: "Each test over time" })).toBeNull();
+});
+
+test("a deleted report takes a test's history with it when the API says so", async () => {
+  showLabs(across([TSH_ACROSS]));
+  const older = () => report("Tue 10 Jun 2025");
+  await screen.findByRole("region", { name: "TSH" });
+  await userEvent.click(older().getByRole("button", { name: "Delete" }));
+  fakeApi({
+    "DELETE /lab-reports/r2": { status: 204 },
+    "GET /lab-reports": { status: 200, body: [RECENT] },
+    "GET /catalog": { status: 200, body: CATALOG },
+    ...NO_DRAFTS,
+  });
+
+  await userEvent.click(older().getByRole("button", { name: "Delete" }));
+
+  await waitFor(() => expect(screen.queryByRole("region", { name: "Each test over time" })).toBeNull());
+});
+
+test("a page whose tests across reports can't load says why", async () => {
+  showLabs({ "GET /lab-reports/by-test": "offline" });
+
+  expect(await screen.findByText(OFFLINE)).toBeDefined();
+  expect(screen.queryByRole("article")).toBeNull();
 });

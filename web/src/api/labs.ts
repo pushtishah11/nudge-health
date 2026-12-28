@@ -9,6 +9,8 @@ export type LabResultIn = Schemas["LabResultIn"];
 // An uploaded report waiting to be checked, with what was read from it.
 export type LabDraft = Schemas["LabDraftOut"];
 export type DraftResult = Schemas["DraftResult"];
+// One test across the reports, its results oldest first.
+export type TestHistory = Schemas["MarkerHistory"];
 
 // The API's limits, so the form stops at the same place.
 export const MAX_RESULTS = 100;
@@ -24,6 +26,12 @@ export const isPlainNumber = (text: string) => /^-?\d+(\.\d+)?$/.test(text.trim(
 // Newest first, by the day the sample was taken.
 export function listReports(): Promise<LabReport[]> {
   return request("GET", "/lab-reports");
+}
+
+// Each listed test on two or more reports, in the catalog's order. The API
+// lines them up by the test chosen from the list, never by the name printed.
+export function listByTest(): Promise<TestHistory[]> {
+  return request("GET", "/lab-reports/by-test");
 }
 
 export function addReport(report: LabReportIn): Promise<LabReport> {

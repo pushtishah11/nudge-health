@@ -3,6 +3,11 @@
 // (below, within or above), so that rule lives in one place:
 // app/labs/ranges.py. A report can be added, edited or deleted.
 //
+// Below the reports, each listed test that's on two or more of them is
+// shown across them, oldest first, as the API lines them up
+// (app/labs/history.py). Its rows use the same cells as a report's, so a
+// result can't read differently in the two places.
+//
 // A PDF can be uploaded instead. The AI reads it into a draft, and the
 // upload waits under "To check" until the person has checked it; until then
 // nothing from it is shown as a result.
@@ -15,6 +20,7 @@ import {
   confirmDraft,
   deleteReport,
   editReport,
+  listByTest,
   listDrafts,
   listReports,
   MAX_PDF_BYTES,
@@ -24,6 +30,7 @@ import {
   type LabReport,
   type LabReportIn,
   type LabResult,
+  type TestHistory,
 } from "../api/labs";
 import { dateIn, dayWithYear } from "../dates";
 import { errorText } from "../errors";
@@ -38,6 +45,10 @@ export const ABOUT =
 export const NONE_YET =
   "No lab reports yet. You can upload a PDF of one, or type one in from a printed report or a photo of it.";
 export const CANT_SAVE = "That report couldn't be saved. Check it and try again.";
+export const BY_TEST_ABOUT =
+  "Each test that's on two or more of your reports, oldest first. Every result is compared only with the range on " +
+  "its own report, so the range can change from row to row. Only tests chosen from the list line up here: one " +
+  "typed in by its name stays on its report.";
 
 export const UPLOAD_ABOUT =
   "The PDF is sent to Claude, Anthropic's AI, to read the results into a draft. You check every value against the " +
@@ -67,12 +78,27 @@ const looksLikePdf = (file: File) =>
   file.type === "application/pdf" || (file.type === "" && /\.pdf$/i.test(file.name));
 
 // "0.40 to 4.0 mIU/L", "up to 34", "from 30", or that there wasn't one.
-export function rangeText(result: LabResult): string {
+export function rangeText(result: Pick<LabResult, "unit" | "low" | "high">): string {
   const unit = result.unit ? ` ${result.unit}` : "";
   if (result.low && result.high) return `${result.low} to ${result.high}${unit}`;
   if (result.high) return `up to ${result.high}${unit}`;
   if (result.low) return `from ${result.low}${unit}`;
   return "none printed";
+}
+
+// A result's value, its report's range and where it sits: the same cells in a
+// report and in a test across reports.
+function ResultCells({ result }: { result: Omit<LabResult, "marker" | "marker_key"> }) {
+  return (
+    <>
+      <td>
+        {result.value}
+        {result.unit && ` ${result.unit}`}
+      </td>
+      <td>{rangeText(result)}</td>
+      <td>{result.position ?? "not compared"}</td>
+    </>
+  );
 }
 
 const count = (n: number) => (n === 1 ? "1 result" : `${n} results`);
@@ -85,6 +111,7 @@ export function Labs() {
   const today = dateIn(user.timezone);
   const [reports, setReports] = useState<LabReport[] | null>(null);
   const [drafts, setDrafts] = useState<LabDraft[] | null>(null);
+  const [histories, setHistories] = useState<TestHistory[] | null>(null);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [loadFailed, setLoadFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -98,9 +125,15 @@ export function Labs() {
   async function load() {
     setLoadFailed(null);
     try {
-      const [listed, waiting, known] = await Promise.all([listReports(), listDrafts(), getCatalog()]);
+      const [listed, waiting, across, known] = await Promise.all([
+        listReports(),
+        listDrafts(),
+        listByTest(),
+        getCatalog(),
+      ]);
       setReports(listed);
       setDrafts(waiting);
+      setHistories(across);
       setCatalog(known);
     } catch (failure) {
       setLoadFailed(errorText(failure));
@@ -166,14 +199,15 @@ export function Labs() {
     setUploading(false);
   }
 
-  // Deleting a report, or discarding an upload: the same route.
+  // Deleting a report, or discarding an upload: the same route. Then the
+  // lists are loaded again, since a report deleted may take a test's history
+  // with it, and which ones is the API's to say.
   async function remove(id: string) {
     setBusy(true);
     setProblem(null);
     try {
       await deleteReport(id);
-      setReports((now) => now && now.filter((report) => report.id !== id));
-      setDrafts((now) => now && now.filter((upload) => upload.id !== id));
+      await load();
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 404) {
         await load();
@@ -195,7 +229,7 @@ export function Labs() {
         </button>
       </>
     );
-  } else if (!reports || !drafts || !catalog) {
+  } else if (!reports || !drafts || !histories || !catalog) {
     body = <p role="status">Loading…</p>;
   } else {
     const formFor = (target: { report?: LabReport; upload?: LabDraft } = {}) => (
@@ -289,7 +323,7 @@ export function Labs() {
                 {dayWithYear(report.collected_on)}
                 {report.lab_name && `, ${report.lab_name}`}
               </h2>
-              <table>
+              <table className="lab-results">
                 <thead>
                   <tr>
                     <th scope="col">Test</th>
@@ -302,12 +336,7 @@ export function Labs() {
                   {report.results.map((result, index) => (
                     <tr key={index}>
                       <th scope="row">{result.marker}</th>
-                      <td>
-                        {result.value}
-                        {result.unit && ` ${result.unit}`}
-                      </td>
-                      <td>{rangeText(result)}</td>
-                      <td>{result.position ?? "not compared"}</td>
+                      <ResultCells result={result} />
                     </tr>
                   ))}
                 </tbody>
@@ -346,6 +375,41 @@ export function Labs() {
               {problem?.id === report.id && <p role="alert">{problem.message}</p>}
             </article>
           ),
+        )}
+        {histories.length > 0 && (
+          <section aria-labelledby="by-test">
+            <h2 id="by-test">Each test over time</h2>
+            <p>{BY_TEST_ABOUT}</p>
+            {histories.map((history) => (
+              <section
+                key={history.marker_key}
+                aria-labelledby={`test-${history.marker_key}`}
+                className="lab-test"
+              >
+                <h3 id={`test-${history.marker_key}`}>{history.label}</h3>
+                <table className="lab-results">
+                  <thead>
+                    <tr>
+                      <th scope="col">Day taken</th>
+                      <th scope="col">Name on the report</th>
+                      <th scope="col">Result</th>
+                      <th scope="col">Range on that report</th>
+                      <th scope="col">Compared with that range</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {history.results.map((result, index) => (
+                      <tr key={index}>
+                        <th scope="row">{dayWithYear(result.collected_on)}</th>
+                        <td>{result.marker}</td>
+                        <ResultCells result={result} />
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            ))}
+          </section>
         )}
       </>
     );
