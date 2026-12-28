@@ -15,7 +15,7 @@
 // On a screen narrower than the chart, it's drawn as wide as it is, one unit
 // to a pixel, rather than shrunk: shrinking would shrink the dates and the
 // scale's words too, past reading on a phone. The days get narrower instead.
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 
 import { shortDay } from "../dates";
 import { DayList } from "./DayList";
@@ -147,11 +147,12 @@ function datedColumns(columns: Column[], chartWidth: number): Column[] {
 
 // How wide to draw the chart, in its own units: WIDTH, or the frame's width
 // in pixels when that's narrower, followed as the window changes size.
-// Without a way to measure (as in tests), it's WIDTH.
+// Measured before the chart is first painted, so a phone never sees it
+// drawn at the wrong width first. Without a way to measure, it's WIDTH.
 function useChartWidth() {
   const frame = useRef<HTMLDivElement>(null);
   const [frameWidth, setFrameWidth] = useState<number | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = frame.current;
     if (!element || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(([entry]) => {
