@@ -38,9 +38,10 @@ export function BowelChart({ days }: { days: TrendDay[] }) {
   const noneDays = checkIns.filter((day) => day.no_bowel_movement).length;
   return (
     <>
+      {/* "None at all" only when it was said: "on 0 days" would be a count of nothing. */}
       <p>
-        {count(entries, "bowel movement")} logged on your {count(checkIns.length, "check-in day")}, and none at all
-        on {count(noneDays, "day")}.
+        {count(entries, "bowel movement")} logged on your {count(checkIns.length, "check-in day")}
+        {noneDays > 0 ? `, and none at all on ${count(noneDays, "day")}.` : "."}
       </p>
       <DayChart
         dates={days.map((day) => day.log_date)}

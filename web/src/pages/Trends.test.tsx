@@ -513,6 +513,14 @@ test("bowel movements are dots by type, and a ring only where none was said", as
   ]);
 });
 
+test("with no day said to have none, the sentence doesn't count zero of them", async () => {
+  showDays({ ...VALUES, "2026-12-21": {} });
+  await screen.findByRole("region", { name: "Bowel movements" });
+
+  expect(section("Bowel movements").getByText("3 bowel movements logged on your 4 check-in days.")).toBeDefined();
+  expect(section("Bowel movements").queryByText(/none at all/)).toBeNull();
+});
+
 test("an activity day has a dot saying what, in the person's words, and blank otherwise", async () => {
   showDays({
     "2026-12-18": { activities: [{ what: "evening walk", minutes: 30 }, { what: "yoga", minutes: null }] },
