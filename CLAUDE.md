@@ -135,6 +135,28 @@ symptoms, trouble swallowing, repeated vomiting.
   answer is 503 and the message is kept, unless it was a red flag: then the
   doctor reply is still sent.
 
+## Evening nudge
+
+- A person can ask Nudge to ask how their day was each evening: on or off,
+  and a time in their own time zone (`users.nudge_on`, `checkin_time`). It's
+  off until they turn it on: setup must be told, and starts unticked at 9pm.
+  Turning it off keeps the time.
+- `python -m app.nudge` (`app/nudge.py`) asks everyone due, once; a scheduler
+  runs it every few minutes, and `--every 300` keeps it running locally. The
+  question is fixed text (`NUDGE` in `app/chat/reply.py`), saved as Nudge's
+  message in their conversation for the day it asks about, and the reply
+  goes the usual way. No AI call, nothing paid.
+- It's due from their time until their check-in day ends at 4am
+  (`due_day`), the stretch in which a reply counts for that day. A time
+  before 4am, like 1am, asks about the day just ending.
+- Not sent before setup or with it off, on a day already checked in or
+  written to Nudge about, or twice for one day: `users.nudged_on` is the last
+  day asked about, read and set with the person's row locked, so two runs
+  at once can't both send. One person's failure doesn't stop the rest.
+- Logs say how many were sent, never who or what.
+- Only in the app for now: it waits on Today. A phone channel would send it
+  as an adapter, and people on another channel aren't asked until one exists.
+
 ## Insights
 
 - Plain counting over the last 90 days of check-ins, never an LLM. Each sentence
@@ -330,8 +352,8 @@ symptoms, trouble swallowing, repeated vomiting.
 
 ## Settings
 
-- What a person chose at setup (name, time zone, packs and tracked
-  symptoms) is changed at `/settings` (`app/api/settings.py`): GET, and PUT,
+- What a person chose at setup (name, time zone, evening nudge, packs and
+  tracked symptoms) is changed at `/settings` (`app/api/settings.py`): GET, and PUT,
   which replaces the whole set. Setup and settings check choices with the
   same `check_choices` (`app/users/choices.py`), so they can't accept
   different things.
@@ -560,8 +582,11 @@ symptoms, trouble swallowing, repeated vomiting.
   There's no count of active days.
 - Settings (`/settings`) uses the same fields as setup
   (`TrackingChoices.tsx`), filled in with what's tracked now, and says when
-  a change starts counting. Saving shows what the API saved, and hands the
-  gate the new name and time zone, so every page's today follows at once.
+  a change starts counting. Both have the evening check-in: "Ask me how my
+  day was each evening" and a time, which must be filled in, and say it's
+  asked on Today, not sent to a phone yet. Saving shows what the API
+  saved, and hands the gate the new name and time zone, so every page's
+  today follows at once.
   Below it, Your data: "Download my data" is a plain link to the export,
   so the browser saves the file and no script holds the data. Deleting
   says what it deletes and what it can't reach, waits until "delete my
@@ -669,9 +694,10 @@ Rules that are easy to get wrong:
   day, not mentioning a tracked symptom means "not present". Before or after
   tracking (`user_symptoms`), its absence means nothing and the day is left out.
 - **Late replies count for the day we asked about,** not the day they arrived. A
-  12:30am reply belongs to the previous day. In-app chat has no nudge to answer,
-  so a message sent before 4am local time counts for the day before
-  (`check_in_day` in `app/dates.py`).
+  12:30am reply belongs to the previous day. An in-app message isn't tied to
+  the nudge it may answer, so one sent before 4am local time counts for the
+  day before (`check_in_day` in `app/dates.py`), and the nudge is only sent
+  until then.
 - **Severity is 1-3** (mild, moderate, severe). Energy, mood and stress are 1-5.
 - **Symptoms come from the catalog,** with free text for anything else. A symptom
   with no pack is core.
@@ -686,6 +712,7 @@ app/
   auth.py     sign-in link tokens and sessions (hashing, expiry, revoking)
   email.py    sending emails; EMAIL_BACKEND decides how
   dates.py    the user's local day (never use UTC's date for a "day")
+  nudge.py    the evening nudge: who's due, and asking them
   doctor_visits.py reading doctor visits, split into still to come and had
   medications.py reading medicines, and which were taken during a range
   periods.py  reading recorded periods, and the rules a new one must fit
@@ -751,6 +778,7 @@ python -m app.packs.sync                          # copy pack definitions into t
 alembic revision --autogenerate -m "message"      # new migration, then read it
 python -m app.users.create --email EMAIL          # local user to sign in with
 python -m app.demo.make [--replace]               # made-up demo account with 90 days of history
+python -m app.nudge [--every 300]                 # ask everyone due how their day was
 python -m app.chat.try_draft "TEXT"               # draft a made-up reply (real, billed call)
 python -m app.labs.try_extract FILE.pdf           # read a made-up lab PDF (real, billed call)
 uvicorn app.main:app --reload --port 8001         # run the API (docs at /docs)
