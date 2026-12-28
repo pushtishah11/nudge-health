@@ -5,8 +5,11 @@ is written here, where it can be read and checked, and none of them gives
 advice or judges what the user said.
 
 The "see a doctor" reply lives with the safety rules, in
-app/safety/red_flags.py, next to the rules that send it.
+app/safety/red_flags.py, next to the rules that send it. A red flag's reply
+always starts with it; the endings here only say what happens next.
 """
+
+from app.safety.red_flags import DOCTOR_REPLY
 
 # After a reply becomes a draft, waiting for the user to confirm it.
 GOT_IT = "Got it. Anything to fix before I save it?"
@@ -16,3 +19,10 @@ REPHRASE = "Sorry, I couldn't follow that. Could you say it another way?"
 
 # After the user confirms a draft.
 SAVED = "Saved. Thank you!"
+
+# A red flag that was still drafted: see a doctor first, then it can be saved.
+FLAGGED_DRAFTED = f"{DOCTOR_REPLY} I've still drafted what you said, so you can save it to your log. Anything to fix first?"
+
+# A red flag with no draft, because drafting failed or isn't set up. The
+# doctor reply never waits on the AI.
+FLAGGED_NOT_LOGGED = f"{DOCTOR_REPLY} I haven't logged anything from this message."

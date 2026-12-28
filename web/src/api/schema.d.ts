@@ -559,8 +559,9 @@ export interface paths {
         put?: never;
         /**
          * Send Message
-         * @description Send a check-in reply. It comes back as a draft to confirm, a red flag,
-         *     or a request to say it another way.
+         * @description Send a check-in reply. It comes back as a draft to confirm, or a
+         *     request to say it another way. A red flag's reply says to see a doctor
+         *     first, and its draft can still be confirmed.
          */
         post: operations["send_message_messages_post"];
         delete?: never;

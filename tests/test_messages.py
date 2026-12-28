@@ -92,15 +92,26 @@ def test_a_reply_comes_back_as_a_draft_to_confirm(client, auth_headers, user, dr
     assert (answer["direction"], answer["body"], answer["draft"]) == ("outbound", reply.GOT_IT, None)
 
 
-def test_a_red_flag_gets_the_doctor_reply_without_the_drafter(client, auth_headers, user, drafter):
+def test_a_red_flag_gets_the_doctor_reply_and_a_draft_to_confirm(client, auth_headers, user, drafter):
     sent = client.post("/messages", json={"text": "potty mein khoon tha"}, headers=auth_headers(user))
 
     assert sent.status_code == 201
-    assert drafter.calls == []
     message = sent.json()["message"]
-    assert (message["red_flag"], message["draft"], message["status"]) == ("blood_in_stool", None, None)
-    assert message["not_mentioned"] is None
-    assert sent.json()["reply"]["body"] == DOCTOR_REPLY
+    assert (message["red_flag"], message["status"]) == ("blood_in_stool", "pending")
+    assert message["draft"]["day"]["energy"] == 2
+    assert message["not_mentioned"] == ["gas"]
+    assert sent.json()["reply"]["body"].startswith(DOCTOR_REPLY)
+    assert sent.json()["reply"]["body"] == reply.FLAGGED_DRAFTED
+
+
+def test_a_red_flag_gets_the_doctor_reply_even_without_a_drafter(client, auth_headers, user, drafter):
+    drafter.error = DrafterNotConfigured("no key")
+
+    sent = client.post("/messages", json={"text": "potty mein khoon tha"}, headers=auth_headers(user))
+
+    assert sent.status_code == 201
+    assert sent.json()["message"]["draft"] is None
+    assert sent.json()["reply"]["body"] == reply.FLAGGED_NOT_LOGGED
 
 
 def test_a_failed_draft_asks_to_say_it_another_way(client, auth_headers, user, drafter):
@@ -294,9 +305,10 @@ def test_a_draft_can_only_be_handled_once(client, auth_headers, user, action):
         assert client.post(f"/messages/{message_id}/{again}", json={}, headers=headers).status_code == 409
 
 
-def test_messages_without_a_draft_cant_be_confirmed(client, auth_headers, user):
+def test_messages_without_a_draft_cant_be_confirmed(client, auth_headers, user, drafter):
     headers = auth_headers(user)
-    sent = client.post("/messages", json={"text": "potty mein khoon tha"}, headers=headers).json()
+    drafter.error = DraftingFailed("invalid draft")
+    sent = client.post("/messages", json={"text": "asdf qwerty"}, headers=headers).json()
 
     for message_id in (sent["message"]["id"], sent["reply"]["id"]):
         assert client.post(f"/messages/{message_id}/confirm", json={}, headers=headers).status_code == 409

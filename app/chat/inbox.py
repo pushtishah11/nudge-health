@@ -6,8 +6,10 @@ Two steps, and the caller commits after each:
    before anything else happens, so a message is never lost if drafting
    fails or crashes, and no transaction stays open during the AI call.
 2. draft_message() runs the safety rules, then the drafter, then the draft
-   check. The message ends up red-flagged, drafted (waiting for the user to
-   confirm), or with no draft, and our reply is saved as an outbound message.
+   check. The message ends up drafted (waiting for the user to confirm) or
+   with no draft, red-flagged or not, and our reply is saved as an outbound
+   message. A red flag's reply always starts with "see a doctor", and a
+   flagged message is still drafted, so the person can log it too.
 
 Every channel calls these same two functions: in-app chat now, WhatsApp and
 iMessage later. Nothing here commits; the caller does.
@@ -20,13 +22,14 @@ from sqlalchemy.orm import Session
 
 from app.chat import reply
 from app.chat.parse import DraftingFailed
+from app.claude import DrafterNotConfigured
 from app.chat.prompt import LlmReply
 from app.chat.draft import Draft
 from app.dates import check_in_day
 from app.medications import match_medicine, recorded_medications, taken_between
 from app.models import Message, User
 from app.models.chat import Direction, DraftStatus, RedFlagBy
-from app.safety.red_flags import DOCTOR_REPLY, check, check_draft
+from app.safety.red_flags import check, check_draft
 from app.tracking import tracked_on
 
 # make_draft, or a fake in tests: (text, log_date, tracked symptom keys) -> reply.
@@ -50,35 +53,41 @@ def save_inbound(
 
 
 def draft_message(session: Session, user: User, message: Message, drafter: Drafter) -> Message:
-    """Turn a saved reply into a draft, or a red flag. Returns our reply.
+    """Turn a saved reply into a draft, noting a red flag if there is one.
+    Returns our reply.
 
     DraftingFailed becomes a "say it another way" reply. DrafterNotConfigured
-    is left to the caller: it's a setup problem, so no reply is saved.
+    is left to the caller, since it's a setup problem and no reply is saved,
+    unless the rules found a red flag: the doctor reply never waits on the AI.
     """
     if message.direction != Direction.INBOUND or message.parsed is not None or message.red_flag:
         raise ValueError("Only a new reply from the user can be drafted")
 
     # The rules run on the raw text first, so a red flag never depends on the AI.
     if flag := check(message.body):
-        return _red_flag(session, message, flag, RedFlagBy.RULES)
+        _flag(message, flag, RedFlagBy.RULES)
 
     tracked = tracked_on(session, user.id, message.log_date)
     try:
         result = drafter(message.body, message.log_date, tracked)
-    except DraftingFailed:
+    except (DraftingFailed, DrafterNotConfigured) as error:
+        if message.red_flag:
+            return send_reply(session, message, reply.FLAGGED_NOT_LOGGED)
+        if isinstance(error, DrafterNotConfigured):
+            raise
         return send_reply(session, message, reply.REPHRASE)
 
-    if result.red_flag:
-        return _red_flag(session, message, result.red_flag, RedFlagBy.LLM)
-    # The same check confirming runs, so a draft that would be refused there
-    # (e.g. stomach pain at severity 3) is flagged now instead of shown.
-    if flag := check_draft(result.draft):
-        return _red_flag(session, message, flag, RedFlagBy.RULES)
+    # The model can add a flag the rules missed, never remove one.
+    if result.red_flag and not message.red_flag:
+        _flag(message, result.red_flag, RedFlagBy.LLM)
+    # The same check confirming runs (e.g. stomach pain at severity 3).
+    if not message.red_flag and (flag := check_draft(result.draft)):
+        _flag(message, flag, RedFlagBy.RULES)
 
     draft = _with_medicines(session, user, message.log_date, result.draft)
     message.parsed = draft.model_dump(mode="json")
     message.status = DraftStatus.PENDING
-    return send_reply(session, message, reply.GOT_IT)
+    return send_reply(session, message, reply.FLAGGED_DRAFTED if message.red_flag else reply.GOT_IT)
 
 
 def _with_medicines(session: Session, user: User, day: date, draft: Draft) -> Draft:
@@ -92,11 +101,9 @@ def _with_medicines(session: Session, user: User, day: date, draft: Draft) -> Dr
     return draft.model_copy(update={"doses": doses})
 
 
-def _red_flag(session: Session, message: Message, flag: str, by: RedFlagBy) -> Message:
-    # A red flag is never a normal log, so the message keeps no draft.
+def _flag(message: Message, flag: str, by: RedFlagBy) -> None:
     message.red_flag = flag
     message.red_flag_by = by
-    return send_reply(session, message, DOCTOR_REPLY)
 
 
 def send_reply(session: Session, answering: Message, text: str) -> Message:

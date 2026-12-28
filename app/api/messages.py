@@ -108,8 +108,9 @@ class ConfirmedOut(BaseModel):
 def send_message(
     body: MessageIn, user: CurrentUser, session: SessionDep, drafter: DrafterDep
 ) -> SentOut:
-    """Send a check-in reply. It comes back as a draft to confirm, a red flag,
-    or a request to say it another way."""
+    """Send a check-in reply. It comes back as a draft to confirm, or a
+    request to say it another way. A red flag's reply says to see a doctor
+    first, and its draft can still be confirmed."""
     if _sent_in_last_day(session, user) >= DAILY_LIMIT:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
