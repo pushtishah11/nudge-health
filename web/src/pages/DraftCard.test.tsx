@@ -190,9 +190,33 @@ test("saving sends the draft as shown, then shows it saved and Nudge's reply", a
   expect(calls.at(-1)).toEqual({ method: "POST", path: "/messages/m1/confirm", body: {} });
 });
 
-test("a draft that turns out to be a red flag shows the reply the API sends", async () => {
-  const flagged: Message = { ...pending, draft: null, status: null, red_flag: "severe_pain", not_mentioned: null };
-  const doctor = "This sounds worth getting checked by a doctor soon.";
+const DOCTOR = "This sounds worth getting checked by a doctor soon.";
+
+test("a red-flagged draft comes after the doctor reply and can be saved like any other", async () => {
+  const flagged: Message = { ...pending, body: "Bahut tez dard since morning", red_flag: "severe_pain" };
+  const doctor = reply(`${DOCTOR} I've still drafted what you said, so you can save it to your log. Anything to fix first?`);
+  const calls = fakeApi({
+    ...BASE,
+    "GET /messages": { status: 200, body: [flagged, doctor] },
+    "POST /messages/m1/confirm": {
+      status: 200,
+      body: { message: { ...flagged, status: "confirmed", not_mentioned: null }, reply: reply("Saved. Thank you!") },
+    },
+  });
+  renderAt("/");
+  await (await shownCard()).findByText("Energy: 3 of 5");
+  expect(screen.getByText(/I've still drafted what you said/)).toBeDefined();
+
+  await userEvent.click(card().getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByText("Saved. Thank you!")).toBeDefined();
+  expect(screen.getByText("Saved.")).toBeDefined();
+  expect(calls.at(-1)).toEqual({ method: "POST", path: "/messages/m1/confirm", body: {} });
+});
+
+test("a draft that turns out to be a red flag is still saved, with the doctor reply", async () => {
+  const flagged: Message = { ...saved, red_flag: "severe_pain" };
+  const doctor = `${DOCTOR} I've saved it to your log.`;
   showDraft(pending, { "POST /messages/m1/confirm": { status: 200, body: { message: flagged, reply: reply(doctor) } } });
   await (await shownCard()).findByText("Energy: 3 of 5");
 
@@ -200,7 +224,7 @@ test("a draft that turns out to be a red flag shows the reply the API sends", as
 
   expect(await screen.findByText(doctor)).toBeDefined();
   expect(screen.queryByRole("region")).toBeNull();
-  expect(screen.queryByText("Saved.")).toBeNull();
+  expect(screen.getByText("Saved.")).toBeDefined();
 });
 
 test("discarding saves nothing and says so", async () => {
