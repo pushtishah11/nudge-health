@@ -390,10 +390,18 @@ ul.questions {
   padding-left: 1.5rem;
 }
 
-ol.questions li,
-ul.questions li,
-ul.patterns li {
-  margin: 0 0 1rem;
+/* Questions keep their numbers, each on a row of its own. */
+ol.questions > li,
+ul.questions > li {
+  margin: 0;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+ul.patterns {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
 }
 
 p.question {
@@ -401,7 +409,8 @@ p.question {
   margin: 0 0 0.25rem;
 }
 
-ul.patterns {
+ul.patterns,
+ul.visits {
   list-style: none;
   padding: 0;
 }
@@ -421,7 +430,9 @@ form.range label {
 iframe.summary {
   width: 100%;
   height: 70vh;
-  border: 1px solid #999;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
 }
 
 /* Trends: black marks on white. Grey is only for the frame: the baseline,
@@ -475,76 +486,130 @@ fieldset.range-choice {
   gap: 1.5rem;
 }
 
-/* Labs: plain tables, black on white, with nothing marking a result out. */
+/* Cards: each saved thing (a lab report, a test over time, a period, a
+   medicine, a visit, a pattern) sits on a white card of the same kind, so
+   every list page reads the same way. Nothing on a card is coloured by
+   what it says. */
 article.lab-report,
-section.lab-test {
+section.lab-test,
+article.period,
+article.medication,
+ul.visits > li,
+ul.patterns > li {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1rem 1.25rem;
+  margin: 1rem 0;
+}
+
+ul.patterns > li {
+  margin: 0;
+}
+
+article.lab-report > h2:first-child,
+section.lab-test > h3:first-child,
+article.period > h2:first-child,
+article.medication > h3:first-child {
+  margin-top: 0;
+}
+
+/* A form that adds or edits one of them: a card too, with a firmer edge,
+   so it's clear what's being changed. */
+form.lab-form,
+form.period-form,
+form.medication-form,
+form.visit-form {
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 0.5rem 1.25rem 1.25rem;
   margin: 1.5rem 0;
 }
 
+form.lab-form > h2:first-child,
+form.period-form > h2:first-child,
+form.medication-form > h2:first-child,
+form.visit-form > h2:first-child {
+  margin-top: 0.75rem;
+}
+
+/* Inside a form card, grouped fields don't need a card of their own. */
+form.lab-form fieldset,
+form.period-form fieldset,
+form.medication-form fieldset,
+form.visit-form fieldset {
+  background: var(--page);
+}
+
+/* Lab results: a plain table. The light stripe on every other row only
+   helps the eye along a row; it marks nothing out. */
 table.lab-results {
   border-collapse: collapse;
   width: 100%;
-  font-size: 0.875rem;
+  font-size: 0.9rem;
 }
 
 table.lab-results th,
 table.lab-results td {
-  border-bottom: 1px solid #ccc;
-  padding: 0.35rem 0.5rem 0.35rem 0;
+  padding: 0.5rem 0.75rem 0.5rem 0;
   text-align: left;
   vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+
+table.lab-results thead th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--quiet);
+}
+
+table.lab-results tbody tr:nth-child(even) {
+  background: var(--page);
 }
 
 table.lab-results tbody th {
   font-weight: normal;
 }
 
-form.lab-form {
-  margin: 1.5rem 0;
-}
-
-/* Periods: a plain list of days, nothing marking one out. */
-article.period {
-  margin: 1.5rem 0;
-}
-
-form.period-form {
-  margin: 1.5rem 0;
+/* A table wider than a phone scrolls inside its card. */
+article.lab-report,
+section.lab-test {
+  overflow-x: auto;
 }
 
 /* Doctor visits: notes as typed, line breaks kept. */
-ul.visits {
-  padding-left: 1.5rem;
-}
-
-ul.visits li,
-form.visit-form {
-  margin: 0 0 1rem;
-}
-
 p.visit-day {
   margin: 0 0 0.25rem;
+  font-weight: 600;
 }
 
 p.notes {
   white-space: pre-wrap;
 }
 
-/* Medicines: as typed, nothing marking one out. */
-article.medication,
-form.medication-form {
-  margin: 1.5rem 0;
-}
-
 /* Uploads waiting to be checked, kept apart from the saved reports. */
 section.to-check {
-  border: 1px solid #000;
+  background: var(--card);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
   margin: 1.5rem 0;
-  padding: 0 1rem;
+  padding: 0.25rem 1.25rem 1rem;
 }
 
 article.lab-upload {
-  margin: 1rem 0;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+/* Choosing a PDF looks like a place to drop one. */
+label.upload {
+  padding: 1rem;
+  background: var(--card);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
 }
 
 /* The two ends of a range side by side. */
