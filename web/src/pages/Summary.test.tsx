@@ -165,6 +165,39 @@ test("while the first one loads, it says so", async () => {
   expect(await screen.findByText("Loading…", { selector: "#summary ~ p" })).toBeDefined();
 });
 
+// Stands in for the page in the frame having been laid out `height` tall.
+// The test page loads nothing into frames, so it's given one with only that.
+function pageIs(shown: HTMLIFrameElement, height: number) {
+  const page = { documentElement: { getBoundingClientRect: () => DOMRect.fromRect({ width: 700, height }) } };
+  Object.defineProperty(shown, "contentDocument", { value: page, configurable: true });
+}
+
+test("once the page loads, the frame is as tall as it, and follows it when the window changes", async () => {
+  showDoctor();
+  await screen.findByText("Check-ins on 52 of 90 days.");
+  const shown = frame() as HTMLIFrameElement;
+
+  pageIs(shown, 1834.4);
+  fireEvent.load(shown);
+  // All of it, so it has no scrollbar of its own.
+  expect(shown.style.height).toBe("1835px");
+
+  // A wider window wraps fewer lines: the page is shorter, and so is the frame.
+  pageIs(shown, 1500);
+  fireEvent(window, new Event("resize"));
+  expect(shown.style.height).toBe("1500px");
+});
+
+test("a page that can't be measured leaves the frame as the stylesheet has it", async () => {
+  showDoctor();
+  await screen.findByText("Check-ins on 52 of 90 days.");
+  const shown = frame() as HTMLIFrameElement;
+
+  pageIs(shown, 0);
+  fireEvent.load(shown);
+  expect(shown.style.height).toBe("");
+});
+
 test("changing a question loads the page in the frame again, without asking for the numbers", async () => {
   const added = { id: "q1", text: "Is this worth testing?", insight_id: null, created_at: "2026-12-21T20:00:00Z", done_at: null };
   const calls = showDoctor({ "POST /doctor-questions": { status: 201, body: added } });
