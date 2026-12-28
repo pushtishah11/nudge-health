@@ -8,6 +8,7 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import func, select
 
+from app.summary.build import build_summary
 from app.chat.confirm import (
     NO_MEDICINE,
     NOTHING_TO_END,
@@ -246,15 +247,53 @@ def test_another_users_message_is_not_found(session, user, other_user):
         ({"symptoms": [{"symptom_key": "stomach_pain", "severity": 3}]}, "severe_pain"),
     ],
 )
-def test_a_red_flag_in_an_edit_saves_nothing_and_is_recorded(session, user, edit, key):
+def test_a_red_flag_in_an_edit_is_recorded_and_the_draft_is_still_saved(session, user, edit, key):
     message = _reply(session, user, FULL)
 
+    # Returned, so the caller sends the doctor reply.
     assert confirm_draft(session, user, message.id, Draft.model_validate({**FULL, **edit}), now=NOW) == key
 
     assert (message.red_flag, message.red_flag_by) == (key, "rules")
-    assert (message.parsed, message.status) == (None, None)
+    assert message.status == "confirmed"
+    assert _day(session, user, DEC_1) is not None
+    assert _all(session, SymptomEntry, user) != [] and _all(session, Meal, user) != []
+
+
+def test_a_red_flagged_draft_is_saved_with_the_flag_kept(session, user):
+    flagged = {"symptoms": [{"other_text": "blood in stool"}, {"symptom_key": "stomach_pain", "severity": 3}]}
+    message = _reply(session, user, flagged, red_flag="blood_in_stool")
+
+    # Its doctor reply came when it was drafted, so there's nothing new to say.
+    assert confirm_draft(session, user, message.id, now=NOW) is None
+
+    assert (message.red_flag, message.red_flag_by, message.status) == ("blood_in_stool", "rules", "confirmed")
+    saved = {(e.other_text, e.severity) for e in _all(session, SymptomEntry, user)}
+    assert saved == {("blood in stool", None), (None, 3)}
+    assert _day(session, user, DEC_1).message_id == message.id
+
+
+def test_a_saved_red_flag_counts_like_any_day_and_is_still_listed_for_the_doctor(session, user):
+    severe = {"symptoms": [{"symptom_key": "stomach_pain", "severity": 3}]}
+    message = _reply(session, user, severe, red_flag="severe_pain")
+    confirm_draft(session, user, message.id, now=NOW)
+
+    summary = build_summary(session, user, DEC_1, DEC_1, today=DEC_2)
+
+    assert summary.check_in_days == 1
+    pain = next(line for line in summary.symptoms if line.label == "Stomach pain or cramps")
+    assert (pain.days, pain.severity["severe"]) == (1, 1)
+    assert [(flag.log_date, flag.kind) for flag in summary.red_flags] == [(DEC_1, "severe_pain")]
+
+
+def test_a_refused_draft_with_a_red_flag_records_nothing(session, user):
+    message = _reply(session, user, FULL)
+    severe = Draft.model_validate({**FULL, "symptoms": [{"symptom_key": "stomach_pain", "severity": 3}]})
+
+    with pytest.raises(BadDraft):
+        confirm_draft(session, user, message.id, severe, log_date=date(2026, 12, 25), now=NOW)
+
+    assert (message.red_flag, message.status) == (None, "pending")
     assert _day(session, user, DEC_1) is None
-    assert _all(session, SymptomEntry, user) == _all(session, Meal, user) == []
 
 
 # ---------------------------------------------------------------- no bowel movement

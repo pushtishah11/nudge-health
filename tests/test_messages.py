@@ -254,7 +254,7 @@ def test_confirming_an_edited_draft_for_another_day(client, auth_headers, sessio
     assert (day.log_date, day.energy) == (yesterday, 4)
 
 
-def test_a_draft_edited_into_a_red_flag_saves_nothing(client, auth_headers, session, user):
+def test_a_draft_edited_into_a_red_flag_is_saved_with_the_doctor_reply(client, auth_headers, session, user):
     headers = auth_headers(user)
     message_id = _send(client, headers)
     severe = {"symptoms": [{"symptom_key": "stomach_pain", "severity": 3}]}
@@ -263,10 +263,25 @@ def test_a_draft_edited_into_a_red_flag_saves_nothing(client, auth_headers, sess
 
     assert confirmed.status_code == 200
     message = confirmed.json()["message"]
-    assert (message["red_flag"], message["draft"], message["status"]) == ("severe_pain", None, None)
-    assert confirmed.json()["reply"]["body"] == DOCTOR_REPLY
-    assert session.scalar(select(DailyLog).where(DailyLog.user_id == user.id)) is None
-    assert session.scalar(select(SymptomEntry).where(SymptomEntry.user_id == user.id)) is None
+    assert (message["red_flag"], message["status"]) == ("severe_pain", "confirmed")
+    assert confirmed.json()["reply"]["body"] == reply.FLAGGED_SAVED
+    assert confirmed.json()["reply"]["body"].startswith(DOCTOR_REPLY)
+    assert session.scalar(select(SymptomEntry.severity).where(SymptomEntry.user_id == user.id)) == 3
+
+
+def test_a_red_flagged_draft_can_be_saved(client, auth_headers, session, user):
+    headers = auth_headers(user)
+    sent = client.post("/messages", json={"text": "potty mein khoon tha"}, headers=headers).json()
+
+    confirmed = client.post(f"/messages/{sent['message']['id']}/confirm", json={}, headers=headers)
+
+    assert confirmed.status_code == 200
+    assert (confirmed.json()["message"]["red_flag"], confirmed.json()["message"]["status"]) == (
+        "blood_in_stool", "confirmed",
+    )
+    # The doctor reply came with the draft; saving it just says so.
+    assert confirmed.json()["reply"]["body"] == reply.SAVED
+    assert session.scalar(select(DailyLog).where(DailyLog.user_id == user.id)) is not None
 
 
 def test_a_draft_that_cant_be_saved_is_refused(client, auth_headers, user, today):

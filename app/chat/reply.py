@@ -23,6 +23,9 @@ SAVED = "Saved. Thank you!"
 # A red flag that was still drafted: see a doctor first, then it can be saved.
 FLAGGED_DRAFTED = f"{DOCTOR_REPLY} I've still drafted what you said, so you can save it to your log. Anything to fix first?"
 
+# A draft that became a red flag when it was saved, e.g. edited to severe.
+FLAGGED_SAVED = f"{DOCTOR_REPLY} I've saved it to your log."
+
 # A red flag with no draft, because drafting failed or isn't set up. The
 # doctor reply never waits on the AI.
 FLAGGED_NOT_LOGGED = f"{DOCTOR_REPLY} I haven't logged anything from this message."

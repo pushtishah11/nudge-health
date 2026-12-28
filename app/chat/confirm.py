@@ -3,7 +3,8 @@
 A reply becomes a draft in messages.parsed. Nothing reaches daily_logs,
 the moment tables or periods until the user confirms it here. Everything is checked
 before anything is written, so a refused confirm leaves the database as it
-was. The one exception is a red flag, which is recorded on the message.
+was. A red flag doesn't stop a draft being saved: it's recorded on the
+message, and the person is told to see a doctor.
 
 Nothing here commits; the caller (the route) does.
 """
@@ -69,22 +70,17 @@ def confirm_draft(
 
     `draft` is the user's edit of the draft; left out, the stored draft is
     saved as it was shown. `log_date` moves the whole draft to another day.
-    Returns the red flag that stopped it, or None once everything is saved.
+    It's saved whether it holds a red flag or not. Returns a red flag this
+    draft holds that its message didn't have yet (an edit made the pain
+    severe), so the caller sends the doctor reply, or None.
     """
     now = now or datetime.now(UTC)
     message = _pending_message(session, user, message_id)
     stored = Draft.model_validate(message.parsed)
     draft = draft or stored
-
-    flag = check_draft(draft)
-    if flag:
-        # A red flag is never a normal log: record it, drop the draft, save nothing.
-        message.red_flag = flag
-        message.red_flag_by = RedFlagBy.RULES
-        message.parsed = None
-        message.status = None
-        session.flush()
-        return flag
+    # An edit can add a red flag, so the draft is checked again. One the
+    # message already has was answered when it was drafted.
+    new_flag = None if message.red_flag else check_draft(draft)
 
     day = log_date or message.log_date
     today = local_today(user.timezone, now)
@@ -97,6 +93,9 @@ def confirm_draft(
     period = _period_to_change(session, user, day, draft.period, today)
 
     edited = day != message.log_date or draft != stored
+    if new_flag:
+        message.red_flag = new_flag
+        message.red_flag_by = RedFlagBy.RULES
     _save_day(session, user, message, day, draft, now)
     _save_entries(session, user, message, day, draft, symptom_ids)
     if period is not None:
@@ -106,7 +105,7 @@ def confirm_draft(
     message.status = DraftStatus.CONFIRMED
     message.edited = edited
     session.flush()
-    return None
+    return new_flag
 
 
 def discard_draft(session: Session, user: User, message_id: uuid.UUID) -> None:

@@ -582,7 +582,8 @@ export interface paths {
         /**
          * Confirm
          * @description Save a draft, as shown or as edited. A draft edited into a red flag
-         *     (e.g. severe pain) is recorded as one and nothing is saved.
+         *     (e.g. severe pain) is recorded as one, and saved, and the reply says to
+         *     see a doctor first.
          */
         post: operations["confirm_messages__message_id__confirm_post"];
         delete?: never;

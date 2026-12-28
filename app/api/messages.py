@@ -36,7 +36,6 @@ from app.claude import DrafterNotConfigured
 from app.models import Message, User
 from app.models.chat import Direction, DraftStatus
 from app.models.people import Channel
-from app.safety.red_flags import DOCTOR_REPLY
 
 log = logging.getLogger(__name__)
 
@@ -161,7 +160,8 @@ def confirm(
     message_id: uuid.UUID, body: ConfirmIn, user: CurrentUser, session: SessionDep
 ) -> ConfirmedOut:
     """Save a draft, as shown or as edited. A draft edited into a red flag
-    (e.g. severe pain) is recorded as one and nothing is saved."""
+    (e.g. severe pain) is recorded as one, and saved, and the reply says to
+    see a doctor first."""
     try:
         flag = confirm_draft(session, user, message_id, body.draft, log_date=body.log_date)
     except MessageNotFound:
@@ -172,7 +172,7 @@ def confirm(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
 
     message = _find(session, user, message_id)
-    answer = send_reply(session, message, DOCTOR_REPLY if flag else reply.SAVED)
+    answer = send_reply(session, message, reply.FLAGGED_SAVED if flag else reply.SAVED)
     session.commit()
     return ConfirmedOut(message=_out(session, user, message), reply=_out(session, user, answer))
 

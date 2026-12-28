@@ -2199,7 +2199,7 @@
           "chat"
         ],
         "summary": "Confirm",
-        "description": "Save a draft, as shown or as edited. A draft edited into a red flag\n(e.g. severe pain) is recorded as one and nothing is saved.",
+        "description": "Save a draft, as shown or as edited. A draft edited into a red flag\n(e.g. severe pain) is recorded as one, and saved, and the reply says to\nsee a doctor first.",
         "operationId": "confirm_messages__message_id__confirm_post",
         "parameters": [
           {
