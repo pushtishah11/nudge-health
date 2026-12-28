@@ -602,3 +602,51 @@ test("every chart keeps the same columns, so a day lines up down the page", asyn
     expect(chart.querySelector("line.baseline")!.getAttribute("x1")).toBe("96");
   }
 });
+
+// Stands in for the browser measuring each chart's frame, as wide as `width`.
+function framesAre(width: number) {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private readonly seen: (entries: { contentRect: { width: number } }[]) => void) {}
+      observe() {
+        this.seen([{ contentRect: { width } }]);
+      }
+      disconnect() {}
+    },
+  );
+}
+
+test("on a narrow screen a chart is drawn as wide as it is, so its words keep their size", async () => {
+  // A phone: the chart's frame is 336 pixels, less than the 696 it's drawn at.
+  framesAre(336);
+  showDays();
+  await screen.findByRole("region", { name: "Energy" });
+
+  const energy = section("Energy").getByRole("img");
+  // One unit to a pixel, the same height as on a wide screen: nothing shrinks.
+  expect(energy.getAttribute("viewBox")).toBe("0 0 336 134");
+  expect(energy.querySelector("line.baseline")!.getAttribute("x2")).toBe("336");
+  // The days get narrower instead, 8 each, so fewer dates fit: 21 Dec would
+  // run off the edge.
+  expect(dates(energy)).toEqual([["23 Nov", 96], ["30 Nov", 152], ["7 Dec", 208], ["14 Dec", 264]]);
+  // Every chart is drawn the same, so a day still lines up down the page.
+  for (const chart of document.querySelectorAll("svg.day-chart")) {
+    expect(chart.getAttribute("viewBox")!.split(" ").slice(0, 3)).toEqual(["0", "0", "336"]);
+  }
+  // Pointing finds the day under the pointer at this width too: the 18th is 296 to 304.
+  energy.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 336, height: 134 });
+  fireEvent.pointerMove(energy, { clientX: 301 });
+  expect(card("Energy")!.textContent).toBe("Fri 18 Dec: 2");
+  expect(guide("Energy")!.getAttribute("x1")).toBe("300");
+});
+
+test("on a wide screen a chart is scaled up from 696, not drawn wider", async () => {
+  framesAre(1000);
+  showDays();
+  await screen.findByRole("region", { name: "Energy" });
+
+  for (const chart of document.querySelectorAll("svg.day-chart")) {
+    expect(chart.getAttribute("viewBox")!.split(" ").slice(0, 3)).toEqual(["0", "0", "696"]);
+  }
+});

@@ -11,15 +11,21 @@
 //
 // Every chart keeps the same gutter on the left, labelled or not, so a day
 // sits in the same place on every chart and they can be read down a column.
-import { useState, type PointerEvent, type ReactNode } from "react";
+//
+// On a screen narrower than the chart, it's drawn as wide as it is, one unit
+// to a pixel, rather than shrunk: shrinking would shrink the dates and the
+// scale's words too, past reading on a phone. The days get narrower instead.
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 
 import { shortDay } from "../dates";
 import { DayList } from "./DayList";
 
-// The chart's own units; the browser scales them to fit the page width. The
+// The chart's own units; the browser scales them up to fit a wider page. The
 // gutter is wide enough for a scale's words, like "5 full of energy".
 export const GUTTER = 96;
 export const WIDTH = GUTTER + 600;
+// The narrowest it's drawn, so a 90-day chart still has room for its days.
+const NARROWEST = GUTTER + 180;
 // Room under the baseline for the dates.
 export const AXIS = 14;
 // About how wide a date like "24 Sept" is, so two never overlap and none is
@@ -44,7 +50,8 @@ type Props = {
 };
 
 export function DayChart({ dates, list, height, label, levels = [], joined, mark }: Props) {
-  const width = (WIDTH - GUTTER) / dates.length;
+  const [frame, chartWidth] = useChartWidth();
+  const width = (chartWidth - GUTTER) / dates.length;
   const columns = dates.map((date, index) => ({ date, index, x: GUTTER + index * width, width }));
   const [pointedAt, setPointedAt] = useState<number | null>(null);
   const pointed = pointedAt === null ? null : (columns[pointedAt] ?? null);
@@ -54,18 +61,18 @@ export function DayChart({ dates, list, height, label, levels = [], joined, mark
   // its mark. Nothing in the gutter.
   function point(event: PointerEvent<SVGSVGElement>) {
     const box = event.currentTarget.getBoundingClientRect();
-    const x = ((event.clientX - box.left) / box.width) * WIDTH;
+    const x = ((event.clientX - box.left) / box.width) * chartWidth;
     const index = Math.floor((x - GUTTER) / width);
     setPointedAt(x < GUTTER || index >= columns.length ? null : index);
   }
 
   return (
     <>
-      <div className="day-chart-frame">
-        {pointed && <DayCard column={pointed} text={list[pointed.index]!} />}
+      <div className="day-chart-frame" ref={frame}>
+        {pointed && <DayCard column={pointed} chartWidth={chartWidth} text={list[pointed.index]!} />}
         <svg
           className="day-chart"
-          viewBox={`0 0 ${WIDTH} ${height + AXIS}`}
+          viewBox={`0 0 ${chartWidth} ${height + AXIS}`}
           role="img"
           aria-label={label}
           onPointerMove={point}
@@ -73,7 +80,7 @@ export function DayChart({ dates, list, height, label, levels = [], joined, mark
         >
           {levels.map((level) => (
             <g key={level.label}>
-              <line className="level" x1={GUTTER} x2={WIDTH} y1={level.y} y2={level.y} />
+              <line className="level" x1={GUTTER} x2={chartWidth} y1={level.y} y2={level.y} />
               <text className="level-label" x={GUTTER - 6} y={level.y}>
                 {level.label}
               </text>
@@ -91,8 +98,8 @@ export function DayChart({ dates, list, height, label, levels = [], joined, mark
               y2={height}
             />
           )}
-          <line className="baseline" x1={GUTTER} x2={WIDTH} y1={height} y2={height} />
-          {datedColumns(columns).map((column) => (
+          <line className="baseline" x1={GUTTER} x2={chartWidth} y1={height} y2={height} />
+          {datedColumns(columns, chartWidth).map((column) => (
             <text key={`date-${column.date}`} className="date-label" x={column.x} y={height + AXIS - 3}>
               {shortDay(column.date)}
             </text>
@@ -113,8 +120,8 @@ export function DayChart({ dates, list, height, label, levels = [], joined, mark
 // What the pointed-at day was, over the chart. As the day moves across, the
 // card slides from hanging right of it to hanging left, so it never runs
 // off either side. Hidden from screen readers: the list says every day.
-function DayCard({ column, text }: { column: Column; text: string }) {
-  const across = ((column.x + column.width / 2) / WIDTH) * 100;
+function DayCard({ column, chartWidth, text }: { column: Column; chartWidth: number; text: string }) {
+  const across = ((column.x + column.width / 2) / chartWidth) * 100;
   return (
     <p className="day-card" aria-hidden="true" style={{ left: `${across}%`, transform: `translateX(-${across}%)` }}>
       {text}
@@ -126,16 +133,35 @@ function DayCard({ column, text }: { column: Column; text: string }) {
 // start of the range is always named, then each Monday with room after the
 // date before it. A date too close to the right edge is left out rather
 // than cut off.
-function datedColumns(columns: Column[]): Column[] {
+function datedColumns(columns: Column[], chartWidth: number): Column[] {
   const dated: Column[] = [];
   for (const column of columns) {
     if (column.index > 0 && !isMonday(column.date)) continue;
     const before = dated.at(-1);
     if (before && column.x - before.x < DATE_ROOM) continue;
-    if (column.x + DATE_ROOM > WIDTH) continue;
+    if (column.x + DATE_ROOM > chartWidth) continue;
     dated.push(column);
   }
   return dated;
+}
+
+// How wide to draw the chart, in its own units: WIDTH, or the frame's width
+// in pixels when that's narrower, followed as the window changes size.
+// Without a way to measure (as in tests), it's WIDTH.
+function useChartWidth() {
+  const frame = useRef<HTMLDivElement>(null);
+  const [frameWidth, setFrameWidth] = useState<number | null>(null);
+  useEffect(() => {
+    const element = frame.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.width > 0) setFrameWidth(Math.round(entry.contentRect.width));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const chartWidth = frameWidth === null ? WIDTH : Math.max(NARROWEST, Math.min(WIDTH, frameWidth));
+  return [frame, chartWidth] as const;
 }
 
 // The line's path: a stroke from each day with a value to the next day,
