@@ -59,12 +59,13 @@ def _both(a: str, b: str) -> str:
 # written as normalise() leaves it: no nukta (ज not ज़), anusvara not
 # chandrabindu (ं not ँ). A test checks that. नहीं? is नहीं or नही, which
 # is often typed without its dot.
+# khooni, khuni and खूनी are "bloody", as in "khooni dast".
 BLOOD = (
-    r"blood\S*|khoon|khun|lahu|"
-    r"खून|लहू|रक्त|ब्लड"
+    r"blood\S*|khoon|khun|khooni|khuni|lahu|"
+    r"खून|खूनी|लहू|रक्त|ब्लड"
 )
 STOOL = (
-    r"stools?|poo|poop\S*|potty|potti|latrine|toilet|motions?|bowel\S*|mal|"
+    r"stools?|poo|poop\S*|potty|potti|latrine|toilet|motions?|bowel\S*|mal|dast|"
     r"shit|wip\S*|"
     r"मल|पॉटी|पोटी|टट्टी|पाखान\S*|पखान\S*|लैट्रिन|लेट्रिन|शौच|संडास|मोशन|"
     r"टॉयलेट|स्टूल|दस्त"

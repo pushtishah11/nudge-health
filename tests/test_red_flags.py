@@ -48,6 +48,14 @@ MUST_FIRE = {
         "मल में खून नहीं था",  # negation, as above
         "potty में खून",
         "पॉटी mein blood tha",
+        "dast mein khoon aa raha hai",
+        "dast me blood tha",
+        "khooni dast ho rahe hain",
+        "khuni potty hui",
+        "khooni motions since morning",
+        "खूनी दस्त हो रहे हैं",
+        "खूनी पॉटी हुई",
+        "khooni दस्त",
     ],
     "severe_pain": [
         "severe stomach pain since dinner",
@@ -194,6 +202,9 @@ MUST_NOT_FIRE = [
     "dard thoda tha, din badhiya tha",  # "badhiya" (great) is not "badh" (rising)
     "vajan same hai, kamar dard thoda",  # "kamar" (lower back) is not "kam" (less)
     "went to the temple, stomach was fine",  # "temple" is not "temp"
+    "aaj do baar dast hue",  # loose motions, with no blood
+    "khooni film dekhi raat ko",  # "khooni" (bloody) with no stool
+    "खूनी फिल्म देखी",
     "आज पेट ठीक था",
     "दाल चावल खाया",
     "पेट थोड़ा फूला हुआ है",
