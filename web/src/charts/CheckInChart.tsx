@@ -3,6 +3,7 @@
 import type { TrendDay } from "../api/trends";
 import { dayName } from "../dates";
 import { DayChart } from "./DayChart";
+import { Bar } from "./Bar";
 import { DayList } from "./DayList";
 import { NO_CHECK_IN } from "./words";
 
@@ -18,9 +19,7 @@ export function CheckInChart({ days }: { days: TrendDay[] }) {
         label="Check-ins, day by day"
         mark={({ index, x, width }) =>
           days[index]!.checked_in && (
-            <rect className="mark" x={x + width * 0.2} y={0} width={width * 0.6} height={HEIGHT}>
-              <title>{text(days[index]!)}</title>
-            </rect>
+            <Bar x={x + width * 0.2} y={0} width={width * 0.6} height={HEIGHT} title={text(days[index]!)} />
           )
         }
       />

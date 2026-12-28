@@ -4,6 +4,7 @@
 import type { TrendDay } from "../api/trends";
 import { dayName } from "../dates";
 import { DayChart } from "./DayChart";
+import { Bar } from "./Bar";
 import { DayList } from "./DayList";
 
 const HEIGHT = 24;
@@ -20,9 +21,7 @@ export function PeriodChart({ days }: { days: TrendDay[] }) {
         label="Periods, day by day"
         mark={({ index, x, width }) =>
           days[index]!.period && (
-            <rect className="mark" x={x + width * 0.2} y={0} width={width * 0.6} height={HEIGHT}>
-              <title>{text(days[index]!)}</title>
-            </rect>
+            <Bar x={x + width * 0.2} y={0} width={width * 0.6} height={HEIGHT} title={text(days[index]!)} />
           )
         }
       />

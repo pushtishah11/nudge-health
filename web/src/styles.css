@@ -1,6 +1,7 @@
 /* One calm palette, where no colour carries meaning. The accent marks only
-   what can be used (buttons, links, focus, the page you're on); nothing
-   that says how a day, a symptom or a result was is ever coloured. Every
+   what can be used (buttons, links, focus, the page you're on), and chart
+   marks share one colour of their own; nothing that says how a day, a
+   symptom or a result was is ever coloured by it. Every
    colour, size and space is named here, so the whole look changes in one
    place. */
 :root {
@@ -13,6 +14,9 @@
   --accent: #1f5f5b;
   --accent-dark: #174744;
   --accent-tint: #e3efed;
+  /* Every mark on a chart, whatever it shows: one colour, so none reads as
+     better or worse. Lighter than the accent, since a mark isn't a button. */
+  --mark: #3f8f88;
   --radius: 10px;
   --radius-small: 6px;
   --space: 1rem;
@@ -435,9 +439,9 @@ iframe.summary {
   border-radius: var(--radius);
 }
 
-/* Trends: every mark is the same ink, whatever it shows; the frame (the
-   baseline, the Monday and level lines, their labels and dates) is quieter. Height
-   and shape carry the facts, never a colour or a shade. */
+/* Trends: every mark is the same colour, whatever it shows; the frame (the
+   baseline, the Monday and level lines, their labels and dates) is
+   quieter. Height and shape carry the facts, never a colour or a shade. */
 main.wide {
   max-width: 56rem;
 }
@@ -458,13 +462,15 @@ svg.day-chart {
 }
 
 svg.day-chart .mark {
-  fill: var(--ink);
+  fill: var(--mark);
 }
 
+/* A ring is the same colour, filled with the card, so it reads as "said
+   none" rather than as a fainter dot. */
 svg.day-chart .ring {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 1;
+  fill: var(--card);
+  stroke: var(--mark);
+  stroke-width: 1.5;
 }
 
 svg.day-chart .baseline {

@@ -8,8 +8,8 @@ import { Dot } from "./Dot";
 import { count, NO_CHECK_IN, NOT_REPORTED } from "./words";
 
 const HEIGHT = 120;
-// Room above the top line, so a dot there isn't cut in half.
-const TOP = 4;
+// Room above the top line, so a dot there isn't cut off.
+const TOP = 6;
 
 export function SleepChart({ days }: { days: TrendDay[] }) {
   const checkIns = days.filter((day) => day.checked_in);

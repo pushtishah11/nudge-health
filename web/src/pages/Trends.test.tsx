@@ -214,6 +214,8 @@ test("the last 90 days can be chosen instead", async () => {
   // Narrower columns, same height: 90 of them across 600.
   const [, , width, height] = shape("Fri 18 Dec: checked in");
   expect([width, height]).toEqual([4, 24]);
+  // Its corners are rounded by a quarter of its width at most.
+  expect(Number(mark("Fri 18 Dec: checked in").getAttribute("rx"))).toBe(1);
   // The first day, a Thursday, is named. Monday the 28th is too close to it
   // to be written, and Monday the 21st too close to the edge, but every
   // Monday keeps its line.
@@ -320,7 +322,7 @@ test("ratings are dots at their score, never joined, with their counts", async (
   expect(centre("Fri 18 Dec: energy 2")).toEqual([606, 84]);
   expect(centre("Fri 18 Dec: mood 4")).toEqual([606, 36]);
   expect(centre("Sun 20 Dec: energy 5")).toEqual([646, 12]);
-  expect(Number(mark("Fri 18 Dec: energy 2").getAttribute("r"))).toBe(3.5);
+  expect(Number(mark("Fri 18 Dec: energy 2").getAttribute("r"))).toBe(5);
   // The ends say what they mean, in the scale's own words.
   expect(levels("Energy")).toEqual(["1 exhausted", "2", "3", "4", "5 full of energy"]);
   expect(levels("Mood")).toEqual(["1 very low", "2", "3", "4", "5 great"]);
@@ -339,15 +341,37 @@ test("ratings are dots at their score, never joined, with their counts", async (
   ]);
 });
 
+test("a dot is as big as its column allows, so it never reaches the next day's", async () => {
+  showTrends({ [`GET ${LAST_90}`]: { status: 200, body: trends("2026-09-24", 90, [], VALUES) } });
+  await screen.findByText("Check-ins on 4 of 30 days.");
+  await userEvent.click(screen.getByLabelText("Last 90 days"));
+  await screen.findByText("Check-ins on 4 of 90 days.");
+
+  // 90 columns of 600/90 units: a dot is 45% of one across, either side of
+  // its middle, so two days' dots keep a gap between them.
+  const r = Number(mark("Fri 18 Dec: energy 2").getAttribute("r"));
+  expect(r).toBeCloseTo((600 / 90) * 0.45);
+  expect(2 * r).toBeLessThan(600 / 90);
+});
+
+test("symptom bars have rounded corners, and height still says how bad", async () => {
+  showTrends();
+  await screen.findByRole("region", { name: "Bloating" });
+
+  expect(Number(mark("Fri 18 Dec: Bloating, severe").getAttribute("rx"))).toBe(3);
+  // The thin line is rounded only a little, so it stays a line.
+  expect(Number(mark("Mon 21 Dec: Bloating, there, how bad not said").getAttribute("rx"))).toBe(0.5);
+});
+
 test("sleep is a dot at its hours, on a scale tall enough for the longest night", async () => {
   showDays();
   await screen.findByRole("region", { name: "Sleep" });
 
   expect(section("Sleep").getByRole("heading").textContent).toBe("Sleep, in hours: reported on 2 of 4 check-in days");
-  // 14 hours is the longest, so it's at the top (4 units down, for room).
-  expect(centre("Sun 20 Dec: slept 14 hours")).toEqual([646, 4]);
+  // 14 hours is the longest, so it's at the top (6 units down, for room).
+  expect(centre("Sun 20 Dec: slept 14 hours")).toEqual([646, 6]);
   const [, y] = centre("Fri 18 Dec: slept 6.5 hours");
-  expect(y).toBeCloseTo(120 - (6.5 / 14) * 116);
+  expect(y).toBeCloseTo(120 - (6.5 / 14) * 114);
   expect(levels("Sleep")).toEqual(["0h", "4h", "8h", "12h"]);
   expect(listed("Sleep").slice(-5)).toEqual([
     "Fri 18 Dec: 6.5 hours", "Sat 19 Dec: no check-in", "Sun 20 Dec: 14 hours",
@@ -359,7 +383,7 @@ test("short nights keep a 12-hour scale, and one hour reads as an hour", async (
   showDays({ "2026-12-22": { sleep_hours: 1 } });
   await screen.findByRole("region", { name: "Sleep" });
 
-  expect(centre("Tue 22 Dec: slept 1 hour")).toEqual([686, 120 - 116 / 12]);
+  expect(centre("Tue 22 Dec: slept 1 hour")).toEqual([686, 120 - 114 / 12]);
   expect(levels("Sleep")).toEqual(["0h", "4h", "8h", "12h"]);
 });
 

@@ -6,6 +6,7 @@ import type { SymptomTrend } from "../api/trends";
 import { dayName } from "../dates";
 import { SEVERITY } from "../draftText";
 import { DayChart } from "./DayChart";
+import { Bar } from "./Bar";
 import { DayList } from "./DayList";
 import { count } from "./words";
 
@@ -38,25 +39,13 @@ export function SymptomChart({ symptom }: { symptom: SymptomTrend }) {
           const day = symptom.days[index]!;
           if (day.present === null) return null;
           if (!day.present) {
-            return (
-              <rect className="mark" x={x + width * 0.2} y={HEIGHT - TICK} width={width * 0.6} height={TICK}>
-                <title>{title(day)}</title>
-              </rect>
-            );
+            return <Bar x={x + width * 0.2} y={HEIGHT - TICK} width={width * 0.6} height={TICK} title={title(day)} />;
           }
           if (!day.worst) {
-            return (
-              <rect className="mark" x={x + width * 0.45} y={0} width={width * 0.1} height={HEIGHT}>
-                <title>{title(day)}</title>
-              </rect>
-            );
+            return <Bar x={x + width * 0.45} y={0} width={width * 0.1} height={HEIGHT} title={title(day)} />;
           }
           const height = (HEIGHT * day.worst) / 3;
-          return (
-            <rect className="mark" x={x + width * 0.2} y={HEIGHT - height} width={width * 0.6} height={height}>
-              <title>{title(day)}</title>
-            </rect>
-          );
+          return <Bar x={x + width * 0.2} y={HEIGHT - height} width={width * 0.6} height={height} title={title(day)} />;
         }}
       />
       <DayList items={symptom.days.map((day) => `${dayName(day.log_date)}: ${state(day)}`)} />
