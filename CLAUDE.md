@@ -487,12 +487,18 @@ symptoms, trouble swallowing, repeated vomiting.
   reloads the frame.
 - Trends (`/trends`) shows the last 30 or 90 days, charted in `web/src/charts/`.
   Every chart has the same columns and left gutter, so a day lines up down the
-  page. A symptom bar's height is how bad it was at its worst (never shading,
-  which reads as "worse"); dots are never joined, since a line would make up
-  the days between; a ring means the person said there was no bowel movement;
-  blank means not known. Every mark has a tooltip, and every chart a "Show the
-  days as a list" with the same facts. The scales are worded once, in
-  `scales.ts`.
+  page, and its dates underneath: the first day, then each Monday with room.
+  A symptom bar's height is how bad it was at its worst (never shading,
+  which reads as "worse"); a ring means the person said there was no bowel
+  movement; blank means not known. Scores and sleep are joined by a straight
+  line only between back-to-back days that both have one, so a missing day
+  breaks it and nothing is drawn for a day that wasn't logged; `DayChart`
+  draws it, so no chart can bridge a gap. Nothing is smoothed, averaged or
+  carried forward. Every mark has a tooltip, and pointing at a day shows a
+  guide line and a card with what it was, in the words of the chart's "Show
+  the days as a list", which `DayChart` draws too, so the two can't
+  disagree. The scales are worded once, in `scales.ts`, ends included ("1
+  exhausted").
 - Labs (`/labs`) lists the reports newest first, each result in a plain table:
   value, the range on its report, and where it sits, in words, with
   "not compared" when there's nothing to compare. One form adds or edits a
@@ -549,12 +555,13 @@ symptoms, trouble swallowing, repeated vomiting.
 - One calm palette, where no colour carries meaning: a warm off-white page,
   white cards, near-black text and one deep teal accent. The accent marks
   only what can be used (buttons, links, focus, the page you're on), and
-  the two sides of the chat are shaded only to tell them apart. Nothing that
-  says how a day, a symptom, a dose or a lab result was is ever coloured,
-  and there's no red, not even on Delete: asking first does that job.
-  Every colour, size and space is a named variable at the top of
-  `styles.css`, so the look changes in one place. The printable summary
-  stays black on white, for paper.
+  the two sides of the chat are shaded only to tell them apart. Chart marks
+  have one lighter teal of their own (`--mark`), the same for every mark
+  whatever it shows. Nothing that says how a day, a symptom, a dose or a
+  lab result was is ever shown by its colour, and there's no red, not even
+  on Delete: asking first does that job. Every colour, size and space is a
+  named variable at the top of `styles.css`, so the look changes in one
+  place. The printable summary stays black on white, for paper.
 - Every button is outlined, and the one that sends a form (or Save on a
   draft) is filled. A problem is set apart by a line and its words, never a
   warning colour. The menu marks the page you're on with NavLink's
