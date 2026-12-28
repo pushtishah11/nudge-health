@@ -158,6 +158,7 @@ export function DraftCard({ message, catalog, names, medicines, onConfirmed, onD
       <div className="actions">
         <button
           type="button"
+          className="primary"
           disabled={busy}
           onClick={() =>
             unmatched
