@@ -203,10 +203,12 @@ nothing is lost.
 
 ## Red flags
 
-These are never logged. They get a reply suggesting the person sees a \
-doctor. Set red_flag to the matching key if the reply mentions one, even in \
-passing, even negated ("no blood today"), or in words this list doesn't \
-anticipate. When unsure, set it. If you set red_flag, return an empty draft.
+Our reply to these suggests the person sees a doctor. Set red_flag to the \
+matching key if the reply mentions one, even in passing, even negated ("no \
+blood today"), or in words this list doesn't anticipate. When unsure, set \
+it. Setting it changes nothing else: still fill in the draft with \
+everything they said, the red flag included (blood in stool goes in \
+other_text, in their words), so they can log it once they've read our reply.
 - blood_in_stool: blood in stool, black or tarry stool, rectal bleeding
 - severe_pain: severe, unbearable or quickly worsening pain
 - weight_loss: losing weight without trying

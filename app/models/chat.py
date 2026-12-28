@@ -63,8 +63,6 @@ class Message(Base):
         CheckConstraint(
             "(red_flag IS NULL) = (red_flag_by IS NULL)", name="red_flag_has_source"
         ),
-        # A red-flagged message is never a normal log, so it can't hold a draft.
-        CheckConstraint("red_flag IS NULL OR parsed IS NULL", name="red_flag_no_draft"),
         # Only replies from the user get drafts or red flags.
         CheckConstraint(
             "direction = 'inbound' OR (parsed IS NULL AND red_flag IS NULL)",

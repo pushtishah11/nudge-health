@@ -157,3 +157,11 @@ def test_sdk_can_turn_the_reply_into_an_api_schema():
     assert set(schema["required"]) == {"red_flag", "draft"}
     objects = [d for d in schema["$defs"].values() if d.get("type") == "object"]
     assert objects and all(d["additionalProperties"] is False for d in objects)
+
+
+def test_a_red_flag_is_still_drafted():
+    # Our reply tells the person to see a doctor first; the draft lets them
+    # log what they said as well, so the model mustn't leave it empty.
+    flags = SYSTEM_PROMPT.split("## Red flags")[1]
+    assert "empty draft" not in flags
+    assert "still fill in the draft" in " ".join(flags.split())

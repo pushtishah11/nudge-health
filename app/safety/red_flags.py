@@ -27,10 +27,11 @@ from app.chat.draft import Draft
 SEVERE_PAIN_SYMPTOMS = frozenset({"stomach_pain", "pelvic_pain", "period_cramps"})
 SEVERE_LEVEL = 3
 
+# Always the first thing said about a red flag. What follows it (whether a
+# draft is waiting) is in app/chat/reply.py.
 DOCTOR_REPLY = (
     "This sounds worth getting checked by a doctor soon. If it feels severe "
-    "or is getting worse quickly, please get urgent care. I haven't logged "
-    "anything from this message."
+    "or is getting worse quickly, please get urgent care."
 )
 
 

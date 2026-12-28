@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import select
 
 from app.chat import reply
+from app.chat.draft import Draft
 from app.chat.inbox import draft_message, save_inbound
 from app.chat.parse import DraftingFailed
 from app.claude import DrafterNotConfigured
@@ -147,15 +148,22 @@ def test_our_reply_is_saved_on_the_same_channel_and_day(session, user):
     assert _outbound(session, user) == [answer]
 
 
-def test_the_rules_flag_a_reply_before_the_drafter_sees_it(session, user):
+def _drafted(draft: dict) -> dict:
+    return Draft.model_validate(draft).model_dump(mode="json")
+
+
+def test_a_red_flag_gets_the_doctor_reply_first_and_is_still_drafted(session, user):
     drafter = FakeDrafter({"red_flag": None, "draft": DRAFT})
 
-    message, answer = _receive(session, user, "potty mein khoon tha", drafter)
+    message, answer = _receive(session, user, "potty mein khoon tha, energy 2", drafter)
 
-    assert drafter.calls == []
+    # The rules found it, so it doesn't depend on the model, which only drafts.
     assert (message.red_flag, message.red_flag_by) == ("blood_in_stool", "rules")
-    assert (message.parsed, message.status) == (None, None)
-    assert answer.body == DOCTOR_REPLY
+    assert len(drafter.calls) == 1
+    assert (message.parsed, message.status) == (_drafted(DRAFT), "pending")
+    assert answer.body == reply.FLAGGED_DRAFTED
+    assert answer.body.startswith(DOCTOR_REPLY)
+    assert _outbound(session, user) == [answer]
 
 
 def test_the_drafter_can_raise_a_flag_the_rules_missed(session, user):
@@ -164,8 +172,15 @@ def test_the_drafter_can_raise_a_flag_the_rules_missed(session, user):
     )
 
     assert (message.red_flag, message.red_flag_by) == ("weight_loss", "llm")
-    assert (message.parsed, message.status) == (None, None)
-    assert answer.body == DOCTOR_REPLY
+    assert (message.parsed, message.status) == (_drafted(DRAFT), "pending")
+    assert answer.body == reply.FLAGGED_DRAFTED
+
+
+def test_the_drafter_can_neither_remove_nor_replace_the_rules_flag(session, user):
+    for said in (None, "weight_loss"):
+        message, _ = _receive(session, user, "potty mein khoon tha", FakeDrafter({"red_flag": said, "draft": DRAFT}))
+
+        assert (message.red_flag, message.red_flag_by) == ("blood_in_stool", "rules")
 
 
 def test_a_draft_that_confirming_would_flag_is_flagged_now(session, user):
@@ -174,8 +189,19 @@ def test_a_draft_that_confirming_would_flag_is_flagged_now(session, user):
     message, answer = _receive(session, user, "pet mein dard", FakeDrafter({"red_flag": None, "draft": severe}))
 
     assert (message.red_flag, message.red_flag_by) == ("severe_pain", "rules")
+    assert (message.parsed, message.status) == (_drafted(severe), "pending")
+    assert answer.body == reply.FLAGGED_DRAFTED
+
+
+@pytest.mark.parametrize("error", [DraftingFailed("invalid draft"), DrafterNotConfigured("no key")])
+def test_a_red_flag_gets_the_doctor_reply_even_when_drafting_fails(session, user, error):
+    message, answer = _receive(session, user, "potty mein khoon tha", FakeDrafter(error=error))
+
+    # The doctor reply never waits on the AI, set up or not.
+    assert (message.red_flag, message.red_flag_by) == ("blood_in_stool", "rules")
     assert (message.parsed, message.status) == (None, None)
-    assert answer.body == DOCTOR_REPLY
+    assert answer.body == reply.FLAGGED_NOT_LOGGED
+    assert answer.body.startswith(DOCTOR_REPLY)
 
 
 def test_when_drafting_fails_the_reply_is_kept_without_a_draft(session, user):

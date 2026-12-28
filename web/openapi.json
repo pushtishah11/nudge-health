@@ -2058,7 +2058,7 @@
           "chat"
         ],
         "summary": "Send Message",
-        "description": "Send a check-in reply. It comes back as a draft to confirm, a red flag,\nor a request to say it another way.",
+        "description": "Send a check-in reply. It comes back as a draft to confirm, or a\nrequest to say it another way. A red flag's reply says to see a doctor\nfirst, and its draft can still be confirmed.",
         "operationId": "send_message_messages_post",
         "parameters": [
           {
@@ -2199,7 +2199,7 @@
           "chat"
         ],
         "summary": "Confirm",
-        "description": "Save a draft, as shown or as edited. A draft edited into a red flag\n(e.g. severe pain) is recorded as one and nothing is saved.",
+        "description": "Save a draft, as shown or as edited. A draft edited into a red flag\n(e.g. severe pain) is recorded as one, and saved, and the reply says to\nsee a doctor first.",
         "operationId": "confirm_messages__message_id__confirm_post",
         "parameters": [
           {
