@@ -72,10 +72,9 @@ function showTrends(answers: Parameters<typeof fakeApi>[0] = {}) {
   renderAt("/trends");
   return calls;
 }
-// A mark's tooltip is the <title> inside it. getByTitle only finds ones
-// directly under <svg>, so look for it among every chart's marks.
+// What a mark means is in its data-says, among every chart's marks.
 const titled = (title: string) =>
-  [...document.querySelectorAll("svg.day-chart title")].find((t) => t.textContent === title)?.parentElement ?? null;
+  [...document.querySelectorAll("svg.day-chart [data-says]")].find((m) => m.getAttribute("data-says") === title) ?? null;
 const mark = (title: string) => {
   const found = titled(title);
   if (!found) throw new Error(`No mark titled ${title}`);
@@ -160,7 +159,7 @@ test("a symptom's bar is as tall as it was bad, and blank when not known", async
   expect(shape("Mon 21 Dec: Bloating, there, how bad not said")).toEqual([665, 0, 2, 60]);
   // Tracked and checked in, not there: a short mark on the baseline.
   expect(shape("Tue 22 Dec: Bloating, not there")).toEqual([680, 54, 12, 6]);
-  expect([...document.querySelectorAll("svg.day-chart title")].some((t) => t.textContent!.startsWith("Sat 19 Dec"))).toBe(false);
+  expect([...document.querySelectorAll("svg.day-chart [data-says]")].some((m) => m.getAttribute("data-says")!.startsWith("Sat 19 Dec"))).toBe(false);
   expect(bloating.getAllByRole("listitem").map((item) => item.textContent).slice(-5)).toEqual([
     "Fri 18 Dec: severe", "Sat 19 Dec: not known", "Sun 20 Dec: moderate",
     "Mon 21 Dec: there, how bad not said", "Tue 22 Dec: not there",
@@ -438,6 +437,19 @@ test("pointing at a day draws a line down it and a card with what it was, from t
   fireEvent.pointerLeave(energy);
   expect(card("Energy")).toBeNull();
   expect(guide("Energy")).toBeNull();
+});
+
+test("no mark has a tooltip of its own, which the browser would show over the card", async () => {
+  showTrends({
+    [`GET ${LAST_30}`]: {
+      status: 200,
+      body: trends("2026-11-23", 30, [BLOATING], { ...VALUES, "2026-12-22": { period: true, activities: [{ what: "walk", minutes: null }] } }, [THYRONORM]),
+    },
+  });
+  await screen.findByRole("region", { name: "Bowel movements" });
+
+  expect(document.querySelectorAll("svg.day-chart [data-says]").length).toBeGreaterThan(0);
+  expect(document.querySelectorAll("svg.day-chart title, svg.day-chart [title]")).toHaveLength(0);
 });
 
 test("every chart's card says what its own list says", async () => {

@@ -36,7 +36,7 @@ export function SleepChart({ days }: { days: TrendDay[] }) {
           const day = days[column.index]!;
           return (
             day.sleep_hours !== null && (
-              <Dot column={column} y={y(day.sleep_hours)} title={`${dayName(column.date)}: slept ${count(day.sleep_hours, "hour")}`} />
+              <Dot column={column} y={y(day.sleep_hours)} says={`${dayName(column.date)}: slept ${count(day.sleep_hours, "hour")}`} />
             )
           );
         }}

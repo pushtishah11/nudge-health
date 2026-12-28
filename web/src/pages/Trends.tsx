@@ -132,7 +132,7 @@ export function Trends() {
           <section aria-labelledby="activity" className="trend-group">
             <h2 id="activity">Activity</h2>
             <ul className="legend">
-              <li>A dot is a day you logged an activity. Its tooltip, or the list, says what, in your words.</li>
+              <li>A dot is a day you logged an activity. Pointing at it, or the list, says what, in your words.</li>
               <li>Blank: none logged, or no check-in.</li>
             </ul>
             <ActivityChart days={trends.days} />

@@ -18,7 +18,7 @@ export function CheckInChart({ days }: { days: TrendDay[] }) {
       label="Check-ins, day by day"
       mark={({ index, x, width }) =>
         days[index]!.checked_in && (
-          <Bar x={x + width * 0.2} y={0} width={width * 0.6} height={HEIGHT} title={text(days[index]!)} />
+          <Bar x={x + width * 0.2} y={0} width={width * 0.6} height={HEIGHT} says={text(days[index]!)} />
         )
       }
     />

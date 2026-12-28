@@ -51,9 +51,9 @@ export function MedicineChart({ medicine, days }: { medicine: MedicineTrend; day
           const when = `${dayName(day.log_date)}: ${name}`;
           return (
             <>
-              {day.taken > 0 && <Dot column={column} y={TAKEN_Y} title={`${when}, ${times(day.taken, "taken")}`} />}
+              {day.taken > 0 && <Dot column={column} y={TAKEN_Y} says={`${when}, ${times(day.taken, "taken")}`} />}
               {day.not_taken > 0 && (
-                <Dot ring column={column} y={NOT_TAKEN_Y} title={`${when}, ${times(day.not_taken, "not taken")}`} />
+                <Dot ring column={column} y={NOT_TAKEN_Y} says={`${when}, ${times(day.not_taken, "not taken")}`} />
               )}
             </>
           );

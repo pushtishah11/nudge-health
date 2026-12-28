@@ -52,14 +52,14 @@ export function BowelChart({ days }: { days: TrendDay[] }) {
           const day = days[column.index]!;
           const when = dayName(column.date);
           if (day.no_bowel_movement) {
-            return <Dot ring column={column} y={y(0)} title={`${when}: no bowel movement`} />;
+            return <Dot ring column={column} y={y(0)} says={`${when}: no bowel movement`} />;
           }
           return byType(day.bowel_types).map(([type, times]) => (
             <Dot
               key={String(type)}
               column={column}
               y={y(rowOf(type))}
-              title={`${when}: ${times > 1 ? `${times} at ` : ""}${typeName(type)}`}
+              says={`${when}: ${times > 1 ? `${times} at ` : ""}${typeName(type)}`}
             />
           ));
         }}
