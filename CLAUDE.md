@@ -571,6 +571,32 @@ symptoms, trouble swallowing, repeated vomiting.
   fake API that records each call (`web/src/test/helpers.tsx`). They find
   things the way a person does: by role, label and text.
 
+## Demo account
+
+- `python -m app.demo.make` makes Kiara (made-up-demo@example.com), set up
+  with the gut, PCOS and thyroid packs and 90 days of made-up history
+  ending yesterday, so every page has something to show and today is free
+  to check in during a demo. `--replace` deletes the account first,
+  through the real account delete. Development only, and no AI call.
+- Everything goes through the code a real person's data goes through, so
+  the demo can't hold anything the app would refuse. Each check-in is a
+  chat message with a hand-written draft (`app/demo/days.py`), sent
+  through `save_inbound`, `draft_message` and `confirm_draft`, so the
+  safety rules read every message, doses are matched by name and periods
+  pass their overlap checks. Lab reports go through `save_report`, a
+  question is made from a pattern as Patterns makes one, and medicines and
+  visits are checked by the API's own input shapes (`app/demo/records.py`).
+  A day the app refuses stops the whole demo (`DemoRefused`), naming only
+  the day and why.
+- It's the same every time (one random seed), with about 1 day in 6
+  missing, half the messages in Hinglish, and two patterns built in:
+  bloating more often with dairy and on stressful days. Others turn up by
+  chance, as they would for a real person, and every one still says it's
+  a possible pattern, not proof.
+- Messages are stamped with the evening they're about, since the
+  conversation is in time order and the database would stamp them all
+  with now.
+
 ## Working rules
 
 - Plan first: agree on the approach before writing code for a feature.
@@ -647,6 +673,7 @@ app/
   trends.py   day-by-day facts for the trends charts
   users/      accounts, the choices setup and settings share, onboarding,
               settings, and the local create-user command
+  demo/       the made-up demo account: her days, her records, making it
   models/     tables, one file per group
   api/        routes, plus deps.py (database session, current user)
   channels/   one adapter per channel, all feeding the same chat brain
@@ -683,7 +710,7 @@ Create a folder when its first real file arrives, not before.
   which also requires consent (403 until then). Only routes that must work before
   setup (`/auth/me`, `/onboarding`) use `SignedInUser`.
 - Anything meant only for a developer's machine (printing sign-in links, the
-  create-user and try-the-drafter commands) refuses to run unless
+  create-user, demo and try-the-drafter commands) refuses to run unless
   `ENVIRONMENT=development`, which is never the default.
 - Helpers that receive a session never commit; the caller (usually a route) does.
 - A jsonb column that can be empty uses `JSONB(none_as_null=True)`, or Python's
@@ -703,6 +730,7 @@ alembic upgrade head                              # apply migrations
 python -m app.packs.sync                          # copy pack definitions into the database
 alembic revision --autogenerate -m "message"      # new migration, then read it
 python -m app.users.create --email EMAIL          # local user to sign in with
+python -m app.demo.make [--replace]               # made-up demo account with 90 days of history
 python -m app.chat.try_draft "TEXT"               # draft a made-up reply (real, billed call)
 python -m app.labs.try_extract FILE.pdf           # read a made-up lab PDF (real, billed call)
 uvicorn app.main:app --reload --port 8001         # run the API (docs at /docs)
