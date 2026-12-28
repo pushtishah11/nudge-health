@@ -74,8 +74,10 @@ DARK = (
     r"black|tarry|kala|kaala|kali|kaali|"
     r"काला|काली|काले"
 )
+# "ache" is a whole word, so the aches written as one word are listed too.
 PAIN = (
-    r"pain\S*|ache\S*|cramp\S*|dard|dukh\S*|"
+    r"pain\S*|ache\S*|(?:head|stomach|tummy|belly|back)ache\S*|migraine\S*|"
+    r"cramp\S*|dard|dukh\S*|"
     r"दर्द|पीडा|दुख\S*|ऐंठन|मरोड\S*"
 )
 SEVERE = (
