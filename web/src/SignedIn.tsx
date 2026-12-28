@@ -7,7 +7,7 @@
 // Setup doesn't navigate when it's done: it hands the gate the updated
 // person, and the gate moves on, so this stays the one place that decides.
 import { useCallback, useEffect, useState } from "react";
-import { Link, Navigate, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
+import { Navigate, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 
 import { getMe, signOut, type User } from "./api/auth";
 import { ApiError } from "./api/client";
@@ -86,6 +86,19 @@ export function SignedIn() {
   );
 }
 
+// The menu, in order. NavLink marks the page you're on with
+// aria-current="page", which the styles show and screen readers say.
+const PAGES = [
+  ["/", "Today"],
+  ["/trends", "Trends"],
+  ["/patterns", "Patterns"],
+  ["/labs", "Labs"],
+  ["/periods", "Periods"],
+  ["/medicines", "Medicines"],
+  ["/doctor", "For my doctor"],
+  ["/settings", "Settings"],
+] as const;
+
 function Header({ showMenu }: { showMenu: boolean }) {
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
@@ -102,17 +115,22 @@ function Header({ showMenu }: { showMenu: boolean }) {
 
   return (
     <header>
-      <span className="name">Nudge</span>
-      {showMenu && (
-        <nav aria-label="Main">
-          <Link to="/">Today</Link> <Link to="/trends">Trends</Link> <Link to="/patterns">Patterns</Link>{" "}
-          <Link to="/labs">Labs</Link> <Link to="/periods">Periods</Link> <Link to="/medicines">Medicines</Link>{" "}
-          <Link to="/doctor">For my doctor</Link> <Link to="/settings">Settings</Link>
-        </nav>
-      )}
-      <button type="button" onClick={leave}>
-        Sign out
-      </button>
+      <div className="bar">
+        <span className="name">Nudge</span>
+        {showMenu && (
+          <nav aria-label="Main">
+            {/* NavLink takes "/" (Today) as current only on "/" itself, not on every page. */}
+            {PAGES.map(([to, name]) => (
+              <NavLink key={to} to={to}>
+                {name}
+              </NavLink>
+            ))}
+          </nav>
+        )}
+        <button type="button" className="quiet" onClick={leave}>
+          Sign out
+        </button>
+      </div>
       {error && <p role="alert">{error}</p>}
     </header>
   );

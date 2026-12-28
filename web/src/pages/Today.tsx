@@ -139,7 +139,9 @@ export function Today() {
         </button>
       )}
       {loaded.messages.length === 0 && !reading ? (
-        <p>No messages yet. Tell Nudge how today went: what you ate, how you felt, anything else.</p>
+        <p className="empty">
+          No messages yet. Tell Nudge how today went: what you ate, how you felt, anything else.
+        </p>
       ) : (
         <ol className="conversation" aria-label="Conversation">
           {loaded.messages.map((message) => (
@@ -166,7 +168,8 @@ export function Today() {
           )}
         </ol>
       )}
-      <div ref={end} />
+      {/* Scrolled to after each message, clear of the send box below. */}
+      <div ref={end} className="end" />
 
       <form onSubmit={send} className="send">
         <label>
