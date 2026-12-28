@@ -415,6 +415,15 @@ symptoms, trouble swallowing, repeated vomiting.
 - Reports are read with `confirmed_reports` in `app/labs/reports.py`, which
   the Labs page and the summary share, so they can't show a result
   differently.
+- Each test across reports (`GET /lab-reports/by-test`, `marker_histories`
+  in `app/labs/history.py`) is built on `confirmed_reports` too: every
+  catalog test on at least 2 reports (`MIN_REPORTS`), in the catalog's
+  order, its results oldest first, each against its own report's range.
+  Tests are lined up only by their catalog key, never by a printed name,
+  since guessing two names are one test is how a history goes wrong; a test
+  typed in without one stays on its report. Two results on one report are
+  still one report. Nothing is averaged, charted or called better or worse,
+  and it isn't on the summary, which already lists each report.
 
 ## Dashboard
 
@@ -483,8 +492,13 @@ symptoms, trouble swallowing, repeated vomiting.
   whole report: a listed test fills in its name, which can then be changed to
   what the report prints, or a test not in the list is typed. Problems are
   checked in the page's own words before sending, and a fully empty result
-  row is skipped. After a save the list is loaded again, so its order is
-  always the API's. Deleting asks first.
+  row is skipped. After a save or a delete the lists are loaded again, so
+  their order is always the API's. Deleting asks first.
+- Below the reports, "Each test over time" has a plain table for each test
+  the API lines up: the day taken, the name on that report, then the same
+  cells as a report's table (`ResultCells`), so a result can't read
+  differently in the two places. It says each range is that report's own.
+  With nothing to show, it isn't there.
 - A PDF can be uploaded on Labs, with a line saying it's sent to Claude,
   Anthropic's AI, and checked by the person before anything is saved. The
   page refuses a file that isn't a PDF or is over 10 MB in its own words,
@@ -612,7 +626,8 @@ app/
   chat/       receiving (inbox), the drafter (prompt, parse), draft shape, confirm, replies
   safety/     red flag rules
   packs/      gut, pcos, thyroid: their symptoms and lab markers
-  labs/       below/within/above, reading confirmed reports, reading PDFs, keeping them
+  labs/       below/within/above, reading confirmed reports, each test across
+              them, reading PDFs, keeping them
   insights/   check-in days as facts, one file per insight, recounting
   summary/    the doctor summary: sections, putting them together, the printable page
 migrations/   Alembic

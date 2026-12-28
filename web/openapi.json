@@ -1405,6 +1405,60 @@
         }
       }
     },
+    "/lab-reports/by-test": {
+      "get": {
+        "tags": [
+          "lab reports"
+        ],
+        "summary": "List By Test",
+        "description": "Each test on two or more reports, its results oldest first.",
+        "operationId": "list_by_test_lab_reports_by_test_get",
+        "parameters": [
+          {
+            "name": "nudge_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nudge Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MarkerHistory"
+                  },
+                  "title": "Response List By Test Lab Reports By Test Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/lab-reports/{report_id}": {
       "put": {
         "tags": [
@@ -4286,6 +4340,32 @@
         ],
         "title": "LabResultOut"
       },
+      "MarkerHistory": {
+        "properties": {
+          "marker_key": {
+            "type": "string",
+            "title": "Marker Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/MarkerResult"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "marker_key",
+          "label",
+          "results"
+        ],
+        "title": "MarkerHistory"
+      },
       "MarkerOut": {
         "properties": {
           "key": {
@@ -4303,6 +4383,83 @@
           "label"
         ],
         "title": "MarkerOut"
+      },
+      "MarkerResult": {
+        "properties": {
+          "report_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Report Id"
+          },
+          "collected_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Collected On"
+          },
+          "marker": {
+            "type": "string",
+            "title": "Marker"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Position"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "report_id",
+          "collected_on",
+          "marker",
+          "value",
+          "unit",
+          "low",
+          "high",
+          "position"
+        ],
+        "title": "MarkerResult"
       },
       "MealTag": {
         "type": "string",
