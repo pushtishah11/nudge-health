@@ -544,8 +544,22 @@ symptoms, trouble swallowing, repeated vomiting.
 - A failure that means the page is out of date (a question, pattern, lab
   report, period, medicine or visit that's gone, a draft or upload dealt
   with elsewhere) reloads it rather than showing an error.
-- The same principles as the API: black on white, no colour that reads as
-  good or bad, missing shown as missing, counts always shown, no streaks.
+- The same principles as the API: no colour that reads as good or bad,
+  missing shown as missing, counts always shown, no streaks.
+- One calm palette, where no colour carries meaning: a warm off-white page,
+  white cards, near-black text and one deep teal accent. The accent marks
+  only what can be used (buttons, links, focus, the page you're on), and
+  the two sides of the chat are shaded only to tell them apart. Nothing that
+  says how a day, a symptom, a dose or a lab result was is ever coloured,
+  and there's no red, not even on Delete: asking first does that job.
+  Every colour, size and space is a named variable at the top of
+  `styles.css`, so the look changes in one place. The printable summary
+  stays black on white, for paper.
+- Every button is outlined, and the one that sends a form (or Save on a
+  draft) is filled. A problem is set apart by a line and its words, never a
+  warning colour. The menu marks the page you're on with NavLink's
+  `aria-current="page"`. Saved things sit on white cards of one kind, and
+  the forms that change them on cards with a firmer edge.
 - Tests render the real routes at an address inside StrictMode, against a
   fake API that records each call (`web/src/test/helpers.tsx`). They find
   things the way a person does: by role, label and text.
