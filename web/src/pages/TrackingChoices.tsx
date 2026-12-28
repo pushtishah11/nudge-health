@@ -1,6 +1,6 @@
-// The choices about what a person tracks: their name, time zone, packs and
-// symptoms. Setup asks them once and Settings changes them, both with this,
-// so the two can't word or handle a choice differently.
+// The choices about what a person tracks: their name, time zone, evening
+// nudge, packs and symptoms. Setup asks them once and Settings changes them,
+// both with this, so the two can't word or handle a choice differently.
 import type { Catalog } from "../api/catalog";
 import type { Schemas } from "../api/client";
 
@@ -10,6 +10,10 @@ export type PackChoice = PackStatus | "no";
 export type Choices = {
   name: string;
   timezone: string;
+  // Whether Nudge asks how the day was each evening, and when: "21:00", in
+  // the person's own time zone. The time is kept while it's off.
+  nudgeOn: boolean;
+  nudgeAt: string;
   // A pack not in here is "no".
   packs: Record<string, PackChoice>;
   symptoms: Set<string>;
@@ -21,12 +25,24 @@ const PACK_CHOICES = [
   ["suspected", "Not diagnosed, but I'd like to track it"],
 ] as const;
 
+// Setup starts with the nudge off at 9pm: on is the person's own choice.
+export const NUDGE_OFF = { nudgeOn: false, nudgeAt: "21:00" };
+export const NO_NUDGE_TIME = "Choose a time for the evening check-in.";
+export const NUDGE_WHERE = "Nudge asks on the Today page. It doesn't send it to your phone yet.";
+
+// What would stop the choices being saved, in the page's own words, or null.
+export function problemWith(choices: Choices): string | null {
+  return /^\d\d:\d\d$/.test(choices.nudgeAt) ? null : NO_NUDGE_TIME;
+}
+
 // What the API takes: a blank name is no name, packs said "no" are left
 // out, and symptoms are sorted so the same choices always send the same.
 export function asSent(choices: Choices) {
   return {
     name: choices.name.trim() || null,
     timezone: choices.timezone,
+    nudge_on: choices.nudgeOn,
+    nudge_at: choices.nudgeAt,
     packs: Object.entries(choices.packs)
       .filter((entry): entry is [string, PackStatus] => entry[1] !== "no")
       .map(([key, status]) => ({ key, status })),
@@ -80,6 +96,28 @@ export function TrackingChoices({ catalog, choices, onChange }: Props) {
             ))}
           </select>
         </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Evening check-in</legend>
+        <label className="choice">
+          <input
+            type="checkbox"
+            checked={choices.nudgeOn}
+            onChange={(e) => onChange({ ...choices, nudgeOn: e.target.checked })}
+          />
+          Ask me how my day was each evening
+        </label>
+        <label>
+          At (your time)
+          <input
+            type="time"
+            className="time"
+            value={choices.nudgeAt}
+            onChange={(e) => onChange({ ...choices, nudgeAt: e.target.value })}
+          />
+        </label>
+        <p>{NUDGE_WHERE}</p>
       </fieldset>
 
       {catalog.packs.map((pack) => (

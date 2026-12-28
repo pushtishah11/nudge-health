@@ -19,6 +19,9 @@ from app.tracking import start_tracking, tracked_on
 SETTINGS = {
     "name": "Asha",
     "timezone": "Asia/Kolkata",
+    # As set up: off, with the time it would be at.
+    "nudge_on": False,
+    "nudge_at": "21:00",
     "packs": [{"key": "pcos", "status": "suspected"}],
     "symptoms": ["bloating", "gas"],
 }
@@ -53,6 +56,8 @@ def test_a_change_is_saved_and_answered_with_the_settings_as_they_now_are(client
     body = {
         "name": "  Asha S  ",
         "timezone": "America/New_York",
+        "nudge_on": True,
+        "nudge_at": "20:30",
         "packs": [{"key": "thyroid", "status": "diagnosed"}],
         "symptoms": ["bloating", "fatigue", "bloating"],
     }
@@ -86,8 +91,15 @@ def test_a_blank_name_is_no_name(client, headers, name):
         {"symptoms": ["acne", "made_up_symptom"]},
         {"name": "x" * 101},
         {"consent": True},
+        {"nudge_at": "9pm"},
+        {"nudge_at": "24:00"},
+        {"nudge_at": "21:00:00"},
+        {"nudge_at": "7:30"},
     ],
-    ids=["bad timezone", "unknown pack", "bad status", "pack twice", "unknown symptom", "long name", "extra field"],
+    ids=[
+        "bad timezone", "unknown pack", "bad status", "pack twice", "unknown symptom", "long name", "extra field",
+        "time in words", "no such hour", "time with seconds", "hour not two digits",
+    ],
 )
 def test_a_bad_request_is_refused_and_nothing_changes(client, headers, change):
     body = {**SETTINGS, "name": "Someone else", "symptoms": ["acne"], **change}
@@ -99,7 +111,7 @@ def test_a_bad_request_is_refused_and_nothing_changes(client, headers, change):
     assert client.get("/settings", headers=headers).json() == SETTINGS
 
 
-@pytest.mark.parametrize("field", ["name", "timezone", "packs", "symptoms"])
+@pytest.mark.parametrize("field", ["name", "timezone", "nudge_on", "nudge_at", "packs", "symptoms"])
 def test_every_field_must_be_sent_since_the_whole_set_is_replaced(client, headers, field):
     body = {key: value for key, value in SETTINGS.items() if key != field}
 
@@ -109,11 +121,14 @@ def test_every_field_must_be_sent_since_the_whole_set_is_replaced(client, header
 def test_one_persons_settings_are_never_anothers(client, session, auth_headers, headers):
     other = _set_up_user(session, "thyroid", ["fatigue"])
 
-    client.put("/settings", json={**SETTINGS, "packs": [], "symptoms": ["acne"]}, headers=headers)
+    change = {"packs": [], "symptoms": ["acne"], "nudge_on": True, "nudge_at": "19:45"}
+    client.put("/settings", json={**SETTINGS, **change}, headers=headers)
 
     assert client.get("/settings", headers=auth_headers(other)).json() == {
         "name": "Asha",
         "timezone": "Asia/Kolkata",
+        "nudge_on": False,
+        "nudge_at": "21:00",
         "packs": [{"key": "thyroid", "status": "diagnosed"}],
         "symptoms": ["fatigue"],
     }

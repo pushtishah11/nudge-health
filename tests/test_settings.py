@@ -2,7 +2,7 @@
 rolled-back transaction. NOW is the evening of 21 Dec in UTC: already the
 22nd in Kolkata, still the 21st in New York."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 
 import pytest
 from sqlalchemy import select
@@ -30,7 +30,7 @@ def user(session):
 def _change(session, user, **changes):
     choices = {
         "name": "Asha", "timezone": "Asia/Kolkata", "packs": [PackChoice("pcos", "suspected")],
-        "symptom_keys": ["bloating", "gas"], **changes,
+        "symptom_keys": ["bloating", "gas"], "nudge_on": False, "nudge_at": time(21), **changes,
     }
     change_settings(session, user, now=NOW, **choices)
     session.flush()
@@ -48,6 +48,17 @@ def test_name_and_timezone_are_changed(session, user):
     _change(session, user, name=None, timezone="America/New_York")
 
     assert (user.name, user.timezone) == (None, "America/New_York")
+
+
+def test_the_nudge_is_turned_on_and_off_and_keeps_its_time(session, user):
+    assert (read_settings(session, user).nudge_on, read_settings(session, user).nudge_at) == (False, time(21))
+
+    _change(session, user, nudge_on=True, nudge_at=time(20, 30))
+    assert (read_settings(session, user).nudge_on, read_settings(session, user).nudge_at) == (True, time(20, 30))
+
+    # Off keeps the time, so turning it back on finds it as it was.
+    _change(session, user, nudge_on=False, nudge_at=time(20, 30))
+    assert (read_settings(session, user).nudge_on, read_settings(session, user).nudge_at) == (False, time(20, 30))
 
 
 def test_a_pack_can_be_added_changed_or_taken_off(session, user):

@@ -4,7 +4,7 @@ Everything is checked before anything is written, so a mistake anywhere in
 the request leaves the account exactly as it was. Nothing here commits.
 """
 
-from datetime import datetime
+from datetime import datetime, time
 
 from sqlalchemy.orm import Session
 
@@ -27,8 +27,11 @@ def complete_onboarding(
     symptom_keys: list[str],
     name: str | None,
     now: datetime,
+    nudge_on: bool = False,
+    nudge_at: time = time(21),
 ) -> None:
-    """Record consent, the user's packs and the symptoms they'll track.
+    """Record consent, the user's packs and the symptoms they'll track, and
+    whether and when they'd like a nudge each evening (off unless they say).
 
     Only call this once the user has said yes to consent: the API makes
     consent=true a required part of the request.
@@ -42,6 +45,8 @@ def complete_onboarding(
     # ---- then write
     user.consent_at = now
     user.timezone = timezone
+    user.nudge_on = nudge_on
+    user.checkin_time = nudge_at
     if name is not None:
         user.name = name
     for choice in packs:

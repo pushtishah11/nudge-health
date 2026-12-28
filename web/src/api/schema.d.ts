@@ -1316,6 +1316,13 @@ export interface components {
             name?: string | null;
             /** Timezone */
             timezone: string;
+            /** Nudge On */
+            nudge_on: boolean;
+            /**
+             * Nudge At
+             * @example 21:00
+             */
+            nudge_at: string;
             /**
              * Packs
              * @default []
@@ -1479,6 +1486,13 @@ export interface components {
             name: string | null;
             /** Timezone */
             timezone: string;
+            /** Nudge On */
+            nudge_on: boolean;
+            /**
+             * Nudge At
+             * @example 21:00
+             */
+            nudge_at: string;
             /** Packs */
             packs: components["schemas"]["PackChoiceModel"][];
             /** Symptoms */
@@ -1490,6 +1504,13 @@ export interface components {
             name: string | null;
             /** Timezone */
             timezone: string;
+            /** Nudge On */
+            nudge_on: boolean;
+            /**
+             * Nudge At
+             * @example 21:00
+             */
+            nudge_at: string;
             /** Packs */
             packs: components["schemas"]["PackChoiceModel"][];
             /** Symptoms */

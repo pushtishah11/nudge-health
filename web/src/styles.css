@@ -96,6 +96,11 @@ textarea {
   width: 100%;
 }
 
+/* A time is a few characters: no need for the width of a name. */
+input.time {
+  max-width: 9rem;
+}
+
 /* Every button is outlined; the one that sends a form, or is the main
    thing to do where there's no form (Save on a draft), is filled. It
    stands out by its place and shape, not by a colour that means anything. */

@@ -4819,6 +4819,18 @@
             "maxLength": 64,
             "title": "Timezone"
           },
+          "nudge_on": {
+            "type": "boolean",
+            "title": "Nudge On"
+          },
+          "nudge_at": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "Nudge At",
+            "examples": [
+              "21:00"
+            ]
+          },
           "packs": {
             "items": {
               "$ref": "#/components/schemas/PackChoiceIn"
@@ -4841,7 +4853,9 @@
         "type": "object",
         "required": [
           "consent",
-          "timezone"
+          "timezone",
+          "nudge_on",
+          "nudge_at"
         ],
         "title": "OnboardingIn"
       },
@@ -5252,6 +5266,18 @@
             "maxLength": 64,
             "title": "Timezone"
           },
+          "nudge_on": {
+            "type": "boolean",
+            "title": "Nudge On"
+          },
+          "nudge_at": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "Nudge At",
+            "examples": [
+              "21:00"
+            ]
+          },
           "packs": {
             "items": {
               "$ref": "#/components/schemas/PackChoiceModel"
@@ -5274,6 +5300,8 @@
         "required": [
           "name",
           "timezone",
+          "nudge_on",
+          "nudge_at",
           "packs",
           "symptoms"
         ],
@@ -5296,6 +5324,18 @@
             "type": "string",
             "title": "Timezone"
           },
+          "nudge_on": {
+            "type": "boolean",
+            "title": "Nudge On"
+          },
+          "nudge_at": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "Nudge At",
+            "examples": [
+              "21:00"
+            ]
+          },
           "packs": {
             "items": {
               "$ref": "#/components/schemas/PackChoiceModel"
@@ -5315,6 +5355,8 @@
         "required": [
           "name",
           "timezone",
+          "nudge_on",
+          "nudge_at",
           "packs",
           "symptoms"
         ],
