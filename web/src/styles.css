@@ -188,8 +188,34 @@ input[type="radio"] {
   accent-color: var(--accent);
 }
 
+/* Choosing a file: the browser's own picker, its button outlined like every
+   other button, inside the box it sits in rather than a second box. */
 input[type="file"] {
-  border-style: dashed;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--quiet);
+}
+
+input[type="file"]::file-selector-button {
+  font: inherit;
+  font-weight: 500;
+  margin-right: 0.75rem;
+  padding: 0.5rem 1.1rem;
+  color: var(--accent);
+  background: var(--card);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+input[type="file"]::file-selector-button:hover {
+  background: var(--accent-tint);
+}
+
+input[type="file"]:disabled::file-selector-button {
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* The header runs the width of the window; what's in it lines up with the
