@@ -18,6 +18,7 @@ from app.medications import MedicationOut, recorded_medications, taken_between
 from app.models import User
 from app.summary import sections
 from app.summary.sections import (
+    ActivityLine,
     BowelSection,
     PeriodSection,
     QuestionLine,
@@ -48,6 +49,9 @@ class Summary(BaseModel):
     ratings: list[RatingLine]
     sleep: SleepLine
     bowel: BowelSection
+    # Each activity as said, the days it was logged, and its minutes only as
+    # said. Nothing is totalled.
+    activities: list[ActivityLine]
     # Taken on at least one day in the range, as the Medicines page lists
     # them: still taken first, by name, then those stopped.
     medications: list[MedicationOut]
@@ -85,6 +89,7 @@ def build_summary(
         ratings=ratings,
         sleep=sleep,
         bowel=sections.bowel(session, user.id, days),
+        activities=sections.activities(session, user.id, days),
         medications=taken_between(recorded_medications(session, user.id), start, end),
         # Read newest first, like the Labs page; the summary runs oldest first.
         labs=confirmed_reports(session, user.id, between=(start, end))[::-1],

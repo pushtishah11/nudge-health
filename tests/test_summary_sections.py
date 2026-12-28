@@ -11,10 +11,19 @@ from sqlalchemy import select
 
 from app.chat.prompt import RedFlagKey
 from app.insights.days import check_in_days
-from app.models import BowelEntry, DailyLog, DoctorQuestion, Message, Symptom, SymptomEntry, User
+from app.models import BowelEntry, DailyLog, DoctorQuestion, Message, Symptom, SymptomEntry, User, Workout
 from app.packs.sync import sync
 from app.safety.red_flags import RULES
-from app.summary.sections import RED_FLAG_NAMES, bowel, open_questions, ratings, red_flags, symptoms
+from app.summary.sections import (
+    RED_FLAG_NAMES,
+    ActivityLine,
+    activities,
+    bowel,
+    open_questions,
+    ratings,
+    red_flags,
+    symptoms,
+)
 from app.tracking import start_tracking, stop_tracking
 
 DEC = {n: date(2026, 12, n) for n in range(1, 8)}
@@ -129,12 +138,42 @@ def test_bowel_entries_by_type(session, user, days):
     assert section.no_movement_days == 1
 
 
+def test_activities_as_said_with_minutes_only_as_said(session, user, days):
+    _activity(session, user, DEC[1], "Evening walk ", 30)
+    _activity(session, user, DEC[1], "evening walk", 25)
+    _activity(session, user, DEC[1], "yoga")
+    # Twice in a day, on Dec 1 and Dec 2: each is one day logged, and each
+    # time's minutes are kept apart, so the longest is 45, never Dec 2's 65.
+    _activity(session, user, DEC[2], "evening walk", 45)
+    _activity(session, user, DEC[2], "evening walk", 20)
+    _activity(session, user, DEC[3], "EVENING WALK")
+    # Other words are another activity: merging them would be a guess.
+    _activity(session, user, DEC[5], "walk", 15)
+    # Dec 4 has no check-in, the day before the range isn't in it, and
+    # someone else's walk is theirs: none of them counted.
+    _activity(session, user, DEC[4], "evening walk", 90)
+    _check_in(session, user, DEC[1] - timedelta(days=1))
+    _activity(session, user, DEC[1] - timedelta(days=1), "evening walk", 5)
+    other = _new_user(session)
+    _check_in(session, other, DEC[1])
+    _activity(session, other, DEC[1], "evening walk", 100)
+    session.flush()
+
+    assert activities(session, user.id, days) == [
+        ActivityLine(what="evening walk", days=3, days_minutes_said=2, shortest_minutes=20, longest_minutes=45),
+        # Fewer days, then by name.
+        ActivityLine(what="walk", days=1, days_minutes_said=1, shortest_minutes=15, longest_minutes=15),
+        ActivityLine(what="yoga", days=1, days_minutes_said=0, shortest_minutes=None, longest_minutes=None),
+    ]
+
+
 def test_no_check_ins_gives_empty_sections(session, user):
     assert symptoms(session, user.id, []) == []
     lines, sleep = ratings(session, user.id, [])
     assert [l.days_reported for l in lines] == [0, 0, 0]
     assert (sleep.days_reported, sleep.middle) == (0, None)
     assert bowel(session, user.id, []).entries == 0
+    assert activities(session, user.id, []) == []
 
 
 def test_red_flags_are_day_and_kind(session, user):
@@ -196,6 +235,10 @@ def _symptom(session, user, day, key=None, *, text=None, severity=None):
 
 def _bowel(session, user, day, stool_type):
     session.add(BowelEntry(user_id=user.id, log_date=day, stool_type=stool_type, source="dashboard"))
+
+
+def _activity(session, user, day, what, minutes=None):
+    session.add(Workout(user_id=user.id, log_date=day, type=what, duration_min=minutes, source="dashboard"))
 
 
 def _message(session, user, day, red_flag):

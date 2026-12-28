@@ -24,6 +24,7 @@ from app.models import (
     Symptom,
     SymptomEntry,
     User,
+    Workout,
 )
 from app.packs.sync import sync
 from app.summary.build import NOT_A_DIAGNOSIS
@@ -72,6 +73,8 @@ def test_every_section_is_there(client, auth_headers, user, today):
     assert [i["text"][:40] for i in summary["insights"]] == ["In the last 90 days: Bloating on 5 of th"]
     assert [q["text"] for q in summary["questions"]] == ["Should I get a stool test?"]
     assert [(m["name"], m["dose"]) for m in summary["medications"]] == [("Thyronorm", "50 mcg")]
+    assert summary["activities"] == [{"what": "evening walk", "days": 1, "days_minutes_said": 1,
+                                      "shortest_minutes": 30, "longest_minutes": 30}]
     [period] = summary["periods"]["periods"]
     assert (period["start_date"], period["end_date"], period["days"]) == (str(today - timedelta(days=3)), None, 4)
 
@@ -152,7 +155,7 @@ def test_another_users_data_is_never_in_it(client, auth_headers, session, user):
     summary = _get(client, auth_headers(someone_else))
 
     assert summary["check_in_days"] == 0
-    for section in ("symptoms", "red_flags", "insights", "questions"):
+    for section in ("symptoms", "activities", "red_flags", "insights", "questions"):
         assert summary[section] == []
     assert summary["periods"]["periods"] == []
     assert summary["medications"] == []
@@ -219,7 +222,7 @@ def _user_with_data(session, timezone) -> User:
     """10 check-ins up to today: bloating on the 5 most recent, all with
     dairy, and none on the 5 before without it. A red flag 2 days ago, one
     before the default range, an open question, a period that started 3
-    days ago and is still going, and a medicine still taken."""
+    days ago and is still going, a medicine still taken, and a walk today."""
     user = _new_user(session, timezone)
     start_tracking(session, user.id, ["bloating"], on=local_today(timezone) - timedelta(days=200))
     bloating = session.scalar(select(Symptom.id).where(Symptom.key == "bloating"))
@@ -237,5 +240,6 @@ def _user_with_data(session, timezone) -> User:
     session.add(DoctorQuestion(user_id=user.id, text="Should I get a stool test?", id=uuid.uuid4()))
     session.add(Period(user_id=user.id, start_date=today - timedelta(days=3), source="dashboard"))
     session.add(Medication(user_id=user.id, name="Thyronorm", dose="50 mcg"))
+    session.add(Workout(user_id=user.id, log_date=today, type="evening walk", duration_min=30, source="dashboard"))
     session.flush()
     return user

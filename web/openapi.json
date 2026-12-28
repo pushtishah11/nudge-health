@@ -2989,6 +2989,53 @@
   },
   "components": {
     "schemas": {
+      "ActivityLine": {
+        "properties": {
+          "what": {
+            "type": "string",
+            "title": "What"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "days_minutes_said": {
+            "type": "integer",
+            "title": "Days Minutes Said"
+          },
+          "shortest_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shortest Minutes"
+          },
+          "longest_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longest Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "what",
+          "days",
+          "days_minutes_said",
+          "shortest_minutes",
+          "longest_minutes"
+        ],
+        "title": "ActivityLine"
+      },
       "BowelSection": {
         "properties": {
           "entries": {
@@ -5402,6 +5449,13 @@
           "bowel": {
             "$ref": "#/components/schemas/BowelSection"
           },
+          "activities": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityLine"
+            },
+            "type": "array",
+            "title": "Activities"
+          },
           "medications": {
             "items": {
               "$ref": "#/components/schemas/MedicationOut"
@@ -5452,6 +5506,7 @@
           "ratings",
           "sleep",
           "bowel",
+          "activities",
           "medications",
           "labs",
           "periods",

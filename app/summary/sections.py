@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.insights.days import FREE_TEXT, Day, worst_severity
-from app.models import BowelEntry, DailyLog, DoctorQuestion, Message
+from app.models import BowelEntry, DailyLog, DoctorQuestion, Message, Workout
 from app.packs import SYMPTOM_LABELS
 from app.periods import PeriodOut, recorded_periods
 
@@ -70,6 +70,21 @@ class BowelSection(BaseModel):
     type_not_said: int
     # Days the user said there was no bowel movement.
     no_movement_days: int
+
+
+class ActivityLine(BaseModel):
+    # The person's words, grouped as free-text symptoms are: trimmed and
+    # lowercased, so "Evening walk" and "evening walk" are one, but "walk"
+    # is another, since merging different words would be a guess.
+    what: str
+    # Days it was logged. There's nothing to count against: a day without
+    # it says nothing, and there's no count of days with any activity.
+    days: int
+    # Its minutes, only from the times they were said, as the fewest and
+    # most for one time. Never a total, which would read as a score.
+    days_minutes_said: int
+    shortest_minutes: int | None
+    longest_minutes: int | None
 
 
 class RedFlagLine(BaseModel):
@@ -154,6 +169,33 @@ def bowel(session: Session, user_id: uuid.UUID, days: list[Day]) -> BowelSection
         type_not_said=types[None],
         no_movement_days=sum(log.no_bowel_movement for log in logs),
     )
+
+
+def activities(session: Session, user_id: uuid.UUID, days: list[Day]) -> list[ActivityLine]:
+    """Every activity logged on these days, most days first."""
+    dates = [d.log_date for d in days]
+    logged: dict[str, set[date]] = defaultdict(set)
+    minutes: dict[str, dict[date, list[int]]] = defaultdict(lambda: defaultdict(list))
+    for what, log_date, duration in session.execute(
+        select(Workout.type, Workout.log_date, Workout.duration_min).where(
+            Workout.user_id == user_id, Workout.log_date.in_(dates)
+        )
+    ):
+        name = what.strip().lower()
+        logged[name].add(log_date)
+        if duration is not None:
+            minutes[name][log_date].append(duration)
+    lines = []
+    for name, logged_on in logged.items():
+        said = [m for day_minutes in minutes[name].values() for m in day_minutes]
+        lines.append(ActivityLine(
+            what=name,
+            days=len(logged_on),
+            days_minutes_said=len(minutes[name]),
+            shortest_minutes=min(said, default=None),
+            longest_minutes=max(said, default=None),
+        ))
+    return sorted(lines, key=lambda line: (-line.days, line.what))
 
 
 def red_flags(session: Session, user_id: uuid.UUID, start: date, end: date) -> list[RedFlagLine]:

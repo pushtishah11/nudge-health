@@ -770,6 +770,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActivityLine */
+        ActivityLine: {
+            /** What */
+            what: string;
+            /** Days */
+            days: number;
+            /** Days Minutes Said */
+            days_minutes_said: number;
+            /** Shortest Minutes */
+            shortest_minutes: number | null;
+            /** Longest Minutes */
+            longest_minutes: number | null;
+        };
         /** BowelSection */
         BowelSection: {
             /** Entries */
@@ -1527,6 +1540,8 @@ export interface components {
             ratings: components["schemas"]["RatingLine"][];
             sleep: components["schemas"]["SleepLine"];
             bowel: components["schemas"]["BowelSection"];
+            /** Activities */
+            activities: components["schemas"]["ActivityLine"][];
             /** Medications */
             medications: components["schemas"]["MedicationOut"][];
             /** Labs */

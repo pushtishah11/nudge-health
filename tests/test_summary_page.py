@@ -10,6 +10,7 @@ from app.periods import PeriodOut
 from app.summary.build import NOT_A_DIAGNOSIS, InsightLine, Summary
 from app.summary.page import render
 from app.summary.sections import (
+    ActivityLine,
     BowelSection,
     PeriodSection,
     QuestionLine,
@@ -38,6 +39,7 @@ def _summary(**changes) -> Summary:
         "bowel": BowelSection(
             entries=0, entries_by_type=dict.fromkeys(range(1, 8), 0), type_not_said=0, no_movement_days=0
         ),
+        "activities": [],
         "labs": [],
         "medications": [],
         "periods": PeriodSection(periods=[], shortest_gap=None, longest_gap=None),
@@ -121,7 +123,7 @@ def test_empty_core_sections_say_so():
 def test_empty_optional_sections_are_left_out():
     page = render(_summary())
 
-    for heading in ("Medicines and supplements", "Periods", "Lab results", "Things worth checking", "Possible patterns", "Questions for my doctor"):
+    for heading in ("Activity", "Medicines and supplements", "Periods", "Lab results", "Things worth checking", "Possible patterns", "Questions for my doctor"):
         assert heading not in page
 
 
@@ -182,6 +184,38 @@ def test_lab_results_sit_after_bowel_movements_and_before_red_flags():
 
 def _medicine(name, dose=None, started=None, stopped=None) -> MedicationOut:
     return MedicationOut(id=uuid.uuid4(), name=name, dose=dose, started_on=started, stopped_on=stopped)
+
+
+def _activity(what, days, said=0, shortest=None, longest=None) -> ActivityLine:
+    return ActivityLine(what=what, days=days, days_minutes_said=said, shortest_minutes=shortest,
+                        longest_minutes=longest)
+
+
+def test_activities_say_the_words_the_days_and_minutes_only_as_said():
+    page = render(_summary(activities=[
+        _activity("evening walk", 12, 8, 20, 45),
+        _activity("yoga", 3, 1, 30, 30),
+        _activity("swim", 2, 2, 1, 1),
+        _activity("gym", 1),
+    ]))
+
+    assert "<h2>Activity</h2>" in page
+    assert "<p>As I said it. Only what I logged: a day without one says nothing.</p>" in page
+    assert (
+        "<ul><li>evening walk: logged on 12 days, 20 to 45 minutes on the 8 days I said how long</li>"
+        "<li>yoga: logged on 3 days, 30 minutes on the day I said how long</li>"
+        "<li>swim: logged on 2 days, 1 minute on the 2 days I said how long</li>"
+        "<li>gym: logged on 1 day</li></ul>"
+    ) in page
+    # Nothing that totals, scores or sets a goal.
+    for word in ("total", "average", "goal", "active days", "enough", "streak"):
+        assert word not in page.lower()
+
+
+def test_activity_sits_after_bowel_movements_and_before_medicines():
+    page = render(_summary(activities=[_activity("walk", 1)], medications=[_medicine("Iron")]))
+
+    assert page.index("Bowel movements") < page.index("<h2>Activity</h2>") < page.index("Medicines and supplements")
 
 
 def test_medicines_say_the_name_and_dose_as_typed_and_the_days_as_known():
@@ -276,9 +310,10 @@ def test_everything_written_is_escaped():
         insights=[InsightLine(id=uuid.uuid4(), text=attack)],
         labs=[_lab_report(date(2026, 12, 3), lab_name=attack, results=[_result(attack, attack, attack)])],
         medications=[_medicine(attack, attack)],
+        activities=[_activity(attack, 1)],
     ))
 
     assert "<script>" not in page
     # The lab's name, then the test's name, its value and its unit; a
-    # medicine's name and dose.
-    assert page.count("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; more") == 9
+    # medicine's name and dose; an activity.
+    assert page.count("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; more") == 10
