@@ -192,6 +192,13 @@ symptoms, trouble swallowing, repeated vomiting.
   `recorded_medications`: the name and dose as typed, and the days as far as
   they're known. One with no start day can't be ruled out, so it's shown.
   Left out when empty.
+- Activities logged on check-in days in the range appear after bowel
+  movements, most days first, each in the person's words, grouped as
+  free-text symptoms are (trimmed and lowercased, so "walk" and "evening
+  walk" stay apart): "logged on N days", with nothing to count against.
+  Minutes appear only as said: the shortest and longest for one time, and
+  how many days that range comes from. They're never added up, there's no
+  count of days with any activity, and the section is left out when empty.
 - Periods that started in the range appear oldest first: how long each
   lasted (one still going, so far, up to today), the days since the start of
   the one before, and the shortest and longest of those gaps. "Only the
@@ -292,7 +299,7 @@ symptoms, trouble swallowing, repeated vomiting.
   `intensity`, since "how hard" is a judgement.
 - The safety rules read its words when a draft is confirmed, like all of a
   draft's free text.
-- It isn't on the summary or in Patterns yet.
+- It's on the doctor summary (see there), and isn't in Patterns yet.
 
 ## Doctor visits
 
