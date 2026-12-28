@@ -192,11 +192,11 @@ test.each([
 
 test("one still taken can be stopped today in one step, keeping everything else", async () => {
   await showMedicines();
-  expect(medicine("Metformin").queryByRole("button", { name: "Stopped today" })).toBeNull();
+  expect(medicine("Metformin").queryByRole("button", { name: "I stopped it today" })).toBeNull();
   const stopped = { ...THYRONORM, stopped_on: "2026-12-22" };
   const after = fakeApi({ ...reloaded([VITAMIN_D, stopped]), "PUT /medications/m1": { status: 200, body: stopped } });
 
-  await userEvent.click(medicine("Thyronorm").getByRole("button", { name: "Stopped today" }));
+  await userEvent.click(medicine("Thyronorm").getByRole("button", { name: "I stopped it today" }));
 
   expect(await section("Stopped").findByText("Wed 3 Jun 2026 to Tue 22 Dec 2026")).toBeDefined();
   expect(after[0]).toEqual({
@@ -208,7 +208,7 @@ test("one still taken can be stopped today in one step, keeping everything else"
 test("stopping one that doesn't go through says so beside it", async () => {
   await showMedicines({ "PUT /medications/m1": "offline" });
 
-  await userEvent.click(medicine("Thyronorm").getByRole("button", { name: "Stopped today" }));
+  await userEvent.click(medicine("Thyronorm").getByRole("button", { name: "I stopped it today" }));
 
   expect(await medicine("Thyronorm").findByText(OFFLINE)).toBeDefined();
 });

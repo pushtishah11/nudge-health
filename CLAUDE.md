@@ -539,7 +539,7 @@ symptoms, trouble swallowing, repeated vomiting.
   text. Deleting asks first.
 - Medicines (`/medicines`) lists "Taking now" and "Stopped" apart, each as
   typed, with its days as far as they're known ("Start day not recorded").
-  One still taken has "Stopped today". One form adds or edits, checked in
+  One still taken has "I stopped it today". One form adds or edits, checked in
   the page's own words. Deleting asks first and says it's for mistakes.
 - Trends has a Periods chart, a mark on each day inside a recorded period,
   shown only when the range has one, since not everyone gets periods. It

@@ -150,7 +150,7 @@ export function Medicines() {
                   );
                 }}
               >
-                Stopped today
+                I stopped it today
               </button>
             )}
             <button type="button" disabled={busy} onClick={() => open({ medication })}>
