@@ -3,7 +3,7 @@
 // A message is read by the AI, which takes a few seconds, so it shows right
 // away with "Reading your message…" and is swapped for the real one when the
 // answer comes. Every outcome a send can have is handled here.
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { getCatalog, namesFrom, type Catalog, type Names } from "../api/catalog";
 import { ApiError } from "../api/client";
@@ -144,20 +144,28 @@ export function Today() {
         </p>
       ) : (
         <ol className="conversation" aria-label="Conversation">
-          {loaded.messages.map((message) => (
-            <MessageItem key={message.id} message={message} timezone={user.timezone}>
-              {message.status === "pending" && message.draft && (
-                <DraftCard
-                  message={message as Message & { draft: Draft }}
-                  catalog={loaded.catalog}
-                  names={loaded.names}
-                  medicines={loaded.medicines}
-                  onConfirmed={confirmed}
-                  onDiscarded={discarded}
-                  onStale={loadLatest}
-                />
+          {loaded.messages.map((message, n) => (
+            <Fragment key={message.id}>
+              {/* A line wherever the day changes: the day the messages count for. */}
+              {message.log_date !== loaded.messages[n - 1]?.log_date && (
+                <li className="day" role="presentation">
+                  {dayName(message.log_date)}
+                </li>
               )}
-            </MessageItem>
+              <MessageItem message={message} timezone={user.timezone}>
+                {message.status === "pending" && message.draft && (
+                  <DraftCard
+                    message={message as Message & { draft: Draft }}
+                    catalog={loaded.catalog}
+                    names={loaded.names}
+                    medicines={loaded.medicines}
+                    onConfirmed={confirmed}
+                    onDiscarded={discarded}
+                    onStale={loadLatest}
+                  />
+                )}
+              </MessageItem>
+            </Fragment>
           ))}
           {reading !== null && (
             <li className="from-you">
@@ -195,9 +203,8 @@ function MessageItem({ message, timezone, children }: { message: Message; timezo
   return (
     <li className={fromYou ? "from-you" : "from-nudge"}>
       <p className="who">
+        {/* Which day it counts for is the line above it: a 12:30am message is under the day before. */}
         {fromYou ? "You" : "Nudge"} · {clockTime(message.created_at, timezone)}
-        {/* Which day it counts for: a 12:30am message counts for the day before. */}
-        {fromYou && <> · for {dayName(message.log_date)}</>}
       </p>
       <p className="body">{message.body}</p>
       {fromYou && message.status && message.status !== "pending" && (

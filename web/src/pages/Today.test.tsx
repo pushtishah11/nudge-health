@@ -54,7 +54,7 @@ test("with no messages, it says what to write about", async () => {
   expect(await screen.findByText(/No messages yet/)).toBeDefined();
 });
 
-test("the conversation reads oldest first, with who, when and which day", async () => {
+test("the conversation reads oldest first, with who and when", async () => {
   // Newest first from the API. 19:00 UTC is 12:30am in India: it counts for the day before.
   const late = message({ body: "Bloated after dinner", created_at: "2026-12-21T19:00:00+00:00", log_date: "2026-12-21", status: "discarded" });
   const answer = reply("Got it. Anything to fix before I save it?", { created_at: "2026-12-21T19:00:05+00:00" });
@@ -64,10 +64,27 @@ test("the conversation reads oldest first, with who, when and which day", async 
 
   await screen.findByText("All fine today");
   expect(items()).toEqual([
-    "You · 8:30 pm · for Sun 20 DecAll fine todaySaved.",
-    "You · 12:30 am · for Mon 21 DecBloated after dinnerNot saved.",
+    "You · 8:30 pmAll fine todaySaved.",
+    "You · 12:30 amBloated after dinnerNot saved.",
     "Nudge · 12:30 amGot it. Anything to fix before I save it?",
   ]);
+});
+
+test("a line with the day starts each day's messages, the day they count for", async () => {
+  // 19:00 UTC is 12:30am in India: it goes under the day before, with its answer.
+  const saved = message({ body: "All fine today", created_at: "2026-12-20T15:00:00+00:00", log_date: "2026-12-20" });
+  const answered = reply("Saved. Thank you!", { created_at: "2026-12-20T15:01:00+00:00", log_date: "2026-12-20" });
+  const late = message({ body: "Bloated after dinner", created_at: "2026-12-21T19:00:00+00:00", log_date: "2026-12-21" });
+  const answer = reply("Got it. Anything to fix before I save it?", { created_at: "2026-12-21T19:00:05+00:00" });
+  fakeApi({ ...ME, "GET /messages": { status: 200, body: [answer, late, answered, saved] } });
+  renderAt("/");
+
+  const list = await screen.findByRole("list", { name: "Conversation" });
+  expect(within(list).getAllByText("Sun 20 Dec")).toHaveLength(1);
+  expect(within(list).getAllByText("Mon 21 Dec")).toHaveLength(1);
+  expect(list.textContent).toMatch(/^Sun 20 DecYou.*All fine today.*Saved\. Thank you!Mon 21 DecYou.*Bloated after dinner.*Got it/);
+  // The lines aren't messages.
+  expect(items()).toHaveLength(4);
 });
 
 test("earlier messages load before the first one shown", async () => {
