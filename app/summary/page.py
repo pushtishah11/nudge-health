@@ -5,8 +5,9 @@ written in their voice ("what I logged"), because they hand it over. Black
 on white, no colours and no words like "high" or "poor": only counts.
 
 Everything shown that a person or the catalog wrote (free-text symptoms,
-questions, insight sentences, lab results, medicines) goes through html.escape, so a question that
-contains "<script>" is printed as text, never run.
+activities, questions, insight sentences, lab results, medicines) goes
+through html.escape, so a question that contains "<script>" is printed as
+text, never run.
 """
 
 from datetime import date
@@ -16,7 +17,14 @@ from html import escape
 from app.labs.reports import LabReportOut, LabResultOut
 from app.medications import MedicationOut
 from app.summary.build import Summary
-from app.summary.sections import BowelSection, PeriodSection, RatingLine, SleepLine, SymptomLine
+from app.summary.sections import (
+    ActivityLine,
+    BowelSection,
+    PeriodSection,
+    RatingLine,
+    SleepLine,
+    SymptomLine,
+)
 
 # What the ends of each 1-5 scale mean, from the words people use for them.
 SCALE_ENDS = {
@@ -51,6 +59,8 @@ def render(summary: Summary) -> str:
         _ratings(summary.ratings, summary.sleep),
         _bowel(summary.bowel),
     ]
+    if summary.activities:
+        parts.append(_activities(summary.activities))
     if summary.medications:
         parts.append(_medications(summary.medications))
     if summary.periods.periods:
@@ -131,6 +141,27 @@ def _bowel(section: BowelSection) -> str:
     if section.no_movement_days:
         items.append(f"No bowel movement: {_days(section.no_movement_days)}")
     return _section("Bowel movements", _list(items) if items else "<p>Nothing logged.</p>")
+
+
+def _activities(lines: list[ActivityLine]) -> str:
+    """"evening walk: logged on 12 days, 20 to 45 minutes on the 8 days I
+    said how long": the words as said, and minutes only as said, for one
+    time, never added up."""
+    items = []
+    for line in lines:
+        text = f"{line.what}: logged on {_days(line.days)}"
+        if line.shortest_minutes is not None:
+            if line.shortest_minutes == line.longest_minutes:
+                minutes = _minutes(line.shortest_minutes)
+            else:
+                minutes = f"{line.shortest_minutes} to {_minutes(line.longest_minutes)}"
+            said_on = "the day" if line.days_minutes_said == 1 else f"the {_days(line.days_minutes_said)}"
+            text += f", {minutes} on {said_on} I said how long"
+        items.append(text)
+    return _section(
+        "Activity",
+        "<p>As I said it. Only what I logged: a day without one says nothing.</p>" + _list(items),
+    )
 
 
 def _medications(meds: list[MedicationOut]) -> str:
@@ -225,6 +256,10 @@ def _days(count: int) -> str:
 
 def _nights(count: int) -> str:
     return f"{count} night" if count == 1 else f"{count} nights"
+
+
+def _minutes(count: int) -> str:
+    return f"{count} minute" if count == 1 else f"{count} minutes"
 
 
 def _entries(count: int) -> str:
