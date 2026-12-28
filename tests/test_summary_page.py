@@ -38,6 +38,7 @@ def _summary(**changes) -> Summary:
         "bowel": BowelSection(
             entries=0, entries_by_type=dict.fromkeys(range(1, 8), 0), type_not_said=0, no_movement_days=0
         ),
+        "activities": [],
         "labs": [],
         "medications": [],
         "periods": PeriodSection(periods=[], shortest_gap=None, longest_gap=None),
