@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -100,9 +100,28 @@ test("finishing sends exactly what was chosen, then goes home", async () => {
     consent: true,
     name: "Asha",
     timezone: "Europe/London",
+    // Not touched, so off: on is only ever the person's own choice.
+    nudge_on: false,
+    nudge_at: "21:00",
     packs: [{ key: "thyroid", status: "suspected" }],
     symptoms: ["bloating", "dry_skin"],
   });
+});
+
+test("the evening check-in starts off at 9pm, and is sent as chosen", async () => {
+  const calls = setUp();
+  await screen.findByText("Bloating");
+  const nudge = within(screen.getByRole("group", { name: "Evening check-in" }));
+  expect(nudge.getByLabelText("Ask me how my day was each evening")).toHaveProperty("checked", false);
+  expect(nudge.getByLabelText("At (your time)")).toHaveProperty("value", "21:00");
+
+  await agree();
+  await userEvent.click(nudge.getByLabelText("Ask me how my day was each evening"));
+  fireEvent.change(nudge.getByLabelText("At (your time)"), { target: { value: "20:30" } });
+  await userEvent.click(finish());
+
+  expect(await screen.findByRole("heading", { name: "Today" })).toBeDefined();
+  expect(sent(calls)).toMatchObject({ nudge_on: true, nudge_at: "20:30" });
 });
 
 test("the browser's time zone is chosen to start with, even if the list leaves it out", async () => {

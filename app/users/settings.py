@@ -1,5 +1,5 @@
-"""Changing what a person tracks after setup: their name, timezone, packs
-and symptoms.
+"""Changing what a person chose after setup: their name, timezone, nightly
+nudge, packs and symptoms.
 
 The whole set is sent each time, as the settings page shows it, and the
 changes are worked out here. Everything is checked before anything is
@@ -9,7 +9,7 @@ their meaning. Nothing here commits.
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, time
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -25,6 +25,10 @@ from app.users.choices import PackChoice, check_choices
 class Settings:
     name: str | None
     timezone: str
+    nudge_on: bool
+    # Their own local time, whether the nudge is on or off, so turning it
+    # back on keeps the time they had.
+    nudge_at: time
     # By key, so the same choices always read the same way.
     packs: list[PackChoice]
     # Tracked from here on: one stopping from tomorrow isn't listed, and
@@ -48,6 +52,8 @@ def read_settings(session: Session, user: User) -> Settings:
     return Settings(
         name=user.name,
         timezone=user.timezone,
+        nudge_on=user.nudge_on,
+        nudge_at=user.checkin_time,
         packs=[PackChoice(key=key, status=status) for key, status in packs],
         symptoms=list(symptoms),
     )
@@ -59,6 +65,8 @@ def change_settings(
     *,
     name: str | None,
     timezone: str,
+    nudge_on: bool,
+    nudge_at: time,
     packs: list[PackChoice],
     symptom_keys: list[str],
     now: datetime,
@@ -73,6 +81,8 @@ def change_settings(
     lock(session, user)
     user.name = name
     user.timezone = timezone
+    user.nudge_on = nudge_on
+    user.checkin_time = nudge_at
 
     chosen = {pack_ids[choice.key]: choice.status for choice in packs}
     for row in session.scalars(select(UserPack).where(UserPack.user_id == user.id)):

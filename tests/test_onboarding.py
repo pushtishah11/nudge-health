@@ -1,5 +1,7 @@
 """Finishing setup: consent, packs and tracked symptoms, all or nothing."""
 
+from datetime import time
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -15,6 +17,8 @@ SETUP = {
     "consent": True,
     "name": "Made Up",
     "timezone": "America/New_York",
+    "nudge_on": True,
+    "nudge_at": "20:30",
     "packs": [{"key": "pcos", "status": "suspected"}],
     "symptoms": ["bloating", "acne", "hair_fall"],
 }
@@ -44,6 +48,8 @@ def test_setup_records_consent_packs_and_tracking(client, session, user, auth_he
     session.refresh(user)
     assert user.consent_at is not None
     assert (user.name, user.timezone) == ("Made Up", "America/New_York")
+    # 8:30pm in New York, the time zone just chosen.
+    assert (user.nudge_on, user.checkin_time) == (True, time(20, 30))
     assert _packs_of(session, user) == {"pcos": "suspected"}
     # Tracking starts on today in the timezone just chosen.
     today = local_today("America/New_York")
@@ -66,8 +72,9 @@ def test_a_symptom_from_a_pack_not_chosen_can_be_tracked(client, session, user, 
         {"packs": [{"key": "pcos", "status": "maybe"}]},
         {"packs": [{"key": "pcos", "status": "diagnosed"}, {"key": "pcos", "status": "suspected"}]},
         {"symptoms": ["bloating", "made_up_symptom"]},  # after a valid pack: nothing saved
+        {"nudge_at": "8:30pm"},
     ],
-    ids=["no consent", "bad timezone", "unknown pack", "bad status", "pack twice", "unknown symptom"],
+    ids=["no consent", "bad timezone", "unknown pack", "bad status", "pack twice", "unknown symptom", "bad time"],
 )
 def test_a_bad_request_is_refused_and_nothing_is_saved(client, session, user, auth_headers, change):
     response = client.post("/onboarding", json={**SETUP, **change}, headers=auth_headers(user))
@@ -78,6 +85,16 @@ def test_a_bad_request_is_refused_and_nothing_is_saved(client, session, user, au
     assert user.timezone == "Asia/Kolkata"
     assert _packs_of(session, user) == {}
     assert _tracking_rows(session, user) == []
+    assert user.nudge_on is False
+
+
+@pytest.mark.parametrize("field", ["nudge_on", "nudge_at"])
+def test_the_nudge_is_chosen_at_setup_never_switched_on_by_default(client, session, user, auth_headers, field):
+    body = {key: value for key, value in SETUP.items() if key != field}
+
+    assert client.post("/onboarding", json=body, headers=auth_headers(user)).status_code == 422
+    session.refresh(user)
+    assert user.consent_at is None
 
 
 def test_setup_works_only_once(client, user, auth_headers):

@@ -5,7 +5,7 @@ import uuid
 from datetime import date, datetime, time
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Time, func, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Time, false, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base, one_of
@@ -50,6 +50,12 @@ class User(Base):
     timezone: Mapped[str]
     # Local time in the user's own timezone, so "9pm" means 9pm wherever they are.
     checkin_time: Mapped[time] = mapped_column(Time, server_default=text("'21:00'"))
+    # Whether Nudge asks how the day was at checkin_time. Off until the person
+    # turns it on: setup asks, and it's never switched on for them.
+    nudge_on: Mapped[bool] = mapped_column(server_default=false())
+    # The last day the nudge asked about, so it's never sent twice for one day
+    # (app/nudge.py). Empty until the first.
+    nudged_on: Mapped[date | None]
     # Empty until the user agrees. We never message anyone without it.
     consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(

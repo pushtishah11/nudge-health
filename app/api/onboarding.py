@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.auth import UserOut
 from app.api.deps import SessionDep, SignedInUser
+from app.api.settings import NudgeTime, as_time
 from app.models import User
 from app.models.people import PackStatus
 from app.users.choices import ChoiceError, PackChoice
@@ -33,6 +34,9 @@ class OnboardingIn(BaseModel):
     consent: Literal[True]
     name: str | None = Field(default=None, max_length=100)
     timezone: str = Field(max_length=64)
+    # Asked at setup, so they're chosen, never switched on for the person.
+    nudge_on: bool
+    nudge_at: NudgeTime
     packs: list[PackChoiceIn] = []
     # Any catalog symptom, not only those in the chosen packs.
     symptoms: list[str] = Field(default=[], max_length=100)
@@ -49,6 +53,8 @@ def onboard(body: OnboardingIn, user: SignedInUser, session: SessionDep) -> User
             symptom_keys=body.symptoms,
             name=body.name,
             now=datetime.now(UTC),
+            nudge_on=body.nudge_on,
+            nudge_at=as_time(body.nudge_at),
         )
     except AlreadySetUp:
         raise HTTPException(status.HTTP_409_CONFLICT, "Setup is already done") from None

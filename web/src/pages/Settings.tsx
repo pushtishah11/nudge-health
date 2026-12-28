@@ -8,7 +8,7 @@ import { ApiError } from "../api/client";
 import { getSettings, saveSettings, type Settings as SavedSettings } from "../api/settings";
 import { errorText } from "../errors";
 import { useSignedIn } from "../SignedIn";
-import { asSent, TrackingChoices, type Choices } from "./TrackingChoices";
+import { asSent, problemWith, TrackingChoices, type Choices } from "./TrackingChoices";
 import { YourData } from "./YourData";
 
 export const WHEN_IT_COUNTS =
@@ -21,6 +21,8 @@ function asChoices(settings: SavedSettings): Choices {
   return {
     name: settings.name ?? "",
     timezone: settings.timezone,
+    nudgeOn: settings.nudge_on,
+    nudgeAt: settings.nudge_at,
     packs: Object.fromEntries(settings.packs.map((pack) => [pack.key, pack.status])),
     symptoms: new Set(settings.symptoms),
   };
@@ -55,8 +57,13 @@ export function Settings() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    setSaving(true);
     setSaved(false);
+    const problem = problemWith(choices!);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setSaving(true);
     setError(null);
     try {
       const settings = await saveSettings(asSent(choices!));

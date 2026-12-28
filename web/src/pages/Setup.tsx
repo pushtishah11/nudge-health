@@ -8,7 +8,7 @@ import { getCatalog, type Catalog } from "../api/catalog";
 import { finishSetup } from "../api/setup";
 import { errorText } from "../errors";
 import { useSignedIn } from "../SignedIn";
-import { asSent, TrackingChoices, type Choices } from "./TrackingChoices";
+import { asSent, NUDGE_OFF, problemWith, TrackingChoices, type Choices } from "./TrackingChoices";
 
 // Shown in full above the checkbox, so agreeing means having seen it.
 export const CONSENT_TEXT = [
@@ -27,6 +27,7 @@ export function Setup() {
   const [choices, setChoices] = useState<Choices>(() => ({
     name: "",
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    ...NUDGE_OFF,
     packs: {},
     symptoms: new Set(),
   }));
@@ -47,6 +48,11 @@ export function Setup() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    const problem = problemWith(choices);
+    if (problem) {
+      setError(problem);
+      return;
+    }
     setSaving(true);
     setError(null);
     try {

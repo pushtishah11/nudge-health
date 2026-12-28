@@ -1,10 +1,11 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { OFFLINE } from "../errors";
 import { fakeApi, renderAt } from "../test/helpers";
 import { CANT_SAVE, SAVED, WHEN_IT_COUNTS } from "./Settings";
+import { NO_NUDGE_TIME } from "./TrackingChoices";
 
 beforeEach(() => {
   // Evening of the 21st in UTC: already the 22nd in Kolkata, still the
@@ -32,6 +33,8 @@ const CATALOG = {
 const SETTINGS = {
   name: "Asha",
   timezone: "Asia/Kolkata",
+  nudge_on: true,
+  nudge_at: "20:30",
   packs: [{ key: "pcos", status: "suspected" }],
   symptoms: ["acne", "bloating", "gas"],
 };
@@ -71,6 +74,8 @@ test("the whole set is sent, and the page shows what was saved", async () => {
   const now = {
     name: null,
     timezone: "Asia/Kolkata",
+    nudge_on: false,
+    nudge_at: "19:15",
     packs: [{ key: "pcos", status: "diagnosed" }, { key: "thyroid", status: "suspected" }],
     symptoms: ["acne", "bloating", "dry_skin"],
   };
@@ -83,6 +88,9 @@ test("the whole set is sent, and the page shows what was saved", async () => {
   await userEvent.click(pack("Thyroid").getByLabelText("Not diagnosed, but I'd like to track it"));
   expect(ticked("Dry skin")).toBe(true);
   await userEvent.click(form().getByLabelText("Gas"));
+  // The nudge off, at a new time: the time is kept for when it's back on.
+  await userEvent.click(form().getByLabelText("Ask me how my day was each evening"));
+  fireEvent.change(form().getByLabelText("At (your time)"), { target: { value: "19:15" } });
   await save();
 
   expect(await form().findByRole("status")).toHaveProperty("textContent", SAVED);
@@ -187,4 +195,25 @@ test("if it can't load, it says so and can be asked again", async () => {
 
   expect(await screen.findByRole("form", { name: "What you track" })).toBeDefined();
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("the evening check-in shows as saved, with where it's asked", async () => {
+  openSettings();
+  await screen.findByRole("form", { name: "What you track" });
+
+  const nudge = within(form().getByRole("group", { name: "Evening check-in" }));
+  expect(nudge.getByLabelText("Ask me how my day was each evening")).toHaveProperty("checked", true);
+  expect(nudge.getByLabelText("At (your time)")).toHaveProperty("value", "20:30");
+  expect(nudge.getByText("Nudge asks on the Today page. It doesn't send it to your phone yet.")).toBeDefined();
+});
+
+test("with no time for the check-in, it says so in its own words and sends nothing", async () => {
+  const calls = openSettings();
+  await screen.findByRole("form", { name: "What you track" });
+
+  fireEvent.change(form().getByLabelText("At (your time)"), { target: { value: "" } });
+  await save();
+
+  expect(form().getByRole("alert").textContent).toBe(NO_NUDGE_TIME);
+  expect(sent(calls)).toBeUndefined();
 });

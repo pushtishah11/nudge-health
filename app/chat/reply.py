@@ -11,6 +11,10 @@ always starts with it; the endings here only say what happens next.
 
 from app.safety.red_flags import DOCTOR_REPLY
 
+# The evening nudge (app/nudge.py), for those who turned it on. It asks, and
+# names what can be said, without asking for anything in particular.
+NUDGE = "How was today? Tell me in your own words: what you ate, how you felt, anything else."
+
 # After a reply becomes a draft, waiting for the user to confirm it.
 GOT_IT = "Got it. Anything to fix before I save it?"
 
