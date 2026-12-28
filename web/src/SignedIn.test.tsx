@@ -45,6 +45,27 @@ test("someone set up goes to Today, with the menu, and can't go back to setup", 
   expect(menu.getByRole("link", { name: "Today" }).getAttribute("href")).toBe("/");
 });
 
+test("the menu marks the page you're on, and only that one", async () => {
+  fakeApi({ "GET /auth/me": { status: 200, body: SET_UP }, ...EMPTY_TODAY });
+  renderAt("/");
+  await screen.findByRole("heading", { name: "Today" });
+  const menu = within(screen.getByRole("navigation", { name: "Main" }));
+  const current = () =>
+    menu.getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page").map((link) => link.textContent);
+
+  expect(current()).toEqual(["Today"]);
+
+  fakeApi({
+    "GET /auth/me": { status: 200, body: SET_UP },
+    "GET /insights": { status: 200, body: [] },
+  });
+  await userEvent.click(menu.getByRole("link", { name: "Patterns" }));
+
+  // Today is "/", but it isn't current on every page.
+  await screen.findByRole("heading", { level: 1, name: "Possible patterns" });
+  expect(current()).toEqual(["Patterns"]);
+});
+
 test.each([
   ["offline" as const, "Couldn't reach Nudge. Check your connection and try again."],
   [{ status: 500 }, "Something went wrong. Please try again."],
