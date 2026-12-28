@@ -454,11 +454,40 @@ section.trend-group {
   margin: 1.25rem 0;
 }
 
+/* Holds a chart and the card over it for the day pointed at. */
+div.day-chart-frame {
+  position: relative;
+  margin: 0.35rem 0;
+}
+
 svg.day-chart {
   display: block;
   width: 100%;
   height: auto;
-  margin: 0.35rem 0;
+}
+
+/* Down the day pointed at: quiet, like the frame, so it doesn't read as a
+   mark. */
+svg.day-chart .guide {
+  stroke: var(--quiet);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+p.day-card {
+  position: absolute;
+  bottom: 100%;
+  margin: 0;
+  width: max-content;
+  max-width: 100%;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.85rem;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 8%);
+  pointer-events: none;
+  z-index: 1;
 }
 
 svg.day-chart .mark {

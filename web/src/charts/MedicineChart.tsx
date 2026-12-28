@@ -7,7 +7,6 @@ import type { MedicineTrend, TrendDay } from "../api/trends";
 import { dayName } from "../dates";
 import { medicineName } from "../draftText";
 import { DayChart } from "./DayChart";
-import { DayList } from "./DayList";
 import { Dot } from "./Dot";
 import { NO_CHECK_IN } from "./words";
 
@@ -43,6 +42,7 @@ export function MedicineChart({ medicine, days }: { medicine: MedicineTrend; day
       <h3>{name}</h3>
       <DayChart
         dates={medicine.days.map((day) => day.log_date)}
+        list={medicine.days.map((day, index) => `${dayName(day.log_date)}: ${state(day, index)}`)}
         height={HEIGHT}
         label={`${name}, day by day`}
         levels={LEVELS}
@@ -59,7 +59,6 @@ export function MedicineChart({ medicine, days }: { medicine: MedicineTrend; day
           );
         }}
       />
-      <DayList items={medicine.days.map((day, index) => `${dayName(day.log_date)}: ${state(day, index)}`)} />
     </section>
   );
 }

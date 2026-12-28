@@ -5,7 +5,6 @@
 import type { TrendActivity, TrendDay } from "../api/trends";
 import { dayName } from "../dates";
 import { DayChart } from "./DayChart";
-import { DayList } from "./DayList";
 import { Dot } from "./Dot";
 import { count, NO_CHECK_IN } from "./words";
 
@@ -23,21 +22,19 @@ function state(day: TrendDay): string {
 
 export function ActivityChart({ days }: { days: TrendDay[] }) {
   return (
-    <>
-      <DayChart
-        dates={days.map((day) => day.log_date)}
-        height={HEIGHT}
-        label="Activity, day by day"
-        mark={(column) => {
-          const day = days[column.index]!;
-          return (
-            day.activities.length > 0 && (
-              <Dot column={column} y={HEIGHT / 2} title={`${dayName(day.log_date)}: ${listed(day)}`} />
-            )
-          );
-        }}
-      />
-      <DayList items={days.map((day) => `${dayName(day.log_date)}: ${state(day)}`)} />
-    </>
+    <DayChart
+      dates={days.map((day) => day.log_date)}
+      list={days.map((day) => `${dayName(day.log_date)}: ${state(day)}`)}
+      height={HEIGHT}
+      label="Activity, day by day"
+      mark={(column) => {
+        const day = days[column.index]!;
+        return (
+          day.activities.length > 0 && (
+            <Dot column={column} y={HEIGHT / 2} title={`${dayName(day.log_date)}: ${listed(day)}`} />
+          )
+        );
+      }}
+    />
   );
 }

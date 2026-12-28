@@ -7,7 +7,6 @@ import { dayName } from "../dates";
 import { SEVERITY } from "../draftText";
 import { DayChart } from "./DayChart";
 import { Bar } from "./Bar";
-import { DayList } from "./DayList";
 import { count } from "./words";
 
 // A multiple of 3, so mild, moderate and severe are whole units.
@@ -33,6 +32,7 @@ export function SymptomChart({ symptom }: { symptom: SymptomTrend }) {
       </h3>
       <DayChart
         dates={symptom.days.map((day) => day.log_date)}
+        list={symptom.days.map((day) => `${dayName(day.log_date)}: ${state(day)}`)}
         height={HEIGHT}
         label={`${symptom.label}, day by day`}
         mark={({ index, x, width }) => {
@@ -48,7 +48,6 @@ export function SymptomChart({ symptom }: { symptom: SymptomTrend }) {
           return <Bar x={x + width * 0.2} y={HEIGHT - height} width={width * 0.6} height={height} title={title(day)} />;
         }}
       />
-      <DayList items={symptom.days.map((day) => `${dayName(day.log_date)}: ${state(day)}`)} />
     </section>
   );
 }

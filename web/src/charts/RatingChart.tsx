@@ -5,7 +5,6 @@ import type { TrendDay } from "../api/trends";
 import { dayName } from "../dates";
 import { RATINGS } from "../scales";
 import { DayChart } from "./DayChart";
-import { DayList } from "./DayList";
 import { Dot } from "./Dot";
 import { count, NO_CHECK_IN, NOT_REPORTED } from "./words";
 
@@ -30,6 +29,7 @@ export function RatingChart({ rating, days }: { rating: (typeof RATINGS)[number]
       </h3>
       <DayChart
         dates={days.map((day) => day.log_date)}
+        list={days.map((day) => `${dayName(day.log_date)}: ${state(day)}`)}
         height={HEIGHT}
         label={`${name}, day by day`}
         levels={levels}
@@ -43,7 +43,6 @@ export function RatingChart({ rating, days }: { rating: (typeof RATINGS)[number]
           );
         }}
       />
-      <DayList items={days.map((day) => `${dayName(day.log_date)}: ${state(day)}`)} />
     </section>
   );
 }

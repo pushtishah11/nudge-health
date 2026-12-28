@@ -5,7 +5,6 @@ import type { TrendDay } from "../api/trends";
 import { dayName } from "../dates";
 import { DayChart } from "./DayChart";
 import { Bar } from "./Bar";
-import { DayList } from "./DayList";
 
 const HEIGHT = 24;
 
@@ -14,18 +13,16 @@ export const NO_PERIOD = "no period recorded";
 export function PeriodChart({ days }: { days: TrendDay[] }) {
   const text = (day: TrendDay) => `${dayName(day.log_date)}: ${day.period ? "period" : NO_PERIOD}`;
   return (
-    <>
-      <DayChart
-        dates={days.map((day) => day.log_date)}
-        height={HEIGHT}
-        label="Periods, day by day"
-        mark={({ index, x, width }) =>
-          days[index]!.period && (
-            <Bar x={x + width * 0.2} y={0} width={width * 0.6} height={HEIGHT} title={text(days[index]!)} />
-          )
-        }
-      />
-      <DayList items={days.map(text)} />
-    </>
+    <DayChart
+      dates={days.map((day) => day.log_date)}
+      list={days.map(text)}
+      height={HEIGHT}
+      label="Periods, day by day"
+      mark={({ index, x, width }) =>
+        days[index]!.period && (
+          <Bar x={x + width * 0.2} y={0} width={width * 0.6} height={HEIGHT} title={text(days[index]!)} />
+        )
+      }
+    />
   );
 }

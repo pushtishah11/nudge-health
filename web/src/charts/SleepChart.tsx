@@ -4,7 +4,6 @@
 import type { TrendDay } from "../api/trends";
 import { dayName } from "../dates";
 import { DayChart } from "./DayChart";
-import { DayList } from "./DayList";
 import { Dot } from "./Dot";
 import { count, NO_CHECK_IN, NOT_REPORTED } from "./words";
 
@@ -28,6 +27,7 @@ export function SleepChart({ days }: { days: TrendDay[] }) {
       </h3>
       <DayChart
         dates={days.map((day) => day.log_date)}
+        list={days.map((day) => `${dayName(day.log_date)}: ${state(day)}`)}
         height={HEIGHT}
         label="Sleep, night by night"
         levels={levels}
@@ -41,7 +41,6 @@ export function SleepChart({ days }: { days: TrendDay[] }) {
           );
         }}
       />
-      <DayList items={days.map((day) => `${dayName(day.log_date)}: ${state(day)}`)} />
     </section>
   );
 }

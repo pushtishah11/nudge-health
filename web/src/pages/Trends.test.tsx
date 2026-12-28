@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -392,6 +392,66 @@ test("a line joins only days next to each other that both have a value", async (
   for (const region of ["Check-ins", "Bowel movements"]) {
     expect(section(region).queryAllByRole("img").flatMap((img) => [...img.querySelectorAll("path")])).toHaveLength(0);
   }
+});
+
+// jsdom lays nothing out, so a chart is given the size it would have on
+// screen, one pixel per unit from the page's left edge, before the pointer
+// moves to x on it.
+function pointAt(chart: HTMLElement, x: number) {
+  chart.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 696, height: 150 });
+  fireEvent.pointerMove(chart, { clientX: x });
+}
+const card = (region: string) => section(region).queryByText((_, element) => element?.className === "day-card");
+const guide = (region: string) => section(region).getByRole("img").querySelector("line.guide");
+
+test("pointing at a day draws a line down it and a card with what it was, from the list's own words", async () => {
+  showDays();
+  await screen.findByRole("region", { name: "Energy" });
+  const energy = section("Energy").getByRole("img");
+
+  expect(card("Energy")).toBeNull();
+  expect(guide("Energy")).toBeNull();
+  // Anywhere in the 18th's column, from 596 to 616, not only on its dot.
+  pointAt(energy, 612);
+  expect(card("Energy")!.textContent).toBe("Fri 18 Dec: 2");
+  expect(listed("Energy")).toContain("Fri 18 Dec: 2");
+  expect(guide("Energy")!.getAttribute("x1")).toBe("606");
+  // Two thirds across or so, the card hangs that far to the left of its
+  // day, so it stays on the chart.
+  const across = `${(606 / 696) * 100}%`;
+  expect(card("Energy")!.style.left).toBe(across);
+  expect(card("Energy")!.style.transform).toBe(`translateX(-${across})`);
+  // The list says every day already, so screen readers skip the card.
+  expect(card("Energy")!.getAttribute("aria-hidden")).toBe("true");
+  // Only the chart pointed at has one.
+  expect(card("Mood")).toBeNull();
+
+  // A day with nothing logged says so, rather than showing nothing.
+  pointAt(energy, 620);
+  expect(card("Energy")!.textContent).toBe("Sat 19 Dec: no check-in");
+
+  // Nothing for the gutter, or once the pointer leaves.
+  pointAt(energy, 90);
+  expect(card("Energy")).toBeNull();
+  pointAt(energy, 690);
+  expect(card("Energy")!.textContent).toBe("Tue 22 Dec: not reported");
+  fireEvent.pointerLeave(energy);
+  expect(card("Energy")).toBeNull();
+  expect(guide("Energy")).toBeNull();
+});
+
+test("every chart's card says what its own list says", async () => {
+  showTrends();
+  await screen.findByRole("region", { name: "Bloating" });
+
+  pointAt(section("Check-ins").getByRole("img"), 606);
+  expect(card("Check-ins")!.textContent).toBe("Fri 18 Dec: checked in");
+  pointAt(section("Bloating").getByRole("img"), 646);
+  expect(card("Bloating")!.textContent).toBe("Sun 20 Dec: moderate");
+  // Near the left edge the card hangs right of its day.
+  pointAt(section("Bloating").getByRole("img"), 100);
+  expect(card("Bloating")!.textContent).toBe("Mon 23 Nov: not known");
+  expect(card("Bloating")!.style.left).toBe(`${(106 / 696) * 100}%`);
 });
 
 test("sleep is a dot at its hours, on a scale tall enough for the longest night", async () => {
