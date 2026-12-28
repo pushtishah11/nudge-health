@@ -5,7 +5,12 @@
 // The JSON is asked for first: it says whether the range works and how
 // complete it is, and the frame only loads once it does, so a person never
 // sees the API's own error text.
-import { useEffect, useState, type FormEvent } from "react";
+//
+// Once the page has loaded, the frame is made as tall as it, so the whole
+// summary reads down this page with no scrollbar of its own. The page comes
+// from this same site, so it can be measured; if it can't, the frame keeps
+// the height the stylesheet gives it.
+import { useEffect, useState, type FormEvent, type SyntheticEvent } from "react";
 
 import { ApiError } from "../api/client";
 import { DEFAULT_DAYS, getSummary, MAX_DAYS, printAddress, type Summary as SummaryData } from "../api/summary";
@@ -132,9 +137,28 @@ export function Summary({ version, lastVisit }: { version: number; lastVisit: st
             className="summary"
             title="The summary as it will print"
             src={printAddress(shown.from, shown.to)}
+            onLoad={fitToPage}
           />
         </>
       )}
     </section>
   );
+}
+
+// Makes the frame as tall as the page in it, again whenever the window
+// changes width and the page's lines wrap differently.
+function fitToPage(event: SyntheticEvent<HTMLIFrameElement>) {
+  const frame = event.currentTarget;
+  const fit = () => {
+    // The page's own height, not how much of it shows, so the frame can
+    // shrink as well as grow.
+    const height = frame.contentDocument?.documentElement.getBoundingClientRect().height ?? 0;
+    if (!frame.isConnected) {
+      window.removeEventListener("resize", fit);
+    } else if (height > 0) {
+      frame.style.height = `${Math.ceil(height)}px`;
+    }
+  };
+  fit();
+  window.addEventListener("resize", fit);
 }

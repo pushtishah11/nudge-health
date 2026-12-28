@@ -72,10 +72,9 @@ function showTrends(answers: Parameters<typeof fakeApi>[0] = {}) {
   renderAt("/trends");
   return calls;
 }
-// A mark's tooltip is the <title> inside it. getByTitle only finds ones
-// directly under <svg>, so look for it among every chart's marks.
+// What a mark means is in its data-says, among every chart's marks.
 const titled = (title: string) =>
-  [...document.querySelectorAll("svg.day-chart title")].find((t) => t.textContent === title)?.parentElement ?? null;
+  [...document.querySelectorAll("svg.day-chart [data-says]")].find((m) => m.getAttribute("data-says") === title) ?? null;
 const mark = (title: string) => {
   const found = titled(title);
   if (!found) throw new Error(`No mark titled ${title}`);
@@ -160,7 +159,7 @@ test("a symptom's bar is as tall as it was bad, and blank when not known", async
   expect(shape("Mon 21 Dec: Bloating, there, how bad not said")).toEqual([665, 0, 2, 60]);
   // Tracked and checked in, not there: a short mark on the baseline.
   expect(shape("Tue 22 Dec: Bloating, not there")).toEqual([680, 54, 12, 6]);
-  expect([...document.querySelectorAll("svg.day-chart title")].some((t) => t.textContent!.startsWith("Sat 19 Dec"))).toBe(false);
+  expect([...document.querySelectorAll("svg.day-chart [data-says]")].some((m) => m.getAttribute("data-says")!.startsWith("Sat 19 Dec"))).toBe(false);
   expect(bloating.getAllByRole("listitem").map((item) => item.textContent).slice(-5)).toEqual([
     "Fri 18 Dec: severe", "Sat 19 Dec: not known", "Sun 20 Dec: moderate",
     "Mon 21 Dec: there, how bad not said", "Tue 22 Dec: not there",
@@ -440,6 +439,19 @@ test("pointing at a day draws a line down it and a card with what it was, from t
   expect(guide("Energy")).toBeNull();
 });
 
+test("no mark has a tooltip of its own, which the browser would show over the card", async () => {
+  showTrends({
+    [`GET ${LAST_30}`]: {
+      status: 200,
+      body: trends("2026-11-23", 30, [BLOATING], { ...VALUES, "2026-12-22": { period: true, activities: [{ what: "walk", minutes: null }] } }, [THYRONORM]),
+    },
+  });
+  await screen.findByRole("region", { name: "Bowel movements" });
+
+  expect(document.querySelectorAll("svg.day-chart [data-says]").length).toBeGreaterThan(0);
+  expect(document.querySelectorAll("svg.day-chart title, svg.day-chart [title]")).toHaveLength(0);
+});
+
 test("every chart's card says what its own list says", async () => {
   showTrends();
   await screen.findByRole("region", { name: "Bloating" });
@@ -499,6 +511,14 @@ test("bowel movements are dots by type, and a ring only where none was said", as
     "Fri 18 Dec: type 4, type 4, type not said", "Sat 19 Dec: no check-in", "Sun 20 Dec: none logged",
     "Mon 21 Dec: no bowel movement", "Tue 22 Dec: none logged",
   ]);
+});
+
+test("with no day said to have none, the sentence doesn't count zero of them", async () => {
+  showDays({ ...VALUES, "2026-12-21": {} });
+  await screen.findByRole("region", { name: "Bowel movements" });
+
+  expect(section("Bowel movements").getByText("3 bowel movements logged on your 4 check-in days.")).toBeDefined();
+  expect(section("Bowel movements").queryByText(/none at all/)).toBeNull();
 });
 
 test("an activity day has a dot saying what, in the person's words, and blank otherwise", async () => {
@@ -600,5 +620,53 @@ test("every chart keeps the same columns, so a day lines up down the page", asyn
   for (const chart of charts) {
     expect(chart.getAttribute("viewBox")!.split(" ").slice(0, 3)).toEqual(["0", "0", "696"]);
     expect(chart.querySelector("line.baseline")!.getAttribute("x1")).toBe("96");
+  }
+});
+
+// Stands in for the browser measuring each chart's frame, as wide as `width`.
+function framesAre(width: number) {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private readonly seen: (entries: { contentRect: { width: number } }[]) => void) {}
+      observe() {
+        this.seen([{ contentRect: { width } }]);
+      }
+      disconnect() {}
+    },
+  );
+}
+
+test("on a narrow screen a chart is drawn as wide as it is, so its words keep their size", async () => {
+  // A phone: the chart's frame is 336 pixels, less than the 696 it's drawn at.
+  framesAre(336);
+  showDays();
+  await screen.findByRole("region", { name: "Energy" });
+
+  const energy = section("Energy").getByRole("img");
+  // One unit to a pixel, the same height as on a wide screen: nothing shrinks.
+  expect(energy.getAttribute("viewBox")).toBe("0 0 336 134");
+  expect(energy.querySelector("line.baseline")!.getAttribute("x2")).toBe("336");
+  // The days get narrower instead, 8 each, so fewer dates fit: 21 Dec would
+  // run off the edge.
+  expect(dates(energy)).toEqual([["23 Nov", 96], ["30 Nov", 152], ["7 Dec", 208], ["14 Dec", 264]]);
+  // Every chart is drawn the same, so a day still lines up down the page.
+  for (const chart of document.querySelectorAll("svg.day-chart")) {
+    expect(chart.getAttribute("viewBox")!.split(" ").slice(0, 3)).toEqual(["0", "0", "336"]);
+  }
+  // Pointing finds the day under the pointer at this width too: the 18th is 296 to 304.
+  energy.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 336, height: 134 });
+  fireEvent.pointerMove(energy, { clientX: 301 });
+  expect(card("Energy")!.textContent).toBe("Fri 18 Dec: 2");
+  expect(guide("Energy")!.getAttribute("x1")).toBe("300");
+});
+
+test("on a wide screen a chart is scaled up from 696, not drawn wider", async () => {
+  framesAre(1000);
+  showDays();
+  await screen.findByRole("region", { name: "Energy" });
+
+  for (const chart of document.querySelectorAll("svg.day-chart")) {
+    expect(chart.getAttribute("viewBox")!.split(" ").slice(0, 3)).toEqual(["0", "0", "696"]);
   }
 });

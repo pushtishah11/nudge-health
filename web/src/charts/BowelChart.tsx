@@ -38,9 +38,10 @@ export function BowelChart({ days }: { days: TrendDay[] }) {
   const noneDays = checkIns.filter((day) => day.no_bowel_movement).length;
   return (
     <>
+      {/* "None at all" only when it was said: "on 0 days" would be a count of nothing. */}
       <p>
-        {count(entries, "bowel movement")} logged on your {count(checkIns.length, "check-in day")}, and none at all
-        on {count(noneDays, "day")}.
+        {count(entries, "bowel movement")} logged on your {count(checkIns.length, "check-in day")}
+        {noneDays > 0 ? `, and none at all on ${count(noneDays, "day")}.` : "."}
       </p>
       <DayChart
         dates={days.map((day) => day.log_date)}
@@ -52,14 +53,14 @@ export function BowelChart({ days }: { days: TrendDay[] }) {
           const day = days[column.index]!;
           const when = dayName(column.date);
           if (day.no_bowel_movement) {
-            return <Dot ring column={column} y={y(0)} title={`${when}: no bowel movement`} />;
+            return <Dot ring column={column} y={y(0)} says={`${when}: no bowel movement`} />;
           }
           return byType(day.bowel_types).map(([type, times]) => (
             <Dot
               key={String(type)}
               column={column}
               y={y(rowOf(type))}
-              title={`${when}: ${times > 1 ? `${times} at ` : ""}${typeName(type)}`}
+              says={`${when}: ${times > 1 ? `${times} at ` : ""}${typeName(type)}`}
             />
           ));
         }}

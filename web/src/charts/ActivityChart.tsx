@@ -1,5 +1,5 @@
 // Activity, day by day: a dot on each day the person logged something
-// active, its tooltip saying what, in their words. Blank means none was
+// active; pointing at it says what, in their words. Blank means none was
 // logged, not that there wasn't any. Nothing is totalled, and there's no
 // count of active days, since that would read as a score.
 import type { TrendActivity, TrendDay } from "../api/trends";
@@ -31,7 +31,7 @@ export function ActivityChart({ days }: { days: TrendDay[] }) {
         const day = days[column.index]!;
         return (
           day.activities.length > 0 && (
-            <Dot column={column} y={HEIGHT / 2} title={`${dayName(day.log_date)}: ${listed(day)}`} />
+            <Dot column={column} y={HEIGHT / 2} says={`${dayName(day.log_date)}: ${listed(day)}`} />
           )
         );
       }}

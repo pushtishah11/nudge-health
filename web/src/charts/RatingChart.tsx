@@ -38,7 +38,7 @@ export function RatingChart({ rating, days }: { rating: (typeof RATINGS)[number]
           const score = days[column.index]![field];
           return (
             score !== null && (
-              <Dot column={column} y={y(score)} title={`${dayName(column.date)}: ${name.toLowerCase()} ${score}`} />
+              <Dot column={column} y={y(score)} says={`${dayName(column.date)}: ${name.toLowerCase()} ${score}`} />
             )
           );
         }}

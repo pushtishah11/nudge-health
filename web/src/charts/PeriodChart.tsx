@@ -20,7 +20,7 @@ export function PeriodChart({ days }: { days: TrendDay[] }) {
       label="Periods, day by day"
       mark={({ index, x, width }) =>
         days[index]!.period && (
-          <Bar x={x + width * 0.2} y={0} width={width * 0.6} height={HEIGHT} title={text(days[index]!)} />
+          <Bar x={x + width * 0.2} y={0} width={width * 0.6} height={HEIGHT} says={text(days[index]!)} />
         )
       }
     />

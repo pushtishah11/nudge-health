@@ -39,13 +39,13 @@ export function SymptomChart({ symptom }: { symptom: SymptomTrend }) {
           const day = symptom.days[index]!;
           if (day.present === null) return null;
           if (!day.present) {
-            return <Bar x={x + width * 0.2} y={HEIGHT - TICK} width={width * 0.6} height={TICK} title={title(day)} />;
+            return <Bar x={x + width * 0.2} y={HEIGHT - TICK} width={width * 0.6} height={TICK} says={title(day)} />;
           }
           if (!day.worst) {
-            return <Bar x={x + width * 0.45} y={0} width={width * 0.1} height={HEIGHT} title={title(day)} />;
+            return <Bar x={x + width * 0.45} y={0} width={width * 0.1} height={HEIGHT} says={title(day)} />;
           }
           const height = (HEIGHT * day.worst) / 3;
-          return <Bar x={x + width * 0.2} y={HEIGHT - height} width={width * 0.6} height={height} title={title(day)} />;
+          return <Bar x={x + width * 0.2} y={HEIGHT - height} width={width * 0.6} height={height} says={title(day)} />;
         }}
       />
     </section>

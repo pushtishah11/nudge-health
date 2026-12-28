@@ -91,11 +91,11 @@ export function rangeText(result: Pick<LabResult, "unit" | "low" | "high">): str
 function ResultCells({ result }: { result: Omit<LabResult, "marker" | "marker_key"> }) {
   return (
     <>
-      <td>
+      <td className="one-line">
         {result.value}
         {result.unit && ` ${result.unit}`}
       </td>
-      <td>{rangeText(result)}</td>
+      <td className="one-line">{rangeText(result)}</td>
       <td>{result.position ?? "not compared"}</td>
     </>
   );
@@ -400,7 +400,9 @@ export function Labs() {
                   <tbody>
                     {history.results.map((result, index) => (
                       <tr key={index}>
-                        <th scope="row">{dayWithYear(result.collected_on)}</th>
+                        <th scope="row" className="one-line">
+                          {dayWithYear(result.collected_on)}
+                        </th>
                         <td>{result.marker}</td>
                         <ResultCells result={result} />
                       </tr>
@@ -415,8 +417,9 @@ export function Labs() {
     );
   }
 
+  // Wide, like Trends, so a report's table has room for its columns.
   return (
-    <main>
+    <main className="wide">
       <h1>Labs</h1>
       <p>{ABOUT}</p>
       {body}

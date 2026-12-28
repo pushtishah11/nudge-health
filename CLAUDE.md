@@ -462,7 +462,8 @@ symptoms, trouble swallowing, repeated vomiting.
   its own fixed text: at the daily limit the words stay in the box; when
   drafting isn't available the message is kept and the box cleared; after a
   failure that may or may not have saved it, the conversation is reloaded
-  rather than guessed at.
+  rather than guessed at. A line with the day starts each day's messages,
+  the day they count for, so a 12:30am reply sits under the day before.
 - A pending draft is a card in the conversation: what will be saved, the
   tracked symptoms that will count as not there, and what couldn't be placed.
   Save, Edit or Discard. Edit can change anything, add what was missed and
@@ -494,7 +495,8 @@ symptoms, trouble swallowing, repeated vomiting.
   and give "Check-ins on X of Y days", and the frame loads only once that
   works, so the API's own error text is never shown. The range is checked in
   the page's own words, with the browser's checks off. A question change
-  reloads the frame.
+  reloads the frame. Once loaded, the frame is made as tall as the page in
+  it, so the summary has no scrollbar of its own.
 - Trends (`/trends`) shows the last 30 or 90 days, charted in `web/src/charts/`.
   Every chart has the same columns and left gutter, so a day lines up down the
   page, and its dates underneath: the first day, then each Monday with room.
@@ -504,11 +506,13 @@ symptoms, trouble swallowing, repeated vomiting.
   line only between back-to-back days that both have one, so a missing day
   breaks it and nothing is drawn for a day that wasn't logged; `DayChart`
   draws it, so no chart can bridge a gap. Nothing is smoothed, averaged or
-  carried forward. Every mark has a tooltip, and pointing at a day shows a
-  guide line and a card with what it was, in the words of the chart's "Show
-  the days as a list", which `DayChart` draws too, so the two can't
-  disagree. The scales are worded once, in `scales.ts`, ends included ("1
-  exhausted").
+  carried forward. Pointing at a day shows a guide line and a card with
+  what it was, in the words of the chart's "Show the days as a list", which
+  `DayChart` draws too, so the two can't disagree. A mark has no tooltip of
+  its own, since the browser's would show over the card. The scales are
+  worded once, in `scales.ts`, ends included ("1 exhausted"). On a screen
+  narrower than a chart, it's drawn as wide as it is rather than shrunk, so
+  its words keep their size and the days get narrower.
 - Labs (`/labs`) lists the reports newest first, each result in a plain table:
   value, the range on its report, and where it sits, in words, with
   "not compared" when there's nothing to compare. One form adds or edits a
@@ -516,7 +520,8 @@ symptoms, trouble swallowing, repeated vomiting.
   what the report prints, or a test not in the list is typed. Problems are
   checked in the page's own words before sending, and a fully empty result
   row is skipped. After a save or a delete the lists are loaded again, so
-  their order is always the API's. Deleting asks first.
+  their order is always the API's. Deleting asks first. A value with its
+  unit, a range and a day each stay on one line.
 - Below the reports, "Each test over time" has a plain table for each test
   the API lines up: the day taken, the name on that report, then the same
   cells as a report's table (`ResultCells`), so a result can't read
@@ -539,15 +544,15 @@ symptoms, trouble swallowing, repeated vomiting.
   text. Deleting asks first.
 - Medicines (`/medicines`) lists "Taking now" and "Stopped" apart, each as
   typed, with its days as far as they're known ("Start day not recorded").
-  One still taken has "Stopped today". One form adds or edits, checked in
+  One still taken has "I stopped it today". One form adds or edits, checked in
   the page's own words. Deleting asks first and says it's for mistakes.
 - Trends has a Periods chart, a mark on each day inside a recorded period,
   shown only when the range has one, since not everyone gets periods. It
   has a chart for each medicine with a dose said in the range, too: a dot
   where taken, a ring where not taken, blank where not mentioned. An
   Activity chart, shown only when the range has one, has a dot on each day
-  an activity was logged, its tooltip saying what in the person's words;
-  there's no count of active days.
+  an activity was logged; pointing at it says what, in the person's words.
+  There's no count of active days.
 - Settings (`/settings`) uses the same fields as setup
   (`TrackingChoices.tsx`), filled in with what's tracked now, and says when
   a change starts counting. Saving shows what the API saved, and hands the
