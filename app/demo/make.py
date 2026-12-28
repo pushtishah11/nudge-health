@@ -8,8 +8,12 @@ Development only, made-up data only, and no AI call: each day's draft is
 written by hand in app/demo/days.py. Everything else goes through the code a
 real person's data goes through: setup through complete_onboarding, each
 check-in as a chat message through save_inbound and draft_message (safety
-rules included), then confirm_draft. So the demo can't hold anything the
-app itself would refuse, and it looks exactly like a real person's data.
+rules and medicine matching included), then confirm_draft, which also
+records her periods. Lab reports go through save_report, as on the Labs
+page, and a question is made from a pattern as the Patterns page makes
+one. Medicines, visits and questions are checked by the API's own input
+shapes (app/demo/records.py). So the demo can't hold anything the app
+itself would refuse, and it looks exactly like a real person's data.
 
 Her history ends yesterday: today has no check-in yet, so one can be typed
 in during a demo.
@@ -22,16 +26,21 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
+from app.api.lab_reports import save_report
 from app.chat import reply
-from app.chat.confirm import confirm_draft
+from app.chat.confirm import BadDraft, confirm_draft
 from app.chat.inbox import draft_message, save_inbound, send_reply
 from app.chat.prompt import LlmReply
 from app.config import settings
 from app.dates import check_in_day
 from app.db import SessionLocal
+from app.demo import records
 from app.demo.days import TRACKED, CheckIn, made_up_days
+from app.insights import meal_tags
+from app.insights.refresh import QUESTIONS, refresh
 from app.labs import files
-from app.models import User
+from app.models import DoctorQuestion, DoctorVisit, LabReport, Medication, User
+from app.models.lasting import LabReportStatus
 from app.models.people import Channel, PackStatus
 from app.users.accounts import create_user, delete_account, find_user_by_email
 from app.users.choices import PackChoice
@@ -70,9 +79,32 @@ def make_demo(session: Session, *, email: str = EMAIL, now: datetime | None = No
         name=NAME,
         now=_at(days[0], time(9)),
     )
+    # Before the check-ins, so the doses she mentions have medicines to match.
+    for medicine in records.medicines(days[0]):
+        session.add(Medication(user_id=user.id, **medicine.model_dump()))
+    session.flush()
     for day, check_in in made_up_days(days).items():
         _check_in(session, user, day, check_in)
+    for report in records.lab_reports(days[0]):
+        save_report(session, user, LabReport(user_id=user.id, status=LabReportStatus.CONFIRMED), report)
+    for visit in records.visits(days[0], last):
+        session.add(DoctorVisit(user_id=user.id, **visit.model_dump()))
+    _questions(session, user, last)
+    session.flush()
     return user
+
+
+def _questions(session: Session, user: User, last: date) -> None:
+    """Her typed question, and one made from the dairy pattern, worded as
+    the Patterns page words it."""
+    for question in records.QUESTIONS:
+        session.add(DoctorQuestion(user_id=user.id, text=question.text))
+    found = {(insight.type, insight.subject): insight for insight in refresh(session, user, today=last)}
+    dairy = found.get((meal_tags.TYPE, "bloating+dairy"))
+    if dairy is None:
+        raise DemoRefused("the dairy pattern wasn't found")
+    text = QUESTIONS[dairy.type](dairy.subject, dairy.counts)
+    session.add(DoctorQuestion(user_id=user.id, text=text, insight_id=dairy.id))
 
 
 def _check_in(session: Session, user: User, day: date, check_in: CheckIn) -> None:
@@ -89,7 +121,11 @@ def _check_in(session: Session, user: User, day: date, check_in: CheckIn) -> Non
         raise DemoRefused(f"{day} was read as {message.red_flag}")
 
     saved_at = sent + SAVES_AFTER
-    if flag := confirm_draft(session, user, message.id, now=saved_at):
+    try:
+        flag = confirm_draft(session, user, message.id, now=saved_at)
+    except BadDraft as error:
+        raise DemoRefused(f"{day} couldn't be saved: {error}") from None
+    if flag:
         raise DemoRefused(f"{day} was read as {flag} when saved")
     send_reply(session, message, reply.SAVED).created_at = saved_at
     session.flush()

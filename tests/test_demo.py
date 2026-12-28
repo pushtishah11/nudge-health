@@ -10,10 +10,17 @@ from app import claude
 from app.config import settings
 from app.demo import make
 from app.demo.days import TRACKED, made_up_days
+from app.demo.records import PERIOD_STARTS, VITAMIN_D_FROM
+from app.doctor_visits import recorded_visits
+from app.labs.history import marker_histories
+from app.labs.reports import confirmed_reports
+from app.medications import recorded_medications
+from app.periods import recorded_periods
+from app.summary.build import build_summary
 from app.demo.make import DAYS, EMAIL, main, make_demo, replace_demo
 from app.insights import meal_tags, stress
 from app.insights.refresh import refresh
-from app.models import DailyLog, Message, User
+from app.models import DailyLog, DoctorQuestion, MedDose, Medication, Message, User
 from app.models.chat import Direction, DraftStatus
 from app.packs.sync import sync
 from app.safety.red_flags import check
@@ -173,3 +180,78 @@ def test_the_command_makes_kiara_then_refuses_or_replaces(session, monkeypatch, 
     main(["--replace"])
     assert session.scalars(select(User).where(User.email == EMAIL)).all() != []
     assert len(session.scalars(select(User).where(User.email == EMAIL)).all()) == 1
+
+
+def test_her_medicines_are_listed_as_the_medicines_page_lists_them(session, kiara):
+    listed = [(m.name, m.stopped_on is None) for m in recorded_medications(session, kiara.id)]
+
+    assert listed == [("Thyronorm", True), ("Vitamin D", True), ("Iron tablets", False)]
+
+
+def test_her_doses_come_through_chat_matched_to_her_medicines(session, kiara):
+    names = {m.id: m.name for m in session.scalars(select(Medication).where(Medication.user_id == kiara.id))}
+    doses = session.scalars(select(MedDose).where(MedDose.user_id == kiara.id)).all()
+    by_name = {name: [d for d in doses if names[d.medication_id] == name] for name in names.values()}
+    check_ins = len(_messages(session, kiara))
+
+    # Thyronorm said on every check-in, now and then not taken.
+    assert len(by_name["Thyronorm"]) == check_ins
+    assert any(not d.taken for d in by_name["Thyronorm"])
+    # Vitamin D only on Sundays, from the day she started it.
+    assert by_name["Vitamin D"]
+    assert all(d.log_date.weekday() == 6 and d.log_date >= date.fromordinal(FIRST.toordinal() + VITAMIN_D_FROM)
+               for d in by_name["Vitamin D"])
+    assert by_name["Iron tablets"] == []
+    # Each came from a confirmed chat message.
+    assert all(d.message_id is not None for d in doses)
+
+
+def test_her_periods_are_recorded_through_chat(session, kiara):
+    periods = recorded_periods(session, kiara.id, LAST)
+
+    assert [p.start_date for p in reversed(periods)] == [
+        date.fromordinal(FIRST.toordinal() + start) for start in PERIOD_STARTS
+    ]
+    assert [p.days for p in periods] == [5, 5, 5]
+    assert [p.days_after_previous for p in reversed(periods)] == [None, 31, 32]
+
+
+def test_two_lab_reports_line_up_test_by_test(session, kiara):
+    reports = confirmed_reports(session, kiara.id)
+    histories = {h.marker_key: h for h in marker_histories(session, kiara.id)}
+
+    assert len(reports) == 2
+    assert {"tsh", "free_t4", "vitamin_d", "haemoglobin", "ferritin"} <= set(histories)
+    # Below, within and above its own report's range all appear, and a
+    # value that isn't a plain number is shown but not compared.
+    positions = {r.position for h in histories.values() for r in h.results}
+    assert {"below", "within", "above"} <= positions
+    crp = next(r for report in reports for r in report.results if r.marker_key == "crp")
+    assert crp.value == "<1.0" and crp.position is None
+
+
+def test_her_visits_are_had_and_to_come(session, kiara):
+    visits = recorded_visits(session, kiara.id, LAST)
+
+    assert len(visits.past) == 2
+    assert len(visits.upcoming) == 1
+
+
+def test_her_questions_include_one_made_from_the_dairy_pattern(session, kiara):
+    questions = session.scalars(select(DoctorQuestion).where(DoctorQuestion.user_id == kiara.id)).all()
+
+    assert len(questions) == 2
+    from_pattern = next(q for q in questions if q.insight_id is not None)
+    assert from_pattern.text.startswith("Bloating on ")
+    assert from_pattern.text.endswith("Could they be related?")
+
+
+def test_the_doctor_summary_has_every_section(session, kiara):
+    summary = build_summary(session, kiara, FIRST, LAST, today=LAST)
+
+    assert summary.check_in_days == len(_messages(session, kiara))
+    assert summary.symptoms and summary.activities and summary.medications
+    assert len(summary.labs) == 2
+    assert len(summary.periods.periods) == 3
+    assert summary.insights and len(summary.questions) == 2
+    assert summary.red_flags == []

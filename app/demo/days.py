@@ -5,7 +5,9 @@ from one fixed random seed, so the demo is the same each time it's made,
 and a couple of patterns are built in so Patterns has something to find:
 bloating more often on days with dairy, and on days rated 4 or 5 for
 stress. Each message says exactly what its draft holds, as a real
-check-in's would, half in English and half in Hinglish.
+check-in's would, half in English and half in Hinglish. She also says when
+a period starts and ends, and whether she took her medicines, so those go
+through chat too.
 
 Nothing here touches the database: app/demo/make.py writes these days
 through the same code a real person's check-ins go through.
@@ -16,16 +18,30 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from app.chat.draft import Draft, DraftActivity, DraftBowel, DraftDay, DraftMeal, DraftSymptom
+from app.chat.draft import (
+    Draft,
+    DraftActivity,
+    DraftBowel,
+    DraftDay,
+    DraftDose,
+    DraftMeal,
+    DraftSymptom,
+    PeriodSaid,
+)
+from app.demo.records import PERIOD_DAYS, PERIOD_STARTS, THYRONORM, VITAMIN_D, VITAMIN_D_FROM
 from app.models.moments import PartOfDay
 from app.packs import MealTag
 
 SEED = 2026
 # About 1 day in 6 has no check-in, so gaps show as gaps.
 NO_CHECK_IN = 1 / 6
+# About 1 day in 12 she says she forgot her Thyronorm.
+FORGETS = 1 / 12
 
 # What Kiara tracks: gut symptoms, and some from the PCOS and thyroid packs.
-TRACKED = ["bloating", "gas", "acidity", "constipation", "fatigue", "headache", "acne", "feeling_cold"]
+TRACKED = [
+    "bloating", "gas", "acidity", "constipation", "fatigue", "headache", "acne", "feeling_cold", "period_cramps",
+]
 
 
 @dataclass(frozen=True)
@@ -69,6 +85,7 @@ SYMPTOM_WORDS = {
     "headache": "headache",
     "acne": "acne",
     "feeling_cold": "feeling cold",
+    "period_cramps": "period cramps",
 }
 HOW_BAD = {"english": {1: "a little", 2: "quite a bit of"}, "hinglish": {1: "thodi", 2: "kaafi"}}
 
@@ -80,19 +97,30 @@ class CheckIn:
 
 
 def made_up_days(days: list[date]) -> dict[date, CheckIn]:
-    """A check-in for most of these days, oldest first, the same every time."""
+    """A check-in for most of these days, oldest first, the same every time.
+    Always one on the day a period starts or ends, since chat can only
+    record it on its own day."""
     rng = random.Random(SEED)
     check_ins = {}
-    for day in days:
+    for index, day in enumerate(days):
         # Drawn on every day, so whether a day is skipped never shifts the rest.
         skipped = rng.random() < NO_CHECK_IN
-        check_in = _day(rng)
-        if not skipped:
+        period = _period_on(index)
+        check_in = _day(rng, day, index, period)
+        if period or not skipped:
             check_ins[day] = check_in
     return check_ins
 
 
-def _day(rng: random.Random) -> CheckIn:
+def _period_on(index: int) -> PeriodSaid | None:
+    if index in PERIOD_STARTS:
+        return "started"
+    if index - (PERIOD_DAYS - 1) in PERIOD_STARTS:
+        return "ended"
+    return None
+
+
+def _day(rng: random.Random, day: date, index: int, period: PeriodSaid | None) -> CheckIn:
     voice = rng.choice(["english", "hinglish"])
     meals = [
         (rng.choice(BREAKFASTS), PartOfDay.MORNING),
@@ -131,13 +159,22 @@ def _day(rng: random.Random) -> CheckIn:
     else:
         bowel = [DraftBowel(stool_type=rng.choice([3, 4, 4, 5])) for _ in range(rng.choice([1, 1, 2]))]
 
+    if period == "started":
+        symptoms.append(DraftSymptom(symptom_key="period_cramps", severity=2))
+    # In her words; the app matches them to her medicines by name.
+    doses = [DraftDose(said=THYRONORM.lower(), taken=rng.random() >= FORGETS)]
+    if day.weekday() == 6 and index >= VITAMIN_D_FROM:
+        doses.append(DraftDose(said=VITAMIN_D.lower(), taken=True))
+
     activity = rng.choice(ACTIVITIES) if rng.random() < 0.35 else None
     draft = Draft(
         day=DraftDay(energy=energy, mood=mood, stress=stress, sleep_hours=sleep, no_bowel_movement=none_today),
         symptoms=symptoms,
         meals=[DraftMeal(description=meal.words, tags=list(meal.tags), part_of_day=when) for meal, when in meals],
         bowel=bowel,
+        doses=doses,
         activities=[DraftActivity(what=activity[0], minutes=activity[1])] if activity else [],
+        period=period,
     )
     return CheckIn(text=_say(voice, draft), draft=draft)
 
@@ -164,7 +201,25 @@ def _say(voice: str, draft: Draft) -> str:
     parts.append(_bowel(draft, english))
     for activity in draft.activities:
         parts.append(_activity(activity, english))
+    for dose in draft.doses:
+        parts.append(_dose(dose, english))
+    if draft.period:
+        parts.append(_period(draft.period, english))
     return " ".join(parts)
+
+
+def _dose(dose: DraftDose, english: bool) -> str:
+    if dose.said == VITAMIN_D.lower():
+        return "Took vitamin D too." if english else "Vitamin D bhi li."
+    if dose.taken:
+        return f"Took my {dose.said}." if english else f"{dose.said.capitalize()} le li."
+    return f"Forgot my {dose.said}." if english else f"{dose.said.capitalize()} lena bhool gayi."
+
+
+def _period(said: PeriodSaid, english: bool) -> str:
+    if said == "started":
+        return "Period started today." if english else "Aaj period start hua."
+    return "Period ended today." if english else "Aaj period khatam hua."
 
 
 def _bowel(draft: Draft, english: bool) -> str:
