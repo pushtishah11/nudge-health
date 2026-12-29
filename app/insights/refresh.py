@@ -20,7 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.dates import local_today
-from app.insights import meal_tags, stress
+from app.insights import meal_tags, sleep, stress
 from app.insights.days import check_in_days
 from app.models import Insight, User
 
@@ -28,12 +28,20 @@ from app.models import Insight, User
 WINDOW_DAYS = 90
 
 # Every insight type: (check-in days, window) -> findings. Add new ones here.
-INSIGHTS = (meal_tags.find, stress.find)
+INSIGHTS = (meal_tags.find, stress.find, sleep.find)
 # Every insight type's question for the doctor: (subject, counts) -> text.
-QUESTIONS = {meal_tags.TYPE: meal_tags.question, stress.TYPE: stress.question}
+QUESTIONS = {
+    meal_tags.TYPE: meal_tags.question,
+    stress.TYPE: stress.question,
+    sleep.TYPE: sleep.question,
+}
 # Every insight type's sentence in the person's own voice, for the summary:
 # (subject, counts) -> text.
-IN_MY_WORDS = {meal_tags.TYPE: meal_tags.in_my_words, stress.TYPE: stress.in_my_words}
+IN_MY_WORDS = {
+    meal_tags.TYPE: meal_tags.in_my_words,
+    stress.TYPE: stress.in_my_words,
+    sleep.TYPE: sleep.in_my_words,
+}
 
 
 def refresh(session: Session, user: User, *, today: date | None = None) -> list[Insight]:

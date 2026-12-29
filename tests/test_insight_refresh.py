@@ -3,6 +3,7 @@ transaction."""
 
 import sys
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import select
@@ -143,6 +144,31 @@ def test_a_stress_pattern_is_saved_beside_the_meal_ones_biggest_difference_first
         "days_with": 5, "symptom_with": 5, "days_without": 5, "symptom_without": 0, "window_days": 90,
     }
     assert shown[0].text.startswith("In the last 90 days: Acidity")
+
+
+def test_a_sleep_pattern_is_saved_from_the_nights_given(session, user):
+    # Days 0-4 after 5.5 hours, with acidity; days 5-10 after 7 hours,
+    # without. Day 11 gave no sleep and had acidity: left out.
+    for n in range(12):
+        day = TODAY - timedelta(days=n)
+        hours = None if n == 11 else Decimal("5.5") if n < 5 else Decimal("7")
+        session.add(DailyLog(user_id=user.id, log_date=day, checked_in_at=datetime.now(UTC), source="dashboard",
+                             sleep_hours=hours))
+        if n < 5 or n == 11:
+            _symptom(session, user, day, "acidity")
+    session.flush()
+
+    [shown] = refresh(session, user, today=TODAY)
+
+    assert (shown.type, shown.subject) == ("symptom_with_sleep", "acidity+sleep")
+    assert shown.counts == {
+        "days_with": 5, "symptom_with": 5, "days_without": 6, "symptom_without": 0,
+        "middle_tenths": 70, "window_days": 90,
+    }
+    assert shown.text == (
+        "In the last 90 days: Acidity or heartburn on 5 of the 5 days after you slept under 7 hours, and on "
+        "0 of the 6 days after you slept 7 hours or more. A possible pattern, not proof."
+    )
 
 
 def test_someone_elses_check_ins_dont_count(session, user, dairy_pattern):

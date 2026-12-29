@@ -2,6 +2,7 @@
 transaction. Each day below tests one of the missing-data rules."""
 
 from datetime import UTC, date, datetime
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import select
@@ -26,15 +27,16 @@ def week(session, user):
     start_tracking(session, user.id, ["bloating", "gas"], on=DEC[1])
     stop_tracking(session, user.id, ["gas"], on=DEC[4])
 
-    # Dec 1: bloating, a meal with dairy and wheat, and stress rated 4.
-    _check_in(session, user, DEC[1], stress=4)
+    # Dec 1: bloating, a meal with dairy and wheat, stress rated 4 and 6.5
+    # hours of sleep.
+    _check_in(session, user, DEC[1], stress=4, sleep_hours=Decimal("6.5"))
     _symptom(session, user, DEC[1], "bloating")
     _meal(session, user, DEC[1], ["dairy", "wheat"])
     # Dec 2: nothing logged, and a meal with no tags.
     _check_in(session, user, DEC[2])
     _meal(session, user, DEC[2], [])
     # Dec 3: a day row without a check-in (e.g. from a watch), with bloating
-    # and a stress rating.
+    # a stress rating and sleep.
     session.add(DailyLog(user_id=user.id, log_date=DEC[3], sleep_hours=7, stress=5))
     _symptom(session, user, DEC[3], "bloating")
     # Dec 4: bloating logged, but no day row at all.
@@ -92,20 +94,29 @@ def test_stress_is_only_known_on_days_it_was_rated(session, user, week):
     assert (dec_1.stress, dec_2.stress, dec_5.stress) == (4, None, None)
 
 
+def test_sleep_is_only_known_on_days_it_was_given(session, user, week):
+    dec_1, dec_2, dec_5 = check_in_days(session, user.id, DEC[1], DEC[5])
+
+    # Dec 3's 7 hours had no check-in, so they aren't a day at all.
+    assert (dec_1.sleep_hours, dec_2.sleep_hours, dec_5.sleep_hours) == (Decimal("6.5"), None, None)
+
+
 def test_another_users_data_is_not_included(session, user, week):
     other = _new_user(session)
     start_tracking(session, other.id, ["headache"], on=DEC[1])
     _symptom(session, other, DEC[2], "headache")
     _meal(session, other, DEC[2], ["spicy"])
     _check_in(session, other, DEC[3])
-    _check_in(session, other, DEC[2], stress=1)
+    _check_in(session, other, DEC[2], stress=1, sleep_hours=Decimal("4"))
     session.flush()
 
     days = check_in_days(session, user.id, DEC[1], DEC[5])
 
     assert [d.log_date for d in days] == [DEC[1], DEC[2], DEC[5]]
     dec_2 = days[1]
-    assert (dec_2.tracked, dec_2.logged, dec_2.meal_tags, dec_2.stress) == ({"bloating", "gas"}, set(), set(), None)
+    assert (dec_2.tracked, dec_2.logged, dec_2.meal_tags, dec_2.stress, dec_2.sleep_hours) == (
+        {"bloating", "gas"}, set(), set(), None, None
+    )
 
 
 def test_days_come_oldest_first_whatever_order_they_were_logged_in(session, user):
