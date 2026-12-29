@@ -128,6 +128,25 @@ class LabReport(Base):
     )
 
 
+class LabUpload(Base):
+    """One PDF uploaded to be read: who and when, nothing from the PDF.
+
+    The daily upload limit counts these, not reports, since a report can be
+    deleted and its upload was still a paid AI call. Nothing links it to the
+    report, so deleting the report leaves it. It goes only with the account.
+    """
+
+    __tablename__ = "lab_uploads"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    uploaded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
 class LabResult(Base):
     """One confirmed value from a report. There's no stored below/within/above:
     that is worked out from the value and the report's own range, in app/labs."""

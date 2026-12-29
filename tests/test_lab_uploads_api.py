@@ -16,7 +16,7 @@ from app.claude import DrafterNotConfigured
 from app.labs.extract import ExtractionFailed
 from app.labs.prompt import LabDraft
 from app.main import app
-from app.models import LabReport, User
+from app.models import LabReport, LabUpload, User
 from app.models.lasting import LabReportStatus
 
 PDF = b"%PDF-1.7\nmade-up lab report\n%%EOF"
@@ -111,6 +111,8 @@ def test_with_no_reader_set_up_the_pdf_is_still_kept(client, session, headers, u
     session.rollback()  # the upload itself was committed before reading
     [report] = _reports(session, user)
     assert (report.status, report.parsed) == ("uploaded", None)
+    # It was sent to be read, so it counts towards the limit.
+    assert len(_uploads(session, user)) == 1
     assert (lab_files / report.file_path).read_bytes() == PDF
     [waiting] = client.get("/lab-reports/drafts", headers=headers).json()
     assert (waiting["id"], waiting["status"]) == (str(report.id), "uploaded")
@@ -176,31 +178,47 @@ def test_a_stated_length_over_the_limit_is_refused_before_reading(client, header
     assert read == []
 
 
+def test_every_upload_is_counted_by_who_and_when_only(client, session, headers, user):
+    client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS)
+
+    session.rollback()
+    [upload] = _uploads(session, user)
+    assert upload.uploaded_at > datetime.now(UTC) - timedelta(minutes=1)
+    # Nothing from the PDF or its report.
+    assert set(LabUpload.__table__.columns.keys()) == {"id", "user_id", "uploaded_at"}
+
+
 def test_the_daily_limit_counts_every_upload(client, session, headers, user, reader, lab_files):
-    recent = datetime.now(UTC) - timedelta(hours=23)
-    for n in range(DAILY_UPLOADS - 1):
-        _add(session, user, status=LabReportStatus.FAILED, file_path=f"made-up-{n}.pdf", created_at=recent)
-    # A checked upload was still an upload.
-    _add(session, user, status=LabReportStatus.CONFIRMED, collected_on=date(2026, 12, 1),
-         file_path="made-up-confirmed.pdf", created_at=recent)
-    before = len(_reports(session, user))
+    for n in range(DAILY_UPLOADS):
+        _uploaded(session, user, hours_ago=23)
 
     response = client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS)
 
     assert response.status_code == 429
-    assert len(_reports(session, user)) == before
+    assert response.json()["detail"] == "That's a lot of reports for one day. Please try again tomorrow."
+    # Refused before anything is saved or read, and not counted itself.
+    assert len(_uploads(session, user)) == DAILY_UPLOADS
+    _assert_nothing_kept(session, user, reader, lab_files)
+
+
+def test_deleting_a_report_doesnt_give_its_upload_back(client, session, headers, user, reader):
+    for n in range(DAILY_UPLOADS):
+        uploaded = client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS).json()
+        assert client.delete(f"/lab-reports/{uploaded['id']}", headers=headers).status_code == 204
+    reader.calls.clear()
+
+    response = client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS)
+
+    assert response.status_code == 429
     assert reader.calls == []
-    assert not lab_files.exists()
 
 
 def test_under_the_daily_limit_an_upload_is_taken(client, session, headers, user):
-    recent = datetime.now(UTC) - timedelta(hours=23)
     for n in range(DAILY_UPLOADS - 1):
-        _add(session, user, status=LabReportStatus.FAILED, file_path=f"made-up-{n}.pdf", created_at=recent)
-    # Neither of these counts: a typed-in report, and an upload over a day ago.
-    _add(session, user, status=LabReportStatus.CONFIRMED, collected_on=date(2026, 12, 1), created_at=recent)
-    _add(session, user, status=LabReportStatus.FAILED, file_path="made-up-old.pdf",
-         created_at=datetime.now(UTC) - timedelta(hours=25))
+        _uploaded(session, user, hours_ago=23)
+    # A typed-in report was never an upload, and this one was over a day ago.
+    _add(session, user, status=LabReportStatus.CONFIRMED, collected_on=date(2026, 12, 1))
+    _uploaded(session, user, hours_ago=25)
 
     assert client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS).status_code == 201
 
@@ -208,7 +226,7 @@ def test_under_the_daily_limit_an_upload_is_taken(client, session, headers, user
 def test_another_users_uploads_dont_count(client, session, headers):
     other = _new_user(session)
     for n in range(DAILY_UPLOADS):
-        _add(session, other, status=LabReportStatus.FAILED, file_path=f"made-up-{n}.pdf")
+        _uploaded(session, other, hours_ago=1)
 
     assert client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS).status_code == 201
 
@@ -220,7 +238,7 @@ def test_signing_in_comes_first(client, session, user, reader, lab_files):
     _assert_nothing_kept(session, user, reader, lab_files)
 
 
-def test_if_saving_fails_the_file_goes_too(client, session, headers, lab_files, monkeypatch):
+def test_if_saving_fails_the_file_goes_too(client, session, headers, user, lab_files, monkeypatch):
     def broken_commit():
         raise RuntimeError("made-up database failure")
 
@@ -230,6 +248,9 @@ def test_if_saving_fails_the_file_goes_too(client, session, headers, lab_files, 
         client.post("/lab-reports/upload", content=PDF, headers=headers | PDF_HEADERS)
 
     assert list(lab_files.iterdir()) == []
+    session.rollback()
+    # Nothing was sent to be read, so nothing counts.
+    assert _uploads(session, user) == []
 
 
 def test_drafts_are_newest_first_and_only_unchecked_ones(client, session, headers, user):
@@ -311,6 +332,16 @@ def _add(session, user, **fields) -> LabReport:
     session.add(report)
     session.flush()
     return report
+
+
+def _uploaded(session, user, *, hours_ago):
+    session.add(LabUpload(user_id=user.id, uploaded_at=datetime.now(UTC) - timedelta(hours=hours_ago)))
+    session.flush()
+
+
+def _uploads(session, user) -> list[LabUpload]:
+    session.expire_all()
+    return list(session.scalars(select(LabUpload).where(LabUpload.user_id == user.id)))
 
 
 def _reports(session, user) -> list[LabReport]:
