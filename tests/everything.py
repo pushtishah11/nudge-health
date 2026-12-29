@@ -21,6 +21,7 @@ from app.models import (
     Insight,
     LabReport,
     LabResult,
+    LabUpload,
     Meal,
     MedDose,
     Medication,
@@ -74,6 +75,7 @@ def everything(session, email: str) -> User:
         id=report_id, user_id=user.id, status=LabReportStatus.UPLOADED,
         file_path=files.save(report_id, b"%PDF-1.4 made up"),
     ))
+    session.add(LabUpload(user_id=user.id))
     confirmed = LabReport(user_id=user.id, status=LabReportStatus.CONFIRMED, collected_on=DEC_1)
     session.add(confirmed)
     session.flush()

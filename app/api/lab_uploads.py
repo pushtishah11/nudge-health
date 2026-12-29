@@ -35,7 +35,7 @@ from app.labs import files
 from app.labs.extract import ExtractionFailed, read_report
 from app.labs.prompt import LabDraft
 from app.labs.reports import LabReportOut
-from app.models import LabReport, User
+from app.models import LabReport, LabUpload, User
 from app.models.lasting import LabReportStatus
 
 log = logging.getLogger(__name__)
@@ -119,7 +119,8 @@ def upload_report(
 
     report = LabReport(id=uuid.uuid4(), user_id=user.id, status=LabReportStatus.UPLOADED)
     report.file_path = files.save(report.id, pdf)
-    session.add(report)
+    # Counted from here on, whatever happens to the report.
+    session.add_all([report, LabUpload(user_id=user.id)])
     try:
         # Committed before reading, so the PDF is kept whatever happens next.
         session.commit()
@@ -209,16 +210,12 @@ def confirm_report(
 
 
 def _uploads_in_last_day(session: Session, user: User) -> int:
-    # Every report with a PDF was an upload, whatever its status now.
+    # Uploads, not reports: deleting a report doesn't give its place back.
     since = datetime.now(UTC) - timedelta(days=1)
     return session.scalar(
         select(func.count())
-        .select_from(LabReport)
-        .where(
-            LabReport.user_id == user.id,
-            LabReport.file_path.is_not(None),
-            LabReport.created_at > since,
-        )
+        .select_from(LabUpload)
+        .where(LabUpload.user_id == user.id, LabUpload.uploaded_at > since)
     )
 
 
