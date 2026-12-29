@@ -428,7 +428,11 @@ symptoms, trouble swallowing, repeated vomiting.
   name), and `POST /lab-reports/{id}/confirm` saves a checked one (409 if
   it's already saved).
 - Each upload is a paid and slow AI call, so a person can upload 10 in 24
-  hours; after that the answer is 429 and nothing is saved.
+  hours; after that the answer is 429 and nothing is saved. The limit
+  counts `lab_uploads`, one row per PDF sent to be read (who and when,
+  nothing from the PDF), saved with the report before it's read. Nothing
+  links it to the report, so deleting a report doesn't give its place
+  back; it goes only with the account.
 - The database keeps the states honest: a report holds a draft only while
   it's `extracted`, and one that isn't confirmed always has its PDF.
 - PDFs are kept in `LAB_FILES_DIR` (`app/labs/files.py`), named by report id
@@ -669,7 +673,7 @@ Postgres. Three kinds of data: once per day, at a moment, and lasts a while.
 | People + setup | users, packs*, user_packs, symptoms*, user_symptoms |
 | Once per day | daily_logs |
 | At a moment | symptom_entries, meals, bowel_entries, workouts (activity), med_doses |
-| Lasts a while | medications, periods, lab_reports, lab_results |
+| Lasts a while | medications, periods, lab_reports, lab_results, lab_uploads |
 | Chat + output | messages, insights, doctor_questions, doctor_visits |
 | Sign-in | sign_in_tokens, auth_sessions |
 
@@ -812,8 +816,6 @@ Known gaps, deliberately left until there is somewhere real to launch:
   retention is needed, before any real person's message or report is sent.
 - Lab report PDFs encrypted at rest, and backed up, wherever they're kept.
   For now they're plain files readable only by the app.
-- An upload count that survives deletes. Today deleting a report frees its
-  place in the daily limit, so uploading and deleting over and over isn't capped.
 - An API key for the server. The `ant auth login` sign-in is for developer machines.
 - A real email provider (new dependency), sending from a background job so
   response times don't hint at which emails have accounts.
