@@ -24,6 +24,21 @@ test("asking for a link says the same thing whether or not there's an account", 
   expect(calls).toEqual([{ method: "POST", path: "/auth/sign-in", body: { email: "made-up@example.com" } }]);
 });
 
+test("a network that asked for too many links is told to wait, and the email stays", async () => {
+  fakeApi({ "POST /auth/sign-in": { status: 429, body: { detail: "made-up detail the page never shows" } } });
+  renderAt("/sign-in");
+
+  await userEvent.type(screen.getByLabelText("Email"), "made-up@example.com");
+  await userEvent.click(screen.getByRole("button", { name: "Email me a link" }));
+
+  expect(await screen.findByRole("alert")).toHaveProperty(
+    "textContent",
+    "Too many sign-in requests from this network. Please try again in an hour.",
+  );
+  expect(screen.getByLabelText("Email")).toHaveProperty("value", "made-up@example.com");
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
 test("a link's token is sent once and the address leaves the history", async () => {
   const calls = fakeApi({
     "POST /auth/verify": { status: 200, body: USER },

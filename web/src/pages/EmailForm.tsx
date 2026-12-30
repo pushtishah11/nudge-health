@@ -5,6 +5,11 @@ import { useState, type FormEvent } from "react";
 import { ApiError } from "../api/client";
 import { errorText } from "../errors";
 
+// The API refuses a network that has asked for too many links this hour
+// (app/sign_in_limit.py), whatever the email, so this never says whether
+// the email has an account either.
+const TOO_MANY_LINKS = "Too many sign-in requests from this network. Please try again in an hour.";
+
 type Props = {
   button: string;
   send: (email: string) => Promise<unknown>;
@@ -27,13 +32,16 @@ export function EmailForm({ button, send, sent }: Props) {
       await send(email);
       setState("sent");
     } catch (failure) {
+      // The email stays in the box, to send again later.
       setState("idle");
-      setError(
-        failure instanceof ApiError && failure.status === 422
-          ? "That doesn't look like an email address."
-          : errorText(failure),
-      );
+      setError(problemWith(failure));
     }
+  }
+
+  function problemWith(failure: unknown): string {
+    if (failure instanceof ApiError && failure.status === 422) return "That doesn't look like an email address.";
+    if (failure instanceof ApiError && failure.status === 429) return TOO_MANY_LINKS;
+    return errorText(failure);
   }
 
   if (state === "sent") {

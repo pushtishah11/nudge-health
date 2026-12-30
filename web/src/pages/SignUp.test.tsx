@@ -39,6 +39,19 @@ test("an address the API refuses gets a plain message, and the form stays", asyn
   expect(screen.getByRole("button", { name: "Email me a link" })).toHaveProperty("disabled", false);
 });
 
+test("a network that asked for too many links is told to wait, and the email stays", async () => {
+  fakeApi({ "POST /auth/sign-up": { status: 429, body: { detail: "made-up detail the page never shows" } } });
+
+  await signUpAs("made-up@example.com");
+
+  expect(await screen.findByRole("alert")).toHaveProperty(
+    "textContent",
+    "Too many sign-in requests from this network. Please try again in an hour.",
+  );
+  expect(screen.getByLabelText("Email")).toHaveProperty("value", "made-up@example.com");
+  expect(screen.getByRole("button", { name: "Email me a link" })).toHaveProperty("disabled", false);
+});
+
 test("any other failure gets the general message", async () => {
   fakeApi({ "POST /auth/sign-up": { status: 500 } });
 
