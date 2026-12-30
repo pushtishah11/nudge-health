@@ -1,7 +1,7 @@
 """Every model file is imported here, so importing app.models registers
 all tables on Base.metadata. Alembic relies on this to see every table."""
 
-from app.models.auth import AuthSession, SignInToken
+from app.models.auth import AuthSession, LinkRequest, SignInToken
 from app.models.chat import DoctorQuestion, DoctorVisit, Insight, Message
 from app.models.daily import DailyLog
 from app.models.lasting import LabReport, LabResult, LabUpload, Medication, Period
@@ -18,6 +18,7 @@ __all__ = [
     "LabReport",
     "LabResult",
     "LabUpload",
+    "LinkRequest",
     "Meal",
     "MedDose",
     "Medication",

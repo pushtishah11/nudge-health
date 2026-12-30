@@ -13,6 +13,9 @@ bare account (no consent yet) and sends the same kind of link. For an email
 that already has an account it just sends a link, with the same answer, so
 signing up can't be used to find out who has an account either.
 
+Both are limited per network as well as per email (app/sign_in_limit.py):
+past the limit the answer is 429, whatever the email.
+
 GET /auth/me says who is signed in; POST /auth/sign-out ends the session.
 """
 
@@ -20,9 +23,10 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, HTTPException, Response, status
+from fastapi import APIRouter, Cookie, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
+from app import sign_in_limit
 from app.api.deps import SessionDep, SignedInUser
 from app.auth import (
     SESSION_COOKIE,
@@ -69,7 +73,8 @@ class UserOut(BaseModel):
 
 
 @router.post("/sign-in", status_code=status.HTTP_202_ACCEPTED)
-def request_sign_in_link(body: SignInRequest, session: SessionDep) -> dict[str, str]:
+def request_sign_in_link(body: SignInRequest, request: Request, session: SessionDep) -> dict[str, str]:
+    _limit_network(session, request)
     user = find_user_by_email(session, body.email)
     if user is not None:
         _send_link(session, user)
@@ -77,7 +82,8 @@ def request_sign_in_link(body: SignInRequest, session: SessionDep) -> dict[str, 
 
 
 @router.post("/sign-up", status_code=status.HTTP_202_ACCEPTED)
-def sign_up(body: SignUpRequest, session: SessionDep) -> dict[str, str]:
+def sign_up(body: SignUpRequest, request: Request, session: SessionDep) -> dict[str, str]:
+    _limit_network(session, request)
     # Checked before looking anything up, so the answer can't depend on
     # whether the email already has an account.
     if not is_known_timezone(body.timezone):
@@ -142,6 +148,19 @@ def clear_session_cookie(response: Response) -> None:
         secure=settings.environment != "development",
         samesite="lax",
     )
+
+
+def _limit_network(session: SessionDep, request: Request) -> None:
+    """Refuse once this network has asked for too many links this hour.
+    Checked first, so the answer never depends on the email."""
+    address = request.client.host if request.client else None
+    if not sign_in_limit.allow(session, address, datetime.now(UTC)):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Too many sign-in requests from this network. Please try again in an hour.",
+        )
+    # Counted even when the email has no account, which sends nothing.
+    session.commit()
 
 
 def _send_link(session: SessionDep, user: User) -> None:

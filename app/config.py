@@ -7,7 +7,7 @@ instead of failing later with a confusing error.
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -43,6 +43,18 @@ class Settings(BaseSettings):
 
     # The folder uploaded lab report PDFs are kept in. Kept out of git.
     lab_files_dir: Path = Path("lab_files")
+
+    # Scrambles each network's address before it's stored for the sign-in
+    # limit, so a copy of the database can't be read back into addresses.
+    # Any long random text, e.g. from `python -c "import secrets;
+    # print(secrets.token_hex(32))"`. Required outside development.
+    network_key: SecretStr | None = None
+
+    @model_validator(mode="after")
+    def _network_key_outside_development(self) -> "Settings":
+        if self.environment != "development" and self.network_key is None:
+            raise ValueError("NETWORK_KEY must be set outside development")
+        return self
 
 
 settings = Settings()
