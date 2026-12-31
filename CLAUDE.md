@@ -675,10 +675,12 @@ Postgres. Three kinds of data: once per day, at a moment, and lasts a while.
 | At a moment | symptom_entries, meals, bowel_entries, workouts (activity), med_doses |
 | Lasts a while | medications, periods, lab_reports, lab_results, lab_uploads |
 | Chat + output | messages, insights, doctor_questions, doctor_visits |
-| Sign-in | sign_in_tokens, auth_sessions |
+| Sign-in | sign_in_tokens, auth_sessions, link_requests |
 
 \* Global tables, shared by everyone. Every other table except `users` has a
-`user_id`, and every query on those tables filters by it.
+`user_id`, and every query on those tables filters by it. The one
+exception is `link_requests`, which belongs to no one on purpose (see Code
+conventions); `tests/test_schema.py` names it.
 
 Rules that are easy to get wrong:
 
@@ -722,6 +724,7 @@ Rules that are easy to get wrong:
 ```
 app/
   auth.py     sign-in link tokens and sessions (hashing, expiry, revoking)
+  sign_in_limit.py how many sign-in links one network may ask for
   email.py    sending emails; EMAIL_BACKEND decides how
   dates.py    the user's local day (never use UTC's date for a "day")
   nudge.py    the evening nudge: who's due, and asking them
@@ -764,6 +767,20 @@ Create a folder when its first real file arrives, not before.
 - Sign-in is by emailed link. Routes get the user from `app/api/deps.py`, which
   reads the session cookie. Tokens are stored only as
   SHA-256 hashes; links last 15 minutes and work once, sessions last 30 days.
+- Links are limited twice. Each email gets 5 an hour (`app/auth.py`): past
+  that nothing is sent, with the same answer. Each network gets 20 sign-in
+  and sign-up requests an hour (`app/sign_in_limit.py`), checked before the
+  email is looked at, so every request counts whether or not the email has
+  an account; past that the answer is 429 with fixed text, and the sign-in
+  and sign-up pages say "Too many sign-in requests from this network.
+  Please try again in an hour." A network is an IPv4 address, or an IPv6
+  /64. It's generous because many phones can share one address. A refused
+  request isn't counted, so waiting is enough.
+- A network is stored only as an HMAC with `NETWORK_KEY`, never as the
+  address: a plain hash of every IPv4 address takes minutes to match. The
+  app won't start outside development without the key. Rows go after an
+  hour, in `link_requests`, which has no `user_id`, since linking a request
+  to an account would say which emails have one.
 - Sign-up creates a bare account and sends a link; consent is recorded at onboarding,
   after the link proves the person owns the email. Data routes use `CurrentUser`,
   which also requires consent (403 until then). Only routes that must work before
@@ -819,7 +836,10 @@ Known gaps, deliberately left until there is somewhere real to launch:
 - An API key for the server. The `ant auth login` sign-in is for developer machines.
 - A real email provider (new dependency), sending from a background job so
   response times don't hint at which emails have accounts.
-- A per-IP limit on sign-up and sign-in requests.
+- The real address behind the host's proxy. The sign-in limit reads the
+  address the request came from, so behind a proxy everyone would share
+  one limit: run uvicorn with `--forwarded-allow-ips` set to the proxy, and
+  set `NETWORK_KEY`.
 - A cleanup job for accounts that never verify (they hold no health data).
 - Deleting an account confirmed by an emailed link, not only typed words,
   since a session lasts 30 days and a shared computer could be signed in.
