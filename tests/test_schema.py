@@ -14,6 +14,11 @@ from app.db import Base
 
 # Shared by everyone, so they have no user_id. Anything else must have one.
 GLOBAL_TABLES = {"users", "packs", "symptoms"}
+# Belongs to no one on purpose: requests for sign-in links, counted by
+# scrambled network whether or not the email has an account, so linking them
+# to a user would say which emails do (app/sign_in_limit.py). Deleted after
+# an hour.
+NOBODYS_TABLES = {"link_requests"}
 
 
 @pytest.fixture(scope="module")
@@ -33,7 +38,7 @@ def test_database_has_exactly_the_model_tables(database):
 
 
 def test_every_table_except_global_ones_belongs_to_a_user(database):
-    user_tables = set(Base.metadata.tables) - GLOBAL_TABLES
+    user_tables = set(Base.metadata.tables) - GLOBAL_TABLES - NOBODYS_TABLES
 
     # A table fails if it has no user_id, or if its user_id doesn't point at
     # users with ON DELETE CASCADE (deleting a user must delete their data).

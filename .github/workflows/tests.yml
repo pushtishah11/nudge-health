@@ -28,6 +28,9 @@ jobs:
     env:
       # 5432 here, not 5433: nothing else runs on GitHub's machine.
       DATABASE_URL: postgresql+psycopg://nudge:nudge@localhost:5432/nudge
+      # Made up: the app won't start outside development without one, and
+      # nothing here is real.
+      NETWORK_KEY: made-up-key-for-ci
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

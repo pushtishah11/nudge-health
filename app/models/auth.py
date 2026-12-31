@@ -1,4 +1,5 @@
-"""Sign-in: one-time sign-in link tokens, and the sessions they start.
+"""Sign-in: one-time sign-in link tokens, the sessions they start, and the
+requests for links counted by network.
 
 Both tables store only a SHA-256 hash of each token, never the token itself.
 The raw token exists only in the email link or the browser cookie, so a
@@ -50,3 +51,20 @@ class AuthSession(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # Set on sign-out. A revoked session never works again.
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class LinkRequest(Base):
+    """One request for a sign-in or sign-up link, counted by the network it
+    came from, so one network can't ask for links without end.
+
+    It has no user_id: it's counted whether or not the email has an account,
+    so the limit can't tell anyone which emails do. The network is stored
+    only scrambled with a secret key (app/sign_in_limit.py), and rows are
+    deleted after an hour, once they no longer count.
+    """
+
+    __tablename__ = "link_requests"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    network_hash: Mapped[str] = mapped_column(index=True)
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
