@@ -3,7 +3,7 @@ rolled-back transaction. The day rules are in tests/test_settings.py and
 tests/test_tracking.py; this is about the request, the answer and who sees
 what."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -152,6 +152,8 @@ def _set_up_user(session, pack: str, symptoms: list[str]) -> User:
     pack_id = session.scalar(select(Pack.id).where(Pack.key == pack))
     status = "suspected" if pack == "pcos" else "diagnosed"
     session.add(UserPack(user_id=user.id, pack_id=pack_id, status=status))
-    start_tracking(session, user.id, symptoms, on=local_today("Asia/Kolkata"))
+    # Set up a week ago, so tracking has begun on today's date in every time
+    # zone a test moves them to: New York's today can be India's yesterday.
+    start_tracking(session, user.id, symptoms, on=local_today("Asia/Kolkata") - timedelta(days=7))
     session.flush()
     return user
