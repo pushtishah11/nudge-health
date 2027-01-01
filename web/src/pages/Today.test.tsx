@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import type { Message } from "../api/messages";
 import { fakeApi, renderAt } from "../test/helpers";
-import { CANT_READ, CHECK_FIRST, MAX_LENGTH, TOO_MANY } from "./Today";
+import { CANT_READ, CHECK_FIRST, HINT, MAX_LENGTH, TOO_MANY } from "./Today";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -154,6 +154,18 @@ test("what's sent is exactly what was typed", async () => {
 
   await screen.findByText("Got it.");
   expect(calls.find((c) => c.method === "POST")?.body).toEqual({ text: "  thoda bloating, energy 3  " });
+});
+
+test("the box says what to write, and Enter makes a new line rather than sending", async () => {
+  const calls = fakeApi({ ...ME, "GET /messages": { status: 200, body: [] } });
+  renderAt("/");
+  await screen.findByText(/No messages yet/);
+
+  expect(box().getAttribute("placeholder")).toBe(HINT);
+  await type("Lunch mein dal chawal{Enter}Thoda bloating");
+
+  expect(box()).toHaveProperty("value", "Lunch mein dal chawal\nThoda bloating");
+  expect(calls.some((c) => c.method === "POST")).toBe(false);
 });
 
 test("an empty box can't be sent, and the box holds at most what the API takes", async () => {
