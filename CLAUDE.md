@@ -383,18 +383,30 @@ symptoms, trouble swallowing, repeated vomiting.
 
 - A person can download everything stored about them, and delete their
   account with everything in it (`app/api/account.py`). Anyone signed in
-  can do both, set up or not.
+  can download it or ask to delete it, set up or not.
 - `GET /account/export` (`app/users/export.py`) copies every table with a
   `user_id`, row by row and column by column as stored, minus the
   `user_id`. The tables are read from the schema, so a new one is in the
-  copy without being added anywhere. Only the sign-in secrets
-  (`sign_in_tokens`, `auth_sessions`) are left out (`LEFT_OUT`). Ids are
+  copy without being added anywhere. Only the link and session secrets
+  (`sign_in_tokens`, `auth_sessions`, `delete_tokens`) are left out
+  (`LEFT_OUT`). Ids are
   kept so rows can be followed to each other, and the shared symptoms and
   packs the rows point at are added with their names. Lab numbers stay
   text, so every digit is kept. PDFs aren't in it: each downloads from
   Labs. It's sent as a file named `nudge-data.json`, no-store, nosniff.
-- `DELETE /account` needs `{"confirm": "delete my account"}`, exactly.
-  `delete_account` (`app/users/accounts.py`) deletes the user row, and every
+- Deleting takes an emailed link, so a computer left signed in (a session
+  lasts 30 days) isn't enough to delete someone's account.
+  `POST /account/delete-link` needs `{"confirm": "delete my account"}`,
+  exactly, and only emails a link (`app/users/delete_links.py`). The link
+  opens the dashboard's delete page, whose button sends its token to
+  `POST /account/delete`; a button, because email scanners open links.
+  The link alone is enough, signed in or not, since whoever has the email
+  could sign in with it anyway. It works like a sign-in link (hash only,
+  15 minutes, once), but is kept in `delete_tokens`, so neither kind can
+  stand in for the other. Each person gets 5 an hour of their own, so
+  asking for them can't use up their sign-in links; past that the answer
+  is 429 with fixed text, since only someone signed in can ask.
+- `delete_account` (`app/users/accounts.py`) deletes the user row, and every
   table holding their data deletes with it on cascade, in one statement:
   there's no list of tables to forget one in. The lab PDFs are removed only
   after the commit, so a failed delete never leaves a report without its
@@ -601,9 +613,13 @@ symptoms, trouble swallowing, repeated vomiting.
   today follows at once.
   Below it, Your data: "Download my data" is a plain link to the export,
   so the browser saves the file and no script holds the data. Deleting
-  says what it deletes and what it can't reach, waits until "delete my
-  account" is typed, then replaces the page with sign-in, which says the
-  account was deleted (only when it was).
+  says what it deletes, what it can't reach and that it takes an emailed
+  link, waits until "delete my account" is typed, then asks for the link
+  and says to check email. The link opens `/delete-account`, outside the
+  gate, which says the same and deletes only when its button is pressed,
+  then replaces the page with sign-in, which says the account was deleted
+  (only when it was). A used or expired link points to Settings for a new
+  one.
 - A failure that means the page is out of date (a question, pattern, lab
   report, period, medicine or visit that's gone, a draft or upload dealt
   with elsewhere) reloads it rather than showing an error.
@@ -675,7 +691,7 @@ Postgres. Three kinds of data: once per day, at a moment, and lasts a while.
 | At a moment | symptom_entries, meals, bowel_entries, workouts (activity), med_doses |
 | Lasts a while | medications, periods, lab_reports, lab_results, lab_uploads |
 | Chat + output | messages, insights, doctor_questions, doctor_visits |
-| Sign-in | sign_in_tokens, auth_sessions, link_requests |
+| Sign-in | sign_in_tokens, auth_sessions, link_requests, delete_tokens |
 
 \* Global tables, shared by everyone. Every other table except `users` has a
 `user_id`, and every query on those tables filters by it. The one
@@ -725,7 +741,7 @@ Rules that are easy to get wrong:
 app/
   auth.py     sign-in link tokens and sessions (hashing, expiry, revoking)
   sign_in_limit.py how many sign-in links one network may ask for
-  email.py    sending emails; EMAIL_BACKEND decides how
+  email.py    sending emails (sign-in and delete links); EMAIL_BACKEND decides how
   dates.py    the user's local day (never use UTC's date for a "day")
   nudge.py    the evening nudge: who's due, and asking them
   doctor_visits.py reading doctor visits, split into still to come and had
@@ -734,8 +750,8 @@ app/
   tracking.py which symptoms each user tracks, on which days
   trends.py   day-by-day facts for the trends charts
   users/      accounts, the choices setup and settings share, onboarding,
-              settings, deleting unfinished sign-ups, and the local
-              create-user command
+              settings, links that delete an account, deleting unfinished
+              sign-ups, and the local create-user command
   demo/       the made-up demo account: her days, her records, making it
   models/     tables, one file per group
   api/        routes, plus deps.py (database session, current user)
@@ -850,5 +866,3 @@ Known gaps, deliberately left until there is somewhere real to launch:
   address the request came from, so behind a proxy everyone would share
   one limit: run uvicorn with `--forwarded-allow-ips` set to the proxy, and
   set `NETWORK_KEY`.
-- Deleting an account confirmed by an emailed link, not only typed words,
-  since a session lasts 30 days and a shared computer could be signed in.

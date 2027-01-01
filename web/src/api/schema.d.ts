@@ -21,7 +21,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/account": {
+    "/account/delete-link": {
         parameters: {
             query?: never;
             header?: never;
@@ -30,9 +30,26 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post?: never;
-        /** Delete My Account */
-        delete: operations["delete_my_account_account_delete"];
+        /** Ask For Delete Link */
+        post: operations["ask_for_delete_link_account_delete_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/account/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete With Link */
+        post: operations["delete_with_link_account_delete_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -872,6 +889,11 @@ export interface components {
              * @constant
              */
             confirm: "delete my account";
+        };
+        /** DeleteWithLinkIn */
+        DeleteWithLinkIn: {
+            /** Token */
+            token: string;
         };
         /** DoseDay */
         DoseDay: {
@@ -1769,7 +1791,7 @@ export interface operations {
             };
         };
     };
-    delete_my_account_account_delete: {
+    ask_for_delete_link_account_delete_link_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -1781,6 +1803,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DeleteAccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_with_link_account_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteWithLinkIn"];
             };
         };
         responses: {

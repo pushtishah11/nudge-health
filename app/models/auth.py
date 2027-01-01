@@ -1,7 +1,7 @@
-"""Sign-in: one-time sign-in link tokens, the sessions they start, and the
-requests for links counted by network.
+"""Sign-in: one-time sign-in link tokens, the sessions they start, the
+requests for links counted by network, and the links that delete an account.
 
-Both tables store only a SHA-256 hash of each token, never the token itself.
+The token tables store only a SHA-256 hash of each token, never the token itself.
 The raw token exists only in the email link or the browser cookie, so a
 copy of the database can't be used to sign in as anyone.
 """
@@ -51,6 +51,28 @@ class AuthSession(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # Set on sign-out. A revoked session never works again.
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DeleteToken(Base):
+    """The token inside an emailed link that deletes an account.
+
+    A table of its own, not a kind of sign-in token, so a delete link can
+    never sign anyone in and a sign-in link can never delete an account.
+    It needs no "used" mark: using it deletes the account, and the row with it.
+    """
+
+    __tablename__ = "delete_tokens"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    token_hash: Mapped[str] = mapped_column(unique=True)
+    # Also what the "delete links per hour" limit counts.
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class LinkRequest(Base):

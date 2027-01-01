@@ -52,13 +52,13 @@
         }
       }
     },
-    "/account": {
-      "delete": {
+    "/account/delete-link": {
+      "post": {
         "tags": [
           "account"
         ],
-        "summary": "Delete My Account",
-        "operationId": "delete_my_account_account_delete",
+        "summary": "Ask For Delete Link",
+        "operationId": "ask_for_delete_link_account_delete_link_post",
         "parameters": [
           {
             "name": "nudge_session",
@@ -86,6 +86,51 @@
               }
             }
           }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Ask For Delete Link Account Delete Link Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/account/delete": {
+      "post": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Delete With Link",
+        "operationId": "delete_with_link_account_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteWithLinkIn"
+              }
+            }
+          },
+          "required": true
         },
         "responses": {
           "204": {
@@ -3350,6 +3395,21 @@
           "confirm"
         ],
         "title": "DeleteAccountIn"
+      },
+      "DeleteWithLinkIn": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Token"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "DeleteWithLinkIn"
       },
       "DoseDay": {
         "properties": {
