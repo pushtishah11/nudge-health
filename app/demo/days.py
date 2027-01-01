@@ -2,9 +2,9 @@
 
 Made-up data for the demo account, never a real person's. Every day comes
 from one fixed random seed, so the demo is the same each time it's made,
-and a couple of patterns are built in so Patterns has something to find:
+and three patterns are built in so Patterns has something to find:
 bloating more often on days with dairy, and on days rated 4 or 5 for
-stress. Each message says exactly what its draft holds, as a real
+stress, and fatigue more often during her periods. Each message says exactly what its draft holds, as a real
 check-in's would, half in English and half in Hinglish. She also says when
 a period starts and ends, and whether she took her medicines, so those go
 through chat too.
@@ -120,6 +120,11 @@ def _period_on(index: int) -> PeriodSaid | None:
     return None
 
 
+def _in_period(index: int) -> bool:
+    # Every day of a period, read from the periods she records, so the two agree.
+    return any(start <= index < start + PERIOD_DAYS for start in PERIOD_STARTS)
+
+
 def _day(rng: random.Random, day: date, index: int, period: PeriodSaid | None) -> CheckIn:
     voice = rng.choice(["english", "hinglish"])
     meals = [
@@ -134,11 +139,12 @@ def _day(rng: random.Random, day: date, index: int, period: PeriodSaid | None) -
     sleep = Decimal(rng.choice(["5.5", "6", "6.5", "7", "7", "7.5", "8", "8.5"]))
 
     # The built-in patterns, and some symptoms that come and go on their own.
+    during_period = _in_period(index)
     chances = {
         "bloating": 0.12 + (0.5 if MealTag.DAIRY in tags else 0) + (0.25 if stress >= 4 else 0),
         "gas": 0.2,
         "acidity": 0.1 + (0.15 if MealTag.SPICY in tags else 0),
-        "fatigue": 0.1 + (0.35 if energy <= 2 else 0),
+        "fatigue": 0.1 + (0.35 if energy <= 2 else 0) + (0.4 if during_period else 0),
         "headache": 0.08 + (0.2 if sleep < 6.5 else 0),
         "acne": 0.15,
         "feeling_cold": 0.1,

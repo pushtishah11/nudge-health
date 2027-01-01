@@ -18,7 +18,7 @@ from app.medications import recorded_medications
 from app.periods import recorded_periods
 from app.summary.build import build_summary
 from app.demo.make import DAYS, EMAIL, main, make_demo, replace_demo
-from app.insights import meal_tags, stress
+from app.insights import meal_tags, period, stress
 from app.insights.refresh import refresh
 from app.models import DailyLog, DoctorQuestion, MedDose, Medication, Message, User
 from app.models.chat import Direction, DraftStatus
@@ -101,6 +101,7 @@ def test_patterns_finds_what_was_built_in(session, kiara):
 
     assert (meal_tags.TYPE, "bloating+dairy") in found
     assert (stress.TYPE, "bloating+stress") in found
+    assert (period.TYPE, "fatigue+period") in found
 
 
 def test_it_is_the_same_every_time(session, kiara):
