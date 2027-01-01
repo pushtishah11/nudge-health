@@ -184,11 +184,24 @@ export function Today() {
             </Fragment>
           ))}
           {reading !== null && (
-            <li className="from-you">
-              <p className="who">You</p>
-              <p className="body">{reading}</p>
-              <p role="status">Reading your message…</p>
-            </li>
+            <>
+              <li className="from-you">
+                <p className="who">You</p>
+                <p className="body">{reading}</p>
+              </li>
+              {/* Nudge's side while it reads: three dots to see, and the
+                  words for screen readers. */}
+              <li className="from-nudge reading">
+                <span className="dots" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </span>
+                <p role="status" className="visually-hidden">
+                  Reading your message…
+                </p>
+              </li>
+            </>
           )}
         </ol>
       )}

@@ -376,6 +376,49 @@ ol.conversation p {
   margin: 0.2rem 0;
 }
 
+/* While a message is read: three dots in Nudge's bubble. They rise and
+   fall in turn only for people who haven't asked for less motion. */
+span.dots {
+  display: flex;
+  gap: 0.3rem;
+  padding: 0.45rem 0.1rem;
+}
+
+span.dots span {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--quiet);
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  span.dots span {
+    animation: reading 1.2s ease-in-out infinite;
+  }
+
+  span.dots span:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+
+  span.dots span:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+
+@keyframes reading {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 0.9;
+    transform: translateY(-0.2rem);
+  }
+}
+
 ol.conversation .who,
 ol.conversation .draft-status {
   font-size: 0.8rem;

@@ -148,7 +148,9 @@ test("a sent message shows while it's read, then the answer replaces it", async 
   await userEvent.click(sendButton());
 
   expect(screen.getByRole("status").textContent).toBe("Reading your message…");
-  expect(items()[0]).toContain("Rajma chawal for lunch, bloated after");
+  // Nudge's side reads, in a bubble of its own after the message.
+  expect(items()).toEqual(["YouRajma chawal for lunch, bloated after", "Reading your message…"]);
+  expect(conversation().getByRole("status").closest("li")?.classList.contains("from-nudge")).toBe(true);
   expect(sendButton()).toHaveProperty("disabled", true);
 
   answer(new Response(JSON.stringify({ message: sentBack, reply: reply("Got it. Anything to fix before I save it?") }), { status: 201 }));
