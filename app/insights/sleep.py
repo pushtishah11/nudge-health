@@ -21,7 +21,7 @@ from decimal import Decimal
 
 from app.insights.compare import count, difference, passes
 from app.insights.days import Day
-from app.insights.finding import Finding
+from app.insights.finding import Finding, as_labels
 from app.packs import SYMPTOM_LABELS
 
 TYPE = "symptom_with_sleep"
@@ -72,12 +72,23 @@ def _sentence(key: str, counts: dict[str, int], *, who: str) -> str:
 
 def _compared(key: str, counts: dict[str, int], who: str) -> str:
     label = SYMPTOM_LABELS.get(key, key.replace("_", " ").capitalize())
-    middle = _hours(counts["middle_tenths"])
+    shorter, longer = _sides(counts, who)
     return (
-        f"{label} on {counts['symptom_with']} of the {counts['days_with']} days after {who} slept "
-        f"under {middle}, and on {counts['symptom_without']} of the {counts['days_without']} days "
-        f"after {who} slept {middle} or more."
+        f"{label} on {counts['symptom_with']} of the {counts['days_with']} {shorter}, "
+        f"and on {counts['symptom_without']} of the {counts['days_without']} {longer}."
     )
+
+
+def _sides(counts: dict[str, int], who: str) -> tuple[str, str]:
+    middle = _hours(counts["middle_tenths"])
+    return f"days after {who} slept under {middle}", f"days after {who} slept {middle} or more"
+
+
+def sides(subject: str, counts: dict[str, int]) -> tuple[str, str]:
+    """The two kinds of day compared, as the sentence on Patterns names
+    them, for the labels of its bars: the sentence's own words, so the two
+    can't say different things."""
+    return as_labels(_sides(counts, "you"))
 
 
 def _hours(tenths: int) -> str:

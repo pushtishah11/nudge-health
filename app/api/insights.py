@@ -11,35 +11,50 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Response, status
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, SessionDep
 from app.api.doctor_questions import QuestionOut
-from app.insights.refresh import QUESTIONS, refresh
+from app.insights.refresh import QUESTIONS, SIDES, refresh
 from app.models import DoctorQuestion, Insight, User
 
 router = APIRouter(prefix="/insights", tags=["insights"])
 
 
 class InsightOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id: uuid.UUID
     type: str
     # The sentence to show, counts included.
     text: str
     # The numbers behind it, e.g. {"days_with": 11, "symptom_with": 8, ...}.
     counts: dict[str, Any]
+    # The two kinds of day compared, in the sentence's own words, to label
+    # its counts: days_with and symptom_with, then days_without and
+    # symptom_without. Worked out when read, like the doctor question.
+    side_with: str
+    side_without: str
 
 
 @router.get("", response_model=list[InsightOut])
-def list_insights(user: CurrentUser, session: SessionDep) -> list[Insight]:
+def list_insights(user: CurrentUser, session: SessionDep) -> list[InsightOut]:
     """Possible patterns from the last 90 days, biggest difference first.
     Dismissed ones are left out."""
     shown = refresh(session, user)
     session.commit()
-    return shown
+    return [_out(insight) for insight in shown]
+
+
+def _out(insight: Insight) -> InsightOut:
+    side_with, side_without = SIDES[insight.type](insight.subject, insight.counts)
+    return InsightOut(
+        id=insight.id,
+        type=insight.type,
+        text=insight.text,
+        counts=insight.counts,
+        side_with=side_with,
+        side_without=side_without,
+    )
 
 
 @router.post("/{insight_id}/dismiss", status_code=status.HTTP_204_NO_CONTENT)

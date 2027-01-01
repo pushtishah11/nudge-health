@@ -4133,6 +4133,14 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Counts"
+          },
+          "side_with": {
+            "type": "string",
+            "title": "Side With"
+          },
+          "side_without": {
+            "type": "string",
+            "title": "Side Without"
           }
         },
         "type": "object",
@@ -4140,7 +4148,9 @@
           "id",
           "type",
           "text",
-          "counts"
+          "counts",
+          "side_with",
+          "side_without"
         ],
         "title": "InsightOut"
       },

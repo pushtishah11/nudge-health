@@ -15,7 +15,14 @@ const USER = { id: "u1", email: "made-up@example.com", name: "Asha", timezone: "
 const ME = { "GET /auth/me": { status: 200, body: USER } };
 
 function insight(id: string, text: string): Insight {
-  return { id, type: "symptom_with_meal_tag", text, counts: {} };
+  return {
+    id,
+    type: "symptom_with_meal_tag",
+    text,
+    counts: {},
+    side_with: "Days you logged dairy",
+    side_without: "Days you logged meals without it",
+  };
 }
 const dairy = insight(
   "i1",

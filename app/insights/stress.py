@@ -13,7 +13,7 @@ says cause or trigger.
 
 from app.insights.compare import count, difference, passes
 from app.insights.days import Day
-from app.insights.finding import Finding
+from app.insights.finding import Finding, as_labels
 from app.packs import SYMPTOM_LABELS
 
 TYPE = "symptom_with_stress"
@@ -53,12 +53,23 @@ def _sentence(key: str, counts: dict[str, int], window_days: int, *, who: str, w
     their own voice ("I", "my") on the summary. One sentence, so the two
     can't differ in anything but the voice."""
     label = SYMPTOM_LABELS.get(key, key.replace("_", " ").capitalize())
+    rated_high, rated_low = _sides(who, whose)
     return (
         f"In the last {window_days} days: {label} on {counts['symptom_with']} of the "
-        f"{counts['days_with']} days {who} rated {whose} stress 4 or 5, and on "
-        f"{counts['symptom_without']} of the {counts['days_without']} days {who} rated it "
-        f"1 to 3. A possible pattern, not proof."
+        f"{counts['days_with']} {rated_high}, and on {counts['symptom_without']} of the "
+        f"{counts['days_without']} {rated_low}. A possible pattern, not proof."
     )
+
+
+def _sides(who: str, whose: str) -> tuple[str, str]:
+    return f"days {who} rated {whose} stress 4 or 5", f"days {who} rated it 1 to 3"
+
+
+def sides(subject: str, counts: dict[str, int]) -> tuple[str, str]:
+    """The two kinds of day compared, as the sentence on Patterns names
+    them, for the labels of its bars: the sentence's own words, so the two
+    can't say different things."""
+    return as_labels(_sides("you", "your"))
 
 
 def in_my_words(subject: str, counts: dict[str, int]) -> str:

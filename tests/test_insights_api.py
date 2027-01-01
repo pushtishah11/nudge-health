@@ -42,6 +42,10 @@ def test_insights_are_listed_with_their_counts(client, auth_headers, user):
     assert insight["type"] == "symptom_with_meal_tag"
     assert insight["text"].startswith("In the last 90 days: Bloating on 5 of the 5 days you logged dairy")
     assert insight["counts"]["days_without"] == 5
+    # The two kinds of day, to label the counts on Patterns.
+    assert (insight["side_with"], insight["side_without"]) == (
+        "Days you logged dairy", "Days you logged meals without it"
+    )
 
 
 def test_no_check_ins_no_insights(client, auth_headers, session):

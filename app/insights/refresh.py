@@ -36,6 +36,14 @@ QUESTIONS = {
     sleep.TYPE: sleep.question,
     period.TYPE: period.question,
 }
+# Every insight type's two kinds of day, as labels for its bars on Patterns:
+# (subject, counts) -> (first, second).
+SIDES = {
+    meal_tags.TYPE: meal_tags.sides,
+    stress.TYPE: stress.sides,
+    sleep.TYPE: sleep.sides,
+    period.TYPE: period.sides,
+}
 # Every insight type's sentence in the person's own voice, for the summary:
 # (subject, counts) -> text.
 IN_MY_WORDS = {

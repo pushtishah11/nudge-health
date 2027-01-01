@@ -18,7 +18,7 @@ or trigger, and nothing here predicts a period.
 
 from app.insights.compare import count, difference, passes
 from app.insights.days import Day
-from app.insights.finding import Finding
+from app.insights.finding import Finding, as_labels
 from app.packs import SYMPTOM_LABELS
 
 TYPE = "symptom_during_period"
@@ -63,10 +63,22 @@ def _sentence(key: str, counts: dict[str, int], *, who: str) -> str:
 
 def _compared(key: str, counts: dict[str, int], who: str) -> str:
     label = SYMPTOM_LABELS.get(key, key.replace("_", " ").capitalize())
+    during, other = _sides(who)
     return (
-        f"{label} on {counts['symptom_with']} of the {counts['days_with']} days in a period {who} "
-        f"recorded, and on {counts['symptom_without']} of the {counts['days_without']} other days."
+        f"{label} on {counts['symptom_with']} of the {counts['days_with']} {during}, "
+        f"and on {counts['symptom_without']} of the {counts['days_without']} {other}."
     )
+
+
+def _sides(who: str) -> tuple[str, str]:
+    return f"days in a period {who} recorded", "other days"
+
+
+def sides(subject: str, counts: dict[str, int]) -> tuple[str, str]:
+    """The two kinds of day compared, as the sentence on Patterns names
+    them, for the labels of its bars: the sentence's own words, so the two
+    can't say different things."""
+    return as_labels(_sides("you"))
 
 
 def in_my_words(subject: str, counts: dict[str, int]) -> str:
