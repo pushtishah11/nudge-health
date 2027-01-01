@@ -673,8 +673,10 @@ symptoms, trouble swallowing, repeated vomiting.
   A day the app refuses stops the whole demo (`DemoRefused`), naming only
   the day and why.
 - It's the same every time (one random seed), with about 1 day in 6
-  missing, half the messages in Hinglish, and two patterns built in:
-  bloating more often with dairy and on stressful days. Others turn up by
+  missing, half the messages in Hinglish, and three patterns built in:
+  bloating more often with dairy and on stressful days, and fatigue more
+  often during her periods (every day of one, read from the same
+  `PERIOD_STARTS` her periods are recorded from). Others turn up by
   chance, as they would for a real person, and every one still says it's
   a possible pattern, not proof.
 - Messages are stamped with the evening they're about, since the
