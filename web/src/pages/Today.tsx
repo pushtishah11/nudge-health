@@ -164,7 +164,11 @@ export function Today() {
                   {dayName(message.log_date)}
                 </li>
               )}
-              <MessageItem message={message} timezone={user.timezone}>
+              <MessageItem
+                message={message}
+                timezone={user.timezone}
+                continues={continuesRun(message, loaded.messages[n - 1])}
+              >
                 {message.status === "pending" && message.draft && (
                   <DraftCard
                     message={message as Message & { draft: Draft }}
@@ -216,11 +220,24 @@ export function Today() {
   );
 }
 
-function MessageItem({ message, timezone, children }: { message: Message; timezone: string; children?: ReactNode }) {
+// Messages from one side a few minutes apart read as one run, as in any
+// chat: only the first says who and when. The rest still say it to screen
+// readers, which can't see where a run starts.
+export const RUN_MINUTES = 5;
+
+function continuesRun(message: Message, before: Message | undefined): boolean {
+  if (!before || before.direction !== message.direction || before.log_date !== message.log_date) return false;
+  const apart = Date.parse(message.created_at) - Date.parse(before.created_at);
+  return apart >= 0 && apart <= RUN_MINUTES * 60_000;
+}
+
+type ItemProps = { message: Message; timezone: string; continues: boolean; children?: ReactNode };
+
+function MessageItem({ message, timezone, continues, children }: ItemProps) {
   const fromYou = message.direction === "inbound";
   return (
-    <li className={fromYou ? "from-you" : "from-nudge"}>
-      <p className="who">
+    <li className={`${fromYou ? "from-you" : "from-nudge"}${continues ? " continues" : ""}`}>
+      <p className={continues ? "who visually-hidden" : "who"}>
         {/* Which day it counts for is the line above it: a 12:30am message is under the day before. */}
         {fromYou ? "You" : "Nudge"} · {clockTime(message.created_at, timezone)}
       </p>
