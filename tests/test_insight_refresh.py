@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import select
 
 from app.insights.refresh import IN_MY_WORDS, INSIGHTS, QUESTIONS, WINDOW_DAYS, refresh
-from app.models import DailyLog, Insight, Meal, Symptom, SymptomEntry, User
+from app.models import DailyLog, Insight, Meal, Period, Symptom, SymptomEntry, User
 from app.packs.sync import sync
 from app.tracking import start_tracking
 
@@ -168,6 +168,32 @@ def test_a_sleep_pattern_is_saved_from_the_nights_given(session, user):
     assert shown.text == (
         "In the last 90 days: Acidity or heartburn on 5 of the 5 days after you slept under 7 hours, and on "
         "0 of the 6 days after you slept 7 hours or more. A possible pattern, not proof."
+    )
+
+
+def test_a_period_pattern_is_saved_from_the_periods_recorded(session, user):
+    # A period over days 0-4, with acidity each day; days 5-10 without.
+    # Someone else's period over days 5-10 changes nothing.
+    session.add(Period(user_id=user.id, start_date=TODAY - timedelta(days=4), end_date=TODAY, source="dashboard"))
+    other = _new_user(session)
+    session.add(Period(user_id=other.id, start_date=TODAY - timedelta(days=10), end_date=TODAY - timedelta(days=5),
+                       source="dashboard"))
+    for n in range(11):
+        day = TODAY - timedelta(days=n)
+        session.add(DailyLog(user_id=user.id, log_date=day, checked_in_at=datetime.now(UTC), source="dashboard"))
+        if n < 5:
+            _symptom(session, user, day, "acidity")
+    session.flush()
+
+    [shown] = refresh(session, user, today=TODAY)
+
+    assert (shown.type, shown.subject) == ("symptom_during_period", "acidity+period")
+    assert shown.counts == {
+        "days_with": 5, "symptom_with": 5, "days_without": 6, "symptom_without": 0, "window_days": 90,
+    }
+    assert shown.text == (
+        "In the last 90 days: Acidity or heartburn on 5 of the 5 days in a period you recorded, and on "
+        "0 of the 6 other days. A possible pattern, not proof."
     )
 
 
