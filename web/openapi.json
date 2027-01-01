@@ -149,58 +149,6 @@
         }
       }
     },
-    "/account": {
-      "delete": {
-        "tags": [
-          "account"
-        ],
-        "summary": "Delete My Account",
-        "operationId": "delete_my_account_account_delete",
-        "parameters": [
-          {
-            "name": "nudge_session",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Nudge Session"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DeleteAccountIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/auth/sign-in": {
       "post": {
         "tags": [

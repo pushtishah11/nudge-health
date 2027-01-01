@@ -92,12 +92,6 @@ def delete_with_link(body: DeleteWithLinkIn, session: SessionDep) -> Response:
     return _delete(session, user)
 
 
-# Deleting in one step, kept only until the dashboard asks for a link instead.
-@router.delete("", status_code=status.HTTP_204_NO_CONTENT)
-def delete_my_account(body: DeleteAccountIn, user: SignedInUser, session: SessionDep) -> Response:
-    return _delete(session, user)
-
-
 def _delete(session: SessionDep, user: User) -> Response:
     pdfs = delete_account(session, user)
     session.commit()

@@ -1,6 +1,8 @@
-// The dashboard's pages, by address. Sign-in links open /sign-in#token=...
+// The dashboard's pages, by address. Sign-in links open /sign-in#token=...,
+// and links that delete an account open /delete-account#token=...
 import { BrowserRouter, Route, Routes } from "react-router";
 
+import { DeleteAccount } from "./pages/DeleteAccount";
 import { Doctor } from "./pages/Doctor";
 import { Labs } from "./pages/Labs";
 import { NotFound } from "./pages/NotFound";
@@ -29,6 +31,8 @@ export function AppRoutes() {
     <Routes>
       <Route path="/sign-up" element={<SignUp />} />
       <Route path="/sign-in" element={<SignIn />} />
+      {/* Outside the gate: the emailed link is enough, signed in or not. */}
+      <Route path="/delete-account" element={<DeleteAccount />} />
       {/* Everything here needs a signed-in person; SignedIn sends them where they belong. */}
       <Route element={<SignedIn />}>
         <Route path="/setup" element={<Setup />} />
