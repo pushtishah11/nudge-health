@@ -214,6 +214,13 @@ symptoms, trouble swallowing, repeated vomiting.
   dairy"), for the summary, listed in `IN_MY_WORDS`. Both voices come from
   one function, so they differ only in "you" and "I". A test fails if a type
   is missing its question or its sentence in their voice.
+- Each type names its two kinds of day (`SIDES` in `refresh.py`), as labels
+  for the bars on Patterns: "Days you logged dairy", "Days you logged meals
+  without it". The sentence is built from the same two phrases, so a label
+  is always its own words, and a test checks each one appears in the
+  sentence after its count. `GET /insights` sends them as `side_with` and
+  `side_without`, worked out when read, never stored. A test fails if a
+  type is missing them.
 
 ## Doctor summary
 
@@ -542,7 +549,13 @@ symptoms, trouble swallowing, repeated vomiting.
   said; Edit can change, add or remove one, minutes left empty when none
   was said.
 - Patterns (`/patterns`) shows each insight's sentence word for word, so its
-  counts and "not proof" are written in one place. A pattern can be added to
+  counts and "not proof" are written in one place. Under it, two bars
+  (`web/src/charts/PatternBars.tsx`) show its sides: the API's labels, each
+  side's "30 of 49", and a bar of how many of that side's days had the
+  symptom, on its own 0-to-all scale. Both are the one mark colour, both
+  are drawn the same length so they share a scale, there's never a
+  percentage, and screen readers skip them, since the sentence says it all.
+  Counts that can't be drawn leave just the sentence. A pattern can be added to
   the doctor questions (201 added, 200 already there, told apart with
   `requestWithStatus`) or hidden for good, which asks first since nothing
   undoes it. The empty state names no thresholds, so it can't drift from the

@@ -1104,6 +1104,10 @@ export interface components {
             counts: {
                 [key: string]: unknown;
             };
+            /** Side With */
+            side_with: string;
+            /** Side Without */
+            side_without: string;
         };
         /**
          * LabDraft

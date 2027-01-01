@@ -21,3 +21,10 @@ class Finding:
     counts: dict[str, int]
     # How big the difference is, only for showing the biggest first.
     strength: Fraction
+
+
+def as_labels(sides: tuple[str, str]) -> tuple[str, str]:
+    """A pattern's two side phrases, as its sentence says them ("days you
+    logged dairy"), made into labels for its bars ("Days you logged dairy")."""
+    first, second = sides
+    return first[0].upper() + first[1:], second[0].upper() + second[1:]
