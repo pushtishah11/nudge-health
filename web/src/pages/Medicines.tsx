@@ -140,7 +140,7 @@ export function Medicines() {
         ) : (
           <div className="actions">
             {!medication.stopped_on && (
-              <button
+              <button className="plain"
                 type="button"
                 disabled={busy}
                 onClick={() => {
@@ -153,10 +153,10 @@ export function Medicines() {
                 I stopped it today
               </button>
             )}
-            <button type="button" disabled={busy} onClick={() => open({ medication })}>
+            <button className="plain" type="button" disabled={busy} onClick={() => open({ medication })}>
               Edit
             </button>
-            <button
+            <button className="plain"
               type="button"
               disabled={busy}
               onClick={() => {

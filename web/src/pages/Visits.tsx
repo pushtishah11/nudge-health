@@ -147,10 +147,10 @@ export function Visits({ onLoaded }: { onLoaded: (visits: VisitsData) => void })
           </>
         ) : (
           <div className="actions">
-            <button type="button" disabled={busy} onClick={() => open({ visit })}>
+            <button className="plain" type="button" disabled={busy} onClick={() => open({ visit })}>
               Edit
             </button>
-            <button
+            <button className="plain"
               type="button"
               disabled={busy}
               onClick={() => {

@@ -210,6 +210,21 @@ test("deleting asks first, and Keep keeps it", async () => {
   expect(calls.some((c) => c.method === "DELETE")).toBe(false);
 });
 
+test("a visit's own actions are plain, while starting something and the confirm step keep their outline", async () => {
+  showVisits();
+  await screen.findByText("Wed 14 Oct 2026");
+  const visit = item("Wed 14 Oct 2026");
+  const plain = (button: HTMLElement) => button.classList.contains("plain");
+
+  expect(plain(visit.getByRole("button", { name: "Edit" }))).toBe(true);
+  expect(plain(visit.getByRole("button", { name: "Delete" }))).toBe(true);
+  expect(plain(section().getByRole("button", { name: "Record a visit" }))).toBe(false);
+
+  await userEvent.click(visit.getByRole("button", { name: "Delete" }));
+  expect(plain(visit.getByRole("button", { name: "Delete" }))).toBe(false);
+  expect(plain(visit.getByRole("button", { name: "Keep" }))).toBe(false);
+});
+
 test("a deleted visit is gone once the list loads again", async () => {
   showVisits();
   await screen.findByText("Wed 14 Oct 2026");

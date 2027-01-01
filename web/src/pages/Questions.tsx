@@ -169,7 +169,7 @@ export function Questions({ onChanged }: { onChanged: () => void }) {
                     confirmDelete(question.id)
                   ) : (
                     <div className="actions">
-                      <button
+                      <button className="plain"
                         type="button"
                         disabled={busy}
                         onClick={() => {
@@ -179,14 +179,14 @@ export function Questions({ onChanged }: { onChanged: () => void }) {
                       >
                         Edit
                       </button>
-                      <button
+                      <button className="plain"
                         type="button"
                         disabled={busy}
                         onClick={() => change(async (list) => replace(list, await markAsked(question.id)))}
                       >
                         Mark as asked
                       </button>
-                      <button
+                      <button className="plain"
                         type="button"
                         disabled={busy}
                         onClick={() => {
@@ -227,7 +227,7 @@ export function Questions({ onChanged }: { onChanged: () => void }) {
                 {deleting === question.id ? (
                   confirmDelete(question.id)
                 ) : (
-                  <button type="button" disabled={busy} onClick={() => setDeleting(question.id)}>
+                  <button className="plain" type="button" disabled={busy} onClick={() => setDeleting(question.id)}>
                     Delete
                   </button>
                 )}

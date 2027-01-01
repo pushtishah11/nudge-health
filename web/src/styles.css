@@ -285,6 +285,28 @@ button.quiet {
   padding: 0.35rem 0.9rem;
 }
 
+/* The small actions on a saved thing (Edit, Delete, Mark as asked): words
+   in the accent colour, with no outline, so a list of saved things isn't a
+   wall of outlines. Still real buttons, with room to press, and the
+   outline stays for what starts something (Record a visit) and for the
+   "are you sure" step. */
+button.plain {
+  padding: 0.5rem 0.4rem;
+  background: none;
+  border-color: transparent;
+}
+
+/* Its words line up with the text above, the padding hanging outside. */
+.actions > button.plain:first-child {
+  margin-left: -0.4rem;
+}
+
+button.plain:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 /* On a narrow screen the menu gets its own rows and wraps, so every page
    is in sight. A menu that scrolled sideways would hide pages past the
    edge, with nothing to say they were there. */

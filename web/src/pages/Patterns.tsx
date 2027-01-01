@@ -112,7 +112,7 @@ export function Patterns() {
                     Add to my doctor questions
                   </button>
                 )}
-                <button type="button" disabled={busy} onClick={() => setHiding(insight.id)}>
+                <button className="plain" type="button" disabled={busy} onClick={() => setHiding(insight.id)}>
                   Hide
                 </button>
               </div>

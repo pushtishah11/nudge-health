@@ -660,7 +660,11 @@ symptoms, trouble swallowing, repeated vomiting.
   named variable at the top of `styles.css`, so the look changes in one
   place. The printable summary stays black on white, for paper.
 - Every button is outlined, and the one that sends a form (or Save on a
-  draft) is filled. A problem is set apart by a line and its words, never a
+  draft) is filled. The small actions on a saved thing (Edit, Delete, Mark
+  as asked, Hide, "It ended today") are `plain`: words in the accent,
+  underlined when pointed at, so a list isn't a wall of outlines and the
+  button that starts something stands out. The "are you sure" step keeps
+  its outlines. A problem is set apart by a line and its words, never a
   warning colour. The menu marks the page you're on with NavLink's
   `aria-current="page"`. On a phone it wraps onto rows of its own rather
   than scrolling sideways, so no page is hidden past the edge. Saved

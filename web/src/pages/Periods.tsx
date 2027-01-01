@@ -169,7 +169,7 @@ export function Periods() {
               ) : (
                 <div className="actions">
                   {!period.end_date && (
-                    <button
+                    <button className="plain"
                       type="button"
                       disabled={busy}
                       onClick={() => {
@@ -182,10 +182,10 @@ export function Periods() {
                       It ended today
                     </button>
                   )}
-                  <button type="button" disabled={busy} onClick={() => open({ period })}>
+                  <button className="plain" type="button" disabled={busy} onClick={() => open({ period })}>
                     Edit
                   </button>
-                  <button
+                  <button className="plain"
                     type="button"
                     disabled={busy}
                     onClick={() => {
