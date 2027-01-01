@@ -1,11 +1,13 @@
 // Patterns: the possible patterns counted from a person's check-ins. Each
 // sentence comes from the API word for word, counts and "not proof"
-// included. A pattern can become a question for the doctor, or be hidden.
+// included, with its two sides drawn as bars under it. A pattern can become
+// a question for the doctor, or be hidden.
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { ApiError } from "../api/client";
 import { askDoctor, hideInsight, listInsights, type Insight } from "../api/insights";
+import { PatternBars } from "../charts/PatternBars";
 import { errorText } from "../errors";
 
 export const ABOUT =
@@ -90,6 +92,7 @@ export function Patterns() {
         {insights.map((insight) => (
           <li key={insight.id}>
             <p>{insight.text}</p>
+            <PatternBars insight={insight} />
             {hiding === insight.id ? (
               <>
                 <p>Hide this pattern? It won't be shown again, even if it comes back.</p>

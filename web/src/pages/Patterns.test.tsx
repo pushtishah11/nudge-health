@@ -14,13 +14,14 @@ afterEach(() => {
 const USER = { id: "u1", email: "made-up@example.com", name: "Asha", timezone: "Asia/Kolkata", set_up: true };
 const ME = { "GET /auth/me": { status: 200, body: USER } };
 
-function insight(id: string, text: string): Insight {
+// counts: days with, symptom on them, days without, symptom on them.
+function insight(id: string, text: string, tag: string, [withDays, withSymptom, withoutDays, withoutSymptom]: number[]): Insight {
   return {
     id,
     type: "symptom_with_meal_tag",
     text,
-    counts: {},
-    side_with: "Days you logged dairy",
+    counts: { days_with: withDays, symptom_with: withSymptom, days_without: withoutDays, symptom_without: withoutSymptom },
+    side_with: `Days you logged ${tag}`,
     side_without: "Days you logged meals without it",
   };
 }
@@ -28,11 +29,15 @@ const dairy = insight(
   "i1",
   "In the last 90 days: Bloating on 8 of the 11 days you logged dairy, and on 3 of the 14 days you logged " +
     "meals without it. A possible pattern, not proof.",
+  "dairy",
+  [11, 8, 14, 3],
 );
 const spicy = insight(
   "i2",
   "In the last 90 days: Acid reflux on 5 of the 6 days you logged spicy food, and on 2 of the 19 days you " +
     "logged meals without it. A possible pattern, not proof.",
+  "spicy food",
+  [6, 5, 19, 2],
 );
 const question = {
   id: "q1", text: "Bloating on 8 of the 11 days I logged dairy… Could they be related?", insight_id: "i1",
@@ -59,6 +64,50 @@ test("patterns are shown word for word, in the API's order, with what they are",
   expect(texts()).toEqual([dairy.text, spicy.text]);
   const menu = within(screen.getByRole("navigation", { name: "Main" }));
   expect(menu.getByRole("link", { name: "Patterns" }).getAttribute("href")).toBe("/patterns");
+});
+
+test("under each sentence, its two sides are bars labelled in the API's words, with their counts", async () => {
+  showPatterns();
+  await screen.findByText(dairy.text);
+
+  const bars = item(dairy).getByText("Days you logged dairy").closest(".pattern-bars")!;
+  const sides = [...bars.querySelectorAll(".pattern-side")].map((side) => [
+    side.querySelector(".pattern-label")?.textContent,
+    side.querySelector(".pattern-count")?.textContent,
+    side.querySelector("rect.mark")?.getAttribute("width"),
+  ]);
+  // Each bar is how many of its own kind of day: 8 of 11, and 3 of 14.
+  expect(sides).toEqual([
+    ["Days you logged dairy", "8 of 11", String((8 / 11) * 100)],
+    ["Days you logged meals without it", "3 of 14", String((3 / 14) * 100)],
+  ]);
+  expect(item(spicy).getByText("Days you logged spicy food")).toBeDefined();
+  expect(item(spicy).getByText("5 of 6")).toBeDefined();
+});
+
+test("the bars are one colour, never a percentage, and screen readers skip them", async () => {
+  showPatterns();
+  await screen.findByText(dairy.text);
+
+  const bars = item(dairy).getByText("8 of 11").closest(".pattern-bars")!;
+  // The sentence says it all, so it isn't heard twice.
+  expect(bars.getAttribute("aria-hidden")).toBe("true");
+  expect(bars.textContent).not.toContain("%");
+  // Both filled parts are the same kind of mark, with no colour of their own.
+  const marks = [...bars.querySelectorAll("rect.mark")];
+  expect(marks).toHaveLength(2);
+  expect(marks.every((mark) => !mark.hasAttribute("fill") && !mark.hasAttribute("style"))).toBe(true);
+});
+
+test("a side with none has an empty bar, and counts that can't be drawn leave just the sentence", async () => {
+  const none = insight("i3", "In the last 90 days: Gas on 5 of the 5 days you logged wheat, and on 0 of the 9 days…", "wheat", [5, 5, 9, 0]);
+  const broken = { ...insight("i4", "In the last 90 days: Headache on…", "onion", [5, 5, 9, 0]), counts: {} };
+  showPatterns([none, broken]);
+  await screen.findByText(none.text);
+
+  expect(item(none).getByText("0 of 9").closest(".pattern-side")!.querySelector("rect.mark")!.getAttribute("width")).toBe("0");
+  expect(item(broken).queryByText("Days you logged onion")).toBeNull();
+  expect(item(broken).getByRole("button", { name: "Hide" })).toBeDefined();
 });
 
 test("with none yet, it says why", async () => {
