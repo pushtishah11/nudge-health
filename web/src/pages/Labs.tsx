@@ -288,7 +288,7 @@ export function Labs() {
                       <button type="button" disabled={busy} onClick={() => open({ upload })}>
                         {upload.draft?.results.length ? "Check and save" : "Type it in"}
                       </button>
-                      <button
+                      <button className="plain"
                         type="button"
                         disabled={busy}
                         onClick={() => {
@@ -357,10 +357,10 @@ export function Labs() {
                 </>
               ) : (
                 <div className="actions">
-                  <button type="button" disabled={busy} onClick={() => open({ report })}>
+                  <button className="plain" type="button" disabled={busy} onClick={() => open({ report })}>
                     Edit
                   </button>
-                  <button
+                  <button className="plain"
                     type="button"
                     disabled={busy}
                     onClick={() => {
