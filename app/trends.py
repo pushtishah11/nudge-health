@@ -11,8 +11,8 @@ in, with nothing else known. The missing-data rules come from Day
   tracked. Otherwise it's None: unknown, never "fine".
 
 Periods are recorded on their own page, not in check-ins, so every day says
-whether it's inside one the person recorded, counted by recorded_periods
-like the Periods page and the summary.
+whether it's inside one the person recorded, counted by period_days like
+insights, and built on recorded_periods like the Periods page and the summary.
 
 Doses come only from confirmed check-ins, so a medicine's day is known only
 when a dose of it was said: taken, or not taken. A check-in that doesn't
@@ -40,7 +40,7 @@ from app.insights.days import check_in_days, worst_severity
 from app.medications import recorded_medications
 from app.models import BowelEntry, DailyLog, MedDose, User, Workout
 from app.packs import SYMPTOM_LABELS
-from app.periods import recorded_periods
+from app.periods import period_days
 
 
 class TrendActivity(BaseModel):
@@ -125,13 +125,8 @@ def build_trends(session: Session, user: User, start: date, end: date, *, today:
     bowel = _bowel_types(session, user.id, list(days))
     activities = _activities(session, user.id, list(days))
     worst = worst_severity(session, user.id, list(days.values()))
-    # Each period's days, the way the Periods page counts them: a period
-    # still going runs up to today.
-    period_days = {
-        period.start_date + timedelta(days=n)
-        for period in recorded_periods(session, user.id, today)
-        for n in range(period.days)
-    }
+    # A period still going runs up to today, as on the Periods page.
+    in_period = period_days(session, user.id, today)
 
     trend_days = []
     for on in dates:
@@ -147,7 +142,7 @@ def build_trends(session: Session, user: User, start: date, end: date, *, today:
             no_bowel_movement=log.no_bowel_movement if log else False,
             bowel_types=bowel.get(on, []),
             activities=activities.get(on, []),
-            period=on in period_days,
+            period=on in in_period,
         ))
 
     tracked = {key for day in days.values() for key in day.tracked}

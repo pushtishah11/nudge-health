@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import select
 
 from app.insights.days import check_in_days, worst_severity
-from app.models import DailyLog, Meal, Symptom, SymptomEntry, User
+from app.models import DailyLog, Meal, Period, Symptom, SymptomEntry, User
 from app.packs.sync import sync
 from app.tracking import start_tracking, stop_tracking
 
@@ -101,6 +101,30 @@ def test_sleep_is_only_known_on_days_it_was_given(session, user, week):
     assert (dec_1.sleep_hours, dec_2.sleep_hours, dec_5.sleep_hours) == (Decimal("6.5"), None, None)
 
 
+def test_a_day_is_inside_a_recorded_period_or_not(session, user):
+    # One period Dec 2-3, and one still going since Dec 6.
+    _period(session, user, DEC[2], DEC[3])
+    _period(session, user, DEC[6], None)
+    for day in (DEC[1], DEC[2], DEC[3], DEC[4], DEC[6], DEC[7]):
+        _check_in(session, user, day)
+    session.flush()
+
+    days = check_in_days(session, user.id, DEC[1], DEC[7])
+
+    assert {d.log_date: d.in_period for d in days} == {
+        DEC[1]: False,
+        DEC[2]: True,  # its first day
+        DEC[3]: True,  # and its last
+        DEC[4]: False,  # the day after it ended
+        DEC[6]: True,
+        DEC[7]: True,  # still going, so up to the end of the range
+    }
+
+
+def test_no_periods_recorded_means_no_day_is_inside_one(session, user, week):
+    assert [d.in_period for d in check_in_days(session, user.id, DEC[1], DEC[5])] == [False, False, False]
+
+
 def test_another_users_data_is_not_included(session, user, week):
     other = _new_user(session)
     start_tracking(session, other.id, ["headache"], on=DEC[1])
@@ -108,14 +132,15 @@ def test_another_users_data_is_not_included(session, user, week):
     _meal(session, other, DEC[2], ["spicy"])
     _check_in(session, other, DEC[3])
     _check_in(session, other, DEC[2], stress=1, sleep_hours=Decimal("4"))
+    _period(session, other, DEC[1], DEC[5])
     session.flush()
 
     days = check_in_days(session, user.id, DEC[1], DEC[5])
 
     assert [d.log_date for d in days] == [DEC[1], DEC[2], DEC[5]]
     dec_2 = days[1]
-    assert (dec_2.tracked, dec_2.logged, dec_2.meal_tags, dec_2.stress, dec_2.sleep_hours) == (
-        {"bloating", "gas"}, set(), set(), None, None
+    assert (dec_2.tracked, dec_2.logged, dec_2.meal_tags, dec_2.stress, dec_2.sleep_hours, dec_2.in_period) == (
+        {"bloating", "gas"}, set(), set(), None, None, False
     )
 
 
@@ -188,3 +213,7 @@ def _symptom(session, user, day, key, severity=None):
 
 def _meal(session, user, day, tags):
     session.add(Meal(user_id=user.id, log_date=day, description="made-up meal", tags=tags, source="dashboard"))
+
+
+def _period(session, user, start, end):
+    session.add(Period(user_id=user.id, start_date=start, end_date=end, source="dashboard"))

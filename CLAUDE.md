@@ -166,7 +166,9 @@ symptoms, trouble swallowing, repeated vomiting.
   check-ins exist, a symptom is True/False only on days it was tracked, a meal tag
   only on days with meals logged, the stress rating and sleep only on days
   they were given. Otherwise the answer is None and insights leave the day
-  out. A new insight builds on `Day` and never re-reads the tables.
+  out. Being inside a recorded period is True or False (`period_days` in
+  `app/periods.py`, shared with trends): False only means none was
+  recorded. A new insight builds on `Day` and never re-reads the tables.
 - One file per insight type, each a pure function from days to `Finding`s, listed
   in `INSIGHTS` in `app/insights/refresh.py`:
   - symptom x meal tag (`meal_tags.py`): days with the tag against days with
@@ -183,12 +185,19 @@ symptoms, trouble swallowing, repeated vomiting.
     stored in tenths of an hour (`middle_tenths`), so the split is theirs
     and the sentence names it: "after you slept under 6.5 hours". A night
     of the middle is on the longer side. Never "poor", "short" or "enough".
+  - symptom x period (`period.py`): check-in days inside a period the
+    person recorded against their other check-in days: "6 of the 8 days
+    in a period you recorded, and on 9 of the 52 other days". A period
+    not recorded puts its days on the other side, which can hide a
+    pattern but never make one up. Period cramps are left out, since they
+    come with periods by definition. It never predicts a period or says
+    anything about a cycle.
 - Every two-sided insight counts and judges through `app/insights/compare.py`,
   so they share one set of thresholds, kept as named constants: at least 5 days
   on each side, the symptom on at least 3 days of the first kind, and at least
   25 points more often on them. Each tracked symptom is compared with the 8
-  meal tags, with stress and with sleep, 10 pairs each (about 120 for a
-  dozen symptoms), so some patterns will be chance; the thresholds reduce
+  meal tags, with stress, with sleep and with periods, 11 pairs each
+  (about 130 for a dozen symptoms), so some patterns will be chance; the thresholds reduce
   that but can't remove it.
 - Only "more often" is shown. "Less often with dairy" reads like a reason to eat
   dairy, which is advice. Sentences never say cause or trigger, the stress
@@ -270,8 +279,8 @@ symptoms, trouble swallowing, repeated vomiting.
   uses too, so "worst that day" is counted once. Free text has no key to line
   up across days, so it isn't charted.
 - Every day also says whether it's inside a recorded period, check-in or
-  not, since periods aren't part of check-ins. False only means none was
-  recorded.
+  not, since periods aren't part of check-ins, worked out by `period_days`
+  as for insights. False only means none was recorded.
 - Each medicine with a dose said on a check-in day in the range has a row,
   in the Medicines page's order: for each day, how many doses were said
   taken and how many not taken. Both 0 means not mentioned, never "not
@@ -309,6 +318,8 @@ symptoms, trouble swallowing, repeated vomiting.
   lasted (both ends counted), and the days since the start of the one
   recorded before it. Only recorded periods count, so a missed one makes
   that gap longer, and every place showing it says so.
+- Patterns compares symptoms on days inside recorded periods with other
+  days (see Insights). That's a count of what happened, never a prediction.
 
 ## Medicines
 

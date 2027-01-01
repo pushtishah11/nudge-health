@@ -8,12 +8,13 @@ with no end: then "no two periods overlap" also means only the latest one
 can still be going.
 
 Read with recorded_periods, which the Periods page, the doctor summary and
-trends share, so they can't count a period differently. Every query filters
-by the user.
+trends share, so they can't count a period differently. period_days lists
+the days inside them, built on it, for trends and insights. Every query
+filters by the user.
 """
 
 import uuid
-from datetime import date
+from datetime import date, timedelta
 
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select
@@ -60,6 +61,17 @@ def recorded_periods(session: Session, user_id: uuid.UUID, today: date) -> list[
         ))
         previous = period
     return out[::-1]
+
+
+def period_days(session: Session, user_id: uuid.UUID, today: date) -> set[date]:
+    """Every day inside a period the person recorded, counted as the Periods
+    page counts them: both ends included, and one still going up to today.
+    A day not in it means no period was recorded then, not that there wasn't one."""
+    return {
+        period.start_date + timedelta(days=n)
+        for period in recorded_periods(session, user_id, today)
+        for n in range(period.days)
+    }
 
 
 def lock(session: Session, user: User) -> None:
