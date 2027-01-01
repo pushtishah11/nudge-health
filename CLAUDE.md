@@ -734,7 +734,8 @@ app/
   tracking.py which symptoms each user tracks, on which days
   trends.py   day-by-day facts for the trends charts
   users/      accounts, the choices setup and settings share, onboarding,
-              settings, and the local create-user command
+              settings, deleting unfinished sign-ups, and the local
+              create-user command
   demo/       the made-up demo account: her days, her records, making it
   models/     tables, one file per group
   api/        routes, plus deps.py (database session, current user)
@@ -785,6 +786,14 @@ Create a folder when its first real file arrives, not before.
   after the link proves the person owns the email. Data routes use `CurrentUser`,
   which also requires consent (403 until then). Only routes that must work before
   setup (`/auth/me`, `/onboarding`) use `SignedInUser`.
+- An account that hasn't finished setup 7 days after it was made is deleted
+  (`python -m app.users.cleanup`, `app/users/cleanup.py`, run daily by a
+  scheduler), since anyone can type someone else's email into sign-up and
+  that address was never given to Nudge. It holds no health data, and the
+  person can sign up again. It uses `delete_account`, so its links and
+  sessions go with it. Each row is locked while it's deleted, and one being
+  set up at that moment is skipped until the next run. Logs say how many,
+  never which emails.
 - Anything meant only for a developer's machine (printing sign-in links, the
   create-user, demo and try-the-drafter commands) refuses to run unless
   `ENVIRONMENT=development`, which is never the default.
@@ -808,6 +817,7 @@ alembic revision --autogenerate -m "message"      # new migration, then read it
 python -m app.users.create --email EMAIL          # local user to sign in with
 python -m app.demo.make [--replace]               # made-up demo account with 90 days of history
 python -m app.nudge [--every 300]                 # ask everyone due how their day was
+python -m app.users.cleanup                       # delete sign-ups not finished in 7 days
 python -m app.chat.try_draft "TEXT"               # draft a made-up reply (real, billed call)
 python -m app.labs.try_extract FILE.pdf           # read a made-up lab PDF (real, billed call)
 uvicorn app.main:app --reload --port 8001         # run the API (docs at /docs)
@@ -840,6 +850,5 @@ Known gaps, deliberately left until there is somewhere real to launch:
   address the request came from, so behind a proxy everyone would share
   one limit: run uvicorn with `--forwarded-allow-ips` set to the proxy, and
   set `NETWORK_KEY`.
-- A cleanup job for accounts that never verify (they hold no health data).
 - Deleting an account confirmed by an emailed link, not only typed words,
   since a session lasts 30 days and a shared computer could be signed in.
