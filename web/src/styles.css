@@ -285,12 +285,15 @@ button.quiet {
   padding: 0.35rem 0.9rem;
 }
 
-/* On a narrow screen the menu gets its own row and scrolls sideways. */
+/* On a narrow screen the menu gets its own rows and wraps, so every page
+   is in sight. A menu that scrolled sideways would hide pages past the
+   edge, with nothing to say they were there. */
 @media (max-width: 52rem) {
   header nav {
     order: 3;
     flex-basis: 100%;
-    overflow-x: auto;
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
     padding-bottom: 0.25rem;
   }
 
