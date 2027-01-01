@@ -649,8 +649,10 @@ symptoms, trouble swallowing, repeated vomiting.
 - Every button is outlined, and the one that sends a form (or Save on a
   draft) is filled. A problem is set apart by a line and its words, never a
   warning colour. The menu marks the page you're on with NavLink's
-  `aria-current="page"`. Saved things sit on white cards of one kind, and
-  the forms that change them on cards with a firmer edge.
+  `aria-current="page"`. On a phone it wraps onto rows of its own rather
+  than scrolling sideways, so no page is hidden past the edge. Saved
+  things sit on white cards of one kind, and the forms that change them
+  on cards with a firmer edge.
 - Tests render the real routes at an address inside StrictMode, against a
   fake API that records each call (`web/src/test/helpers.tsx`). They find
   things the way a person does: by role, label and text.
