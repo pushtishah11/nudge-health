@@ -443,18 +443,64 @@ section.draft h2 {
   margin: 0 0 0.5rem;
 }
 
+section.draft h2 + .draft-groups {
+  margin-top: 0.25rem;
+}
+
+/* Each part of the draft is a row: its name, then what will be saved for
+   it, one thing to a line, with a thin line between the rows. */
+div.draft-group {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--line);
+}
+
+div.draft-group:first-child {
+  border-top: none;
+}
+
 section.draft h3 {
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--quiet);
-  margin: 0.75rem 0 0.15rem;
+  margin: 0;
 }
 
 section.draft ul {
   margin: 0;
-  padding-left: 1.2rem;
+  padding: 0;
+  list-style: none;
+}
+
+section.draft li + li {
+  margin-top: 0.2rem;
+}
+
+/* What saving does beyond the rows (symptoms not mentioned, words it
+   couldn't place), set apart by a line, never a warning colour. */
+.draft-note {
+  margin: 0.75rem 0 0;
+  padding: 0.1rem 0 0.1rem 0.75rem;
+  border-left: 3px solid var(--line-strong);
+}
+
+.draft-note p {
+  margin: 0;
+}
+
+.draft-note ul {
+  margin-top: 0.2rem;
+}
+
+/* On a phone, each part's name sits above what will be saved. */
+@media (max-width: 30rem) {
+  div.draft-group {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
 }
 
 /* Where the page scrolls to: the height of the send box, so the newest
