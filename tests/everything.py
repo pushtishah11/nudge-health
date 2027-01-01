@@ -36,6 +36,7 @@ from app.models import (
 )
 from app.models.lasting import LabReportStatus
 from app.tracking import start_tracking
+from app.users.delete_links import create_delete_token
 
 DEC_1 = date(2026, 12, 1)
 NOW = datetime(2026, 12, 2, tzinfo=UTC)
@@ -82,5 +83,6 @@ def everything(session, email: str) -> User:
     session.add(LabResult(user_id=user.id, report_id=confirmed.id, marker="TSH", value_text="4.10", value=Decimal("4.10"), line=0))
     create_sign_in_token(session, user, NOW)
     start_session(session, user, NOW)
+    create_delete_token(session, user, NOW)
     session.flush()
     return user

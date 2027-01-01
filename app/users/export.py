@@ -1,8 +1,8 @@
 """A copy of everything stored about a person, for them to download.
 
 Every table with a user_id holds a person's own data, and each is copied
-row by row, every column as stored, except the two that hold sign-in
-secrets (LEFT_OUT). Reading the tables from the schema, not from a list
+row by row, every column as stored, except the three that hold link and
+session secrets (LEFT_OUT). Reading the tables from the schema, not from a list
 here, means a new table is in the copy without anyone remembering to add it.
 
 Ids are kept, so a row can be followed to the one it points at (an entry to
@@ -23,9 +23,9 @@ from sqlalchemy.orm import Session
 from app.db import Base
 from app.models import Pack, Symptom, User
 
-# Hashes of sign-in links and sessions: not the person's data, and a copy of
+# Hashes of sign-in links, sessions and delete links: not the person's data, and a copy of
 # them would only be something to leak.
-LEFT_OUT = frozenset({"sign_in_tokens", "auth_sessions"})
+LEFT_OUT = frozenset({"sign_in_tokens", "auth_sessions", "delete_tokens"})
 
 
 def persons_tables() -> list[Table]:

@@ -49,7 +49,7 @@ def test_every_table_with_a_persons_data_is_in_it_but_the_sign_in_secrets(client
 
     with_user_id = {t.name for t in Base.metadata.tables.values() if "user_id" in t.columns}
     assert set(exported["tables"]) == with_user_id - LEFT_OUT
-    assert LEFT_OUT == {"sign_in_tokens", "auth_sessions"}
+    assert LEFT_OUT == {"sign_in_tokens", "auth_sessions", "delete_tokens"}
     assert [t.name for t in persons_tables()] == sorted(exported["tables"])
     # tests/everything.py gives a person a row in each, and two lab reports.
     counts = {name: len(rows) for name, rows in exported["tables"].items()}
