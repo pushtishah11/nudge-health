@@ -3,7 +3,7 @@
 // A message is read by the AI, which takes a few seconds, so it shows right
 // away with "Reading your message…" and is swapped for the real one when the
 // answer comes. Every outcome a send can have is handled here.
-import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { getCatalog, namesFrom, type Catalog, type Names } from "../api/catalog";
 import { ApiError } from "../api/client";
@@ -19,6 +19,7 @@ export const TOO_MANY = "That's a lot of messages for one day. Please try again 
 export const CANT_READ =
   "Your message is saved, but Nudge can't read messages right now, so there's nothing to check yet.";
 export const CHECK_FIRST = "Check the conversation above before sending again, in case it was saved.";
+export const HINT = "Tell Nudge how today went";
 
 type Loaded = { messages: Message[]; hasEarlier: boolean; catalog: Catalog; names: Names; medicines: Medication[] };
 
@@ -31,6 +32,17 @@ export function Today() {
   const [reading, setReading] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+
+  // The box grows with what's typed, up to the height the stylesheet allows,
+  // and shrinks back once it's sent. Measured before the browser paints, so
+  // it never flickers at the wrong height.
+  useLayoutEffect(() => {
+    const textarea = box.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    if (textarea.scrollHeight > 0) textarea.style.height = `${textarea.scrollHeight}px`;
+  }, [text, loaded]);
 
   async function loadLatest() {
     setLoadFailed(null);
@@ -152,7 +164,11 @@ export function Today() {
                   {dayName(message.log_date)}
                 </li>
               )}
-              <MessageItem message={message} timezone={user.timezone}>
+              <MessageItem
+                message={message}
+                timezone={user.timezone}
+                continues={continuesRun(message, loaded.messages[n - 1])}
+              >
                 {message.status === "pending" && message.draft && (
                   <DraftCard
                     message={message as Message & { draft: Draft }}
@@ -168,41 +184,73 @@ export function Today() {
             </Fragment>
           ))}
           {reading !== null && (
-            <li className="from-you">
-              <p className="who">You</p>
-              <p className="body">{reading}</p>
-              <p role="status">Reading your message…</p>
-            </li>
+            <>
+              <li className="from-you">
+                <p className="who">You</p>
+                <p className="body">{reading}</p>
+              </li>
+              {/* Nudge's side while it reads: three dots to see, and the
+                  words for screen readers. */}
+              <li className="from-nudge reading">
+                <span className="dots" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </span>
+                <p role="status" className="visually-hidden">
+                  Reading your message…
+                </p>
+              </li>
+            </>
           )}
         </ol>
       )}
       {/* Scrolled to after each message, clear of the send box below. */}
       <div ref={end} className="end" />
 
+      {/* One rounded bar, as in a chat, with Send inside it. Enter makes a new
+          line, as it always has: a long message isn't sent halfway through. */}
       <form onSubmit={send} className="send">
-        <label>
-          Your message
-          <textarea
-            value={text}
-            maxLength={MAX_LENGTH}
-            rows={3}
-            onChange={(event) => setText(event.target.value)}
-          />
-        </label>
-        <button type="submit" disabled={reading !== null || text.trim() === ""}>
-          Send
-        </button>
+        <div className="composer">
+          <label>
+            <span className="visually-hidden">Your message</span>
+            <textarea
+              ref={box}
+              value={text}
+              maxLength={MAX_LENGTH}
+              rows={1}
+              placeholder={HINT}
+              onChange={(event) => setText(event.target.value)}
+            />
+          </label>
+          <button type="submit" disabled={reading !== null || text.trim() === ""}>
+            Send
+          </button>
+        </div>
       </form>
       {notice && <p role="alert">{notice}</p>}
     </main>
   );
 }
 
-function MessageItem({ message, timezone, children }: { message: Message; timezone: string; children?: ReactNode }) {
+// Messages from one side a few minutes apart read as one run, as in any
+// chat: only the first says who and when. The rest still say it to screen
+// readers, which can't see where a run starts.
+export const RUN_MINUTES = 5;
+
+function continuesRun(message: Message, before: Message | undefined): boolean {
+  if (!before || before.direction !== message.direction || before.log_date !== message.log_date) return false;
+  const apart = Date.parse(message.created_at) - Date.parse(before.created_at);
+  return apart >= 0 && apart <= RUN_MINUTES * 60_000;
+}
+
+type ItemProps = { message: Message; timezone: string; continues: boolean; children?: ReactNode };
+
+function MessageItem({ message, timezone, continues, children }: ItemProps) {
   const fromYou = message.direction === "inbound";
   return (
-    <li className={fromYou ? "from-you" : "from-nudge"}>
-      <p className="who">
+    <li className={`${fromYou ? "from-you" : "from-nudge"}${continues ? " continues" : ""}`}>
+      <p className={continues ? "who visually-hidden" : "who"}>
         {/* Which day it counts for is the line above it: a 12:30am message is under the day before. */}
         {fromYou ? "You" : "Nudge"} · {clockTime(message.created_at, timezone)}
       </p>

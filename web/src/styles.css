@@ -366,8 +366,57 @@ ol.conversation > li.from-nudge {
   border-bottom-left-radius: var(--radius-small);
 }
 
+/* The rest of a run sits close under its first message, so the run reads
+   as one. */
+ol.conversation > li.continues {
+  margin-top: -0.6rem;
+}
+
 ol.conversation p {
   margin: 0.2rem 0;
+}
+
+/* While a message is read: three dots in Nudge's bubble. They rise and
+   fall in turn only for people who haven't asked for less motion. */
+span.dots {
+  display: flex;
+  gap: 0.3rem;
+  padding: 0.45rem 0.1rem;
+}
+
+span.dots span {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--quiet);
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  span.dots span {
+    animation: reading 1.2s ease-in-out infinite;
+  }
+
+  span.dots span:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+
+  span.dots span:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+
+@keyframes reading {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 0.9;
+    transform: translateY(-0.2rem);
+  }
 }
 
 ol.conversation .who,
@@ -394,18 +443,64 @@ section.draft h2 {
   margin: 0 0 0.5rem;
 }
 
+section.draft h2 + .draft-groups {
+  margin-top: 0.25rem;
+}
+
+/* Each part of the draft is a row: its name, then what will be saved for
+   it, one thing to a line, with a thin line between the rows. */
+div.draft-group {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--line);
+}
+
+div.draft-group:first-child {
+  border-top: none;
+}
+
 section.draft h3 {
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--quiet);
-  margin: 0.75rem 0 0.15rem;
+  margin: 0;
 }
 
 section.draft ul {
   margin: 0;
-  padding-left: 1.2rem;
+  padding: 0;
+  list-style: none;
+}
+
+section.draft li + li {
+  margin-top: 0.2rem;
+}
+
+/* What saving does beyond the rows (symptoms not mentioned, words it
+   couldn't place), set apart by a line, never a warning colour. */
+.draft-note {
+  margin: 0.75rem 0 0;
+  padding: 0.1rem 0 0.1rem 0.75rem;
+  border-left: 3px solid var(--line-strong);
+}
+
+.draft-note p {
+  margin: 0;
+}
+
+.draft-note ul {
+  margin-top: 0.2rem;
+}
+
+/* On a phone, each part's name sits above what will be saved. */
+@media (max-width: 30rem) {
+  div.draft-group {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
 }
 
 /* Where the page scrolls to: the height of the send box, so the newest
@@ -430,18 +525,62 @@ form.send {
   padding: 0.75rem 0 1rem;
   background: var(--page);
   border-top: 1px solid var(--line);
+}
+
+/* The box and Send as one rounded bar. The bar shows the focus ring, since
+   the box inside it has no edge of its own to show it on. */
+div.composer {
   display: flex;
-  flex-direction: column;
   align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0.35rem 0.35rem 0.35rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
+  border-radius: 1.5rem;
 }
 
-form.send label {
-  align-self: stretch;
-  margin-top: 0;
+div.composer:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 
-form.send textarea {
-  resize: vertical;
+div.composer label {
+  flex: 1;
+  margin: 0;
+}
+
+/* It grows with what's typed (Today.tsx sets its height), up to about
+   eight lines, then scrolls. */
+div.composer textarea {
+  margin: 0;
+  padding: 0.45rem 0;
+  border: none;
+  background: none;
+  resize: none;
+  max-height: 12.5rem;
+  overflow-y: auto;
+}
+
+div.composer textarea:focus-visible {
+  outline: none;
+}
+
+div.composer textarea::placeholder {
+  color: var(--quiet);
+}
+
+/* Words only screen readers and tests read, where what they name is plain
+   to see, like the box of a chat. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .actions {

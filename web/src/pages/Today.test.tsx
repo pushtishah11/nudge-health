@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import type { Message } from "../api/messages";
 import { fakeApi, renderAt } from "../test/helpers";
-import { CANT_READ, CHECK_FIRST, MAX_LENGTH, TOO_MANY } from "./Today";
+import { CANT_READ, CHECK_FIRST, HINT, MAX_LENGTH, TOO_MANY } from "./Today";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -87,6 +87,25 @@ test("a line with the day starts each day's messages, the day they count for", a
   expect(items()).toHaveLength(4);
 });
 
+test("a run of messages from one side says who and when once, and still says it to screen readers", async () => {
+  // In India: 8:30pm, 8:31pm, 8:33pm (a run of two), 8:40pm (too long after), then the next day.
+  const mine = message({ body: "All fine today", created_at: "2026-12-20T15:00:00+00:00", log_date: "2026-12-20" });
+  const gotIt = reply("Got it.", { created_at: "2026-12-20T15:01:00+00:00", log_date: "2026-12-20" });
+  const saved = reply("Saved. Thank you!", { created_at: "2026-12-20T15:03:00+00:00", log_date: "2026-12-20" });
+  const later = reply("Later reply.", { created_at: "2026-12-20T15:10:00+00:00", log_date: "2026-12-20" });
+  const nextDay = reply("Next day's reply.", { created_at: "2026-12-20T15:11:00+00:00", log_date: "2026-12-21" });
+  fakeApi({ ...ME, "GET /messages": { status: 200, body: [nextDay, later, saved, gotIt, mine] } });
+  renderAt("/");
+  await screen.findByText("All fine today");
+  const shown = (who: string) => !conversation().getByText(who).classList.contains("visually-hidden");
+
+  expect(shown("You · 8:30 pm")).toBe(true);
+  expect(shown("Nudge · 8:31 pm")).toBe(true);
+  expect(shown("Nudge · 8:33 pm")).toBe(false);
+  expect(shown("Nudge · 8:40 pm")).toBe(true);
+  expect(shown("Nudge · 8:41 pm")).toBe(true);
+});
+
 test("earlier messages load before the first one shown", async () => {
   const page = Array.from({ length: 50 }, (_, n) =>
     message({ created_at: `2026-12-21T10:${String(59 - n).padStart(2, "0")}:00+00:00` }),
@@ -129,7 +148,9 @@ test("a sent message shows while it's read, then the answer replaces it", async 
   await userEvent.click(sendButton());
 
   expect(screen.getByRole("status").textContent).toBe("Reading your message…");
-  expect(items()[0]).toContain("Rajma chawal for lunch, bloated after");
+  // Nudge's side reads, in a bubble of its own after the message.
+  expect(items()).toEqual(["YouRajma chawal for lunch, bloated after", "Reading your message…"]);
+  expect(conversation().getByRole("status").closest("li")?.classList.contains("from-nudge")).toBe(true);
   expect(sendButton()).toHaveProperty("disabled", true);
 
   answer(new Response(JSON.stringify({ message: sentBack, reply: reply("Got it. Anything to fix before I save it?") }), { status: 201 }));
@@ -154,6 +175,18 @@ test("what's sent is exactly what was typed", async () => {
 
   await screen.findByText("Got it.");
   expect(calls.find((c) => c.method === "POST")?.body).toEqual({ text: "  thoda bloating, energy 3  " });
+});
+
+test("the box says what to write, and Enter makes a new line rather than sending", async () => {
+  const calls = fakeApi({ ...ME, "GET /messages": { status: 200, body: [] } });
+  renderAt("/");
+  await screen.findByText(/No messages yet/);
+
+  expect(box().getAttribute("placeholder")).toBe(HINT);
+  await type("Lunch mein dal chawal{Enter}Thoda bloating");
+
+  expect(box()).toHaveProperty("value", "Lunch mein dal chawal\nThoda bloating");
+  expect(calls.some((c) => c.method === "POST")).toBe(false);
 });
 
 test("an empty box can't be sent, and the box holds at most what the API takes", async () => {

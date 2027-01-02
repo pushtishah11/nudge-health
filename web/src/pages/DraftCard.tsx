@@ -128,25 +128,31 @@ export function DraftCard({ message, catalog, names, medicines, onConfirmed, onD
       {isEmpty(draft) ? (
         <p>Nothing to log, just a check-in for that day.</p>
       ) : (
-        groups
-          .filter(([, lines]) => lines.length > 0)
-          .map(([title, lines]) => (
-            <div key={title}>
-              <h3>{title}</h3>
-              <ul>
-                {lines.map((line, n) => (
-                  <li key={n}>{line}</li>
-                ))}
-              </ul>
-            </div>
-          ))
+        // Each part is a row: what it is, then what will be saved for it.
+        <div className="draft-groups">
+          {groups
+            .filter(([, lines]) => lines.length > 0)
+            .map(([title, lines]) => (
+              <div key={title} className="draft-group">
+                <h3>{title}</h3>
+                <ul>
+                  {lines.map((line, n) => (
+                    <li key={n}>{line}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+        </div>
       )}
-      {unmatched && <p>{NOT_MATCHED}</p>}
+      {/* What saving does beyond the rows above, set apart so it's read. */}
+      {unmatched && <p className="draft-note">{NOT_MATCHED}</p>}
       {notMentioned.length > 0 && (
-        <p>Not mentioned, so they'll count as not there that day: {notMentioned.map(names.symptom).join(", ")}.</p>
+        <p className="draft-note">
+          Not mentioned, so they'll count as not there that day: {notMentioned.map(names.symptom).join(", ")}.
+        </p>
       )}
       {unclear.length > 0 && (
-        <div>
+        <div className="draft-note">
           <p>I couldn't place these, so they won't be saved:</p>
           <ul>
             {unclear.map((line, n) => (

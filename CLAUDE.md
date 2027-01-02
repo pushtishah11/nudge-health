@@ -526,18 +526,27 @@ symptoms, trouble swallowing, repeated vomiting.
   to sign-in, not set up goes to setup (and only setup), set up goes anywhere
   else. Pages read the person with `useSignedIn()` and never redirect on
   their own; setup and settings hand the gate the updated person instead.
-- Today (`/`) is the home page: the in-app chat. A sent message shows at once
-  with "Reading your message…" until the answer comes. Every send outcome has
-  its own fixed text: at the daily limit the words stay in the box; when
-  drafting isn't available the message is kept and the box cleared; after a
-  failure that may or may not have saved it, the conversation is reloaded
-  rather than guessed at. A line with the day starts each day's messages,
-  the day they count for, so a 12:30am reply sits under the day before.
+- Today (`/`) is the home page: the in-app chat. A sent message shows at once,
+  with three dots on Nudge's side until the answer comes, which move only
+  for people who haven't asked for less motion; screen readers hear
+  "Reading your message…". Every send outcome has its own fixed text: at
+  the daily limit the words stay in the box; when drafting isn't available
+  the message is kept and the box cleared; after a failure that may or may
+  not have saved it, the conversation is reloaded rather than guessed at.
+  A line with the day starts each day's messages, the day they count for,
+  so a 12:30am reply sits under the day before. Messages from one side on
+  the same day, at most 5 minutes apart (`RUN_MINUTES`), are a run: only
+  the first shows who and when, and screen readers still hear it for
+  each. The box is one rounded bar with Send in it, growing with what's
+  typed; Enter makes a new line, so a long message isn't sent halfway.
 - A pending draft is a card in the conversation: what will be saved, the
   tracked symptoms that will count as not there, and what couldn't be placed.
-  Save, Edit or Discard. Edit can change anything, add what was missed and
-  move the draft to another day, up to the person's own today; the API checks
-  the edited draft again, safety rules included. A red-flagged draft is a
+  Each part is a row, its name and then what will be saved; the symptoms
+  not mentioned and what couldn't be placed are set apart by a line, so
+  they're read. Save, Edit or Discard. Edit can change anything, add what
+  was missed and move the draft to another day, up to the person's own
+  today; the API checks the edited draft again, safety rules included. A
+  red-flagged draft is a
   card like any other, under the doctor reply, and one that turns out to be
   a red flag on Save is still saved, with the doctor reply. A period started or ended
   is shown and can be changed there too; when a draft with one can't be
